@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-11-30.1">
+<meta name="sb-build" content="havigo-2026-11-30.2">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -137,12 +137,18 @@ td input,td select{width:100%;padding:5px 7px}
 .receipt .c{text-align:center}
 .empty{padding:34px;text-align:center;color:var(--soft)}
 @media print{
+  html,body{background:#fff !important;height:auto}
   body>*:not(#modalRoot){display:none !important}
-  #modalRoot .ov{position:static;background:none;padding:0}
-  .modal{box-shadow:none;padding:0;max-height:none}
+  #modalRoot .ov{position:static;display:block;background:none;padding:0}
+  .modal{box-shadow:none;border-radius:0;padding:0;max-width:none;width:100%;max-height:none;overflow:visible;background:#fff}
   .no-print{display:none !important}
-  .receipt{border:0}
+  .receipt{border:0;margin:0 auto;box-shadow:none;page-break-inside:avoid}
+  body.print-a4 .receipt{max-width:165mm;width:100%;font-size:12.5pt;line-height:1.55;padding:0}
+  body.print-a4 .receipt hr{border-top:1px solid #000}
+  body.print-a4 .receipt .big-title{display:block}
+  body.print-roll .receipt{max-width:72mm;width:72mm;font-size:9.5pt;padding:0}
 }
+.receipt .big-title{display:none;text-align:center;font-size:15pt;letter-spacing:.2em;font-weight:700;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -385,10 +391,40 @@ function payAdd(){
   } else { save(); payModal(); toast('Payment added — '+fmt(t2.due)+' still to pay'); }
 }
 
+/* ---- change or remove an order while its day is not over ---- */
+const orderEditable = o=> (o.status==='open') || (o.status==='paid' && dkey(o.paidAt)===dkey(Date.now()));
+function dropRoomCharges(o){ S.hotel.stays.forEach(s=>s.charges.forEach(c=>{ if(c.orderId===o.id) c.void=true; })); }
+function reopenOrder(id){
+  const o=order(id); if(!o||o.status!=='paid') return;
+  if(!orderEditable(o)){ toast('That day is already closed — it can no longer be changed'); return; }
+  if(o.tableId && openOrderAt(o.tableId)){ toast('Table '+(table(o.tableId)||{}).name+' has another open order — close or move it first'); return; }
+  needMgr(()=>{
+    if(!confirm('Reopen this order to change it? Its payments are cancelled, so the bill must be paid again.')) return;
+    dropRoomCharges(o); o.payments=[]; o.status='open'; delete o.paidAt; o.reopenedAt=Date.now();
+    save(); curOrder=o.id; view='order'; render(); toast('Order reopened — change it, then pay again');
+  });
+}
+function removeOrder(id){
+  const o=order(id); if(!o||(o.status!=='paid'&&o.status!=='open')) return;
+  if(!orderEditable(o)){ toast('That day is already closed — it can no longer be removed'); return; }
+  needMgr(()=>{
+    const why=prompt('Remove order #'+o.no+' ('+orderLabel(o)+', '+fmt(totals(o).total)+' RWF) completely. Reason:',''); if(why===null) return;
+    o.lines.forEach(l=>{ if(l.status!=='void'){ if(l.status!=='new'){ const it=item(l.itemId); if(it&&it.track) it.stock+=l.qty; } l.status='void'; l.voidReason='Order removed'; } });
+    dropRoomCharges(o); o.status='void'; o.voidReason=why.trim()||'—'; o.voidedAt=Date.now(); o.closedAt=Date.now();
+    if(curOrder===o.id){ curOrder=null; view='floor'; }
+    save(); render(); toast('Order #'+o.no+' removed');
+  });
+}
+function todayOrdersHtml(){
+  const t=dkey(Date.now()), os=S.orders.filter(o=>o.status==='paid'&&dkey(o.paidAt)===t).sort((a,b)=>b.paidAt-a.paidAt);
+  return '<h3>Today\'s closed orders <span class="muted" style="font-weight:400">— can be changed or removed until the day ends</span></h3><div class="panel"><table><thead><tr><th>#</th><th>Time</th><th>Table</th><th>Waiter</th><th class="num">Total</th><th>Paid by</th><th></th></tr></thead><tbody>'+
+    (os.map(o=>'<tr><td>'+o.no+'</td><td>'+tm(o.paidAt)+'</td><td>'+esc(orderLabel(o))+'</td><td>'+esc((waiter(o.waiterId)||{}).name||'')+'</td><td class="num">'+fmt(totals(o).total)+'</td><td>'+[...new Set(o.payments.map(p=>({cash:'Cash',momo:'MoMo',card:'Card',room:'Room'})[p.method]))].join(', ')+'</td><td style="white-space:nowrap"><button class="sm" data-act="receipt" data-id="'+o.id+'">Receipt</button> <button class="sm" data-act="reopenOrder" data-id="'+o.id+'">✎ Edit</button> <button class="sm danger" data-act="removeOrder" data-id="'+o.id+'">✕ Remove</button></td></tr>').join('')||'<tr><td colspan="7" class="muted">No closed orders yet today.</td></tr>')+'</tbody></table></div>';
+}
+
 /* ---- receipt ---- */
 function receiptHtml(o){
   const t=totals(o), st=S.settings, w=waiter(o.waiterId);
-  return '<div class="receipt"><div class="c"><b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+'</div><hr>'+
+  return '<div class="receipt"><div class="big-title">RECEIPT</div><div class="c"><b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+'</div><hr>'+
     '<div class="r"><span>Order #'+o.no+'</span><span>'+new Date(o.paidAt||o.createdAt).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+'</span></div>'+
     '<div>'+esc(orderLabel(o))+' · Waiter: '+esc(w?w.name:'—')+(o.guests?' · Guests: '+esc(o.guests):'')+'</div><hr>'+
     liveLines(o).map(l=>'<div class="r"><span>'+l.qty+' × '+esc(l.name)+'</span><span>'+fmt(l.qty*l.price)+'</span></div>'+(l.note?'<div style="padding-left:14px;font-size:11px">'+esc(l.note)+'</div>':'')).join('')+'<hr>'+
@@ -400,7 +436,16 @@ function receiptHtml(o){
     o.payments.map(p=>'<div class="r"><span>'+esc(p.method==='room'?'Charged to room '+(((stay(p.stayId)||{}).roomId&&(hroom(stay(p.stayId).roomId)||{}).no)||''):({cash:'Cash',momo:'Mobile Money',card:'Card'})[p.method])+'</span><span>'+fmt(p.amount)+'</span></div>'+(p.change?'<div class="r"><span>Change</span><span>'+fmt(p.change)+'</span></div>':'')).join('')+
     '<hr><div class="c">'+esc(st.footer)+'</div></div>';
 }
-function receiptModal(oid){ const o=order(oid); if(!o) return; modal('<div class="no-print"><h2>Receipt</h2></div>'+receiptHtml(o)+'<div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
+/* ---- printing: A4 page or 80 mm roll ---- */
+function printSizeSel(){ const v=S.settings.printSize||'a4'; return '<select id="pSize" title="Paper" style="margin-right:auto"><option value="a4" '+(v==='a4'?'selected':'')+'>A4 paper</option><option value="roll" '+(v==='roll'?'selected':'')+'>80 mm receipt roll</option></select>'; }
+function printNow(){
+  const v=S.settings.printSize||'a4';
+  document.body.classList.remove('print-a4','print-roll'); document.body.classList.add(v==='roll'?'print-roll':'print-a4');
+  let st=document.getElementById('pgStyle'); if(!st){ st=document.createElement('style'); st.id='pgStyle'; document.head.appendChild(st); }
+  st.textContent = v==='roll' ? '@page{size:80mm auto;margin:3mm}' : '@page{size:A4 portrait;margin:16mm}';
+  window.print();
+}
+function receiptModal(oid){ const o=order(oid); if(!o) return; modal('<div class="no-print"><h2>Receipt</h2></div>'+receiptHtml(o)+'<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
 
 /* ================= views ================= */
 function renderTop(){
@@ -446,6 +491,7 @@ function viewFloor(){
   if(!S.tables.length) h+='<div class="empty">No tables yet. Go to Setup → Dining areas & tables.</div>';
   h+='<h3>Takeaway / counter orders</h3><div class="grid">'+take.map(o=>'<button class="tcard occ" data-act="openOrder" data-id="'+o.id+'"><span class="nm">#'+o.no+'</span><span class="seats">'+(waiter(o.waiterId)||{name:''}).name+'</span><span class="amt">'+fmt(totals(o).total)+' RWF</span><span class="el">'+ago(o.createdAt)+'</span></button>').join('')+
     '<button class="tcard" data-act="newTake" style="align-items:center;justify-content:center;border-style:dashed"><span class="nm">+ New</span><span class="seats">Takeaway / counter</span></button></div>';
+  h+=todayOrdersHtml();
   return h;
 }
 
@@ -527,7 +573,7 @@ function viewReports(){
     '<div class="panel"><h3 style="margin-top:0">Best sellers</h3>'+tbl(Object.fromEntries(Object.entries(byI).sort((a,b)=>b[1].s-a[1].s).slice(0,10)),['Item','Qty','Sales'])+'</div></div>'+
     '<div class="panel" style="margin-top:14px"><h3 style="margin-top:0">Sales by hour</h3><div class="bars">'+hours.map((h,i)=>'<div style="height:'+Math.round(h/maxH*100)+'%" data-t="'+i+':00 — '+fmt(h)+'"></div>').join('')+'</div><div class="axis">'+hours.map((h,i)=>'<span>'+(i%3===0?i:'')+'</span>').join('')+'</div></div>'+
     (low.length?'<div class="panel" style="margin-top:14px"><h3 style="margin-top:0">Low stock</h3>'+low.map(i=>'<span class="chip" style="border-color:var(--red);color:var(--red)">'+esc(i.name)+': '+i.stock+'</span>').join(' ')+'</div>':'')+
-    '<h3>Closed orders</h3><div class="panel"><table><thead><tr><th>#</th><th>Time</th><th>Table</th><th>Waiter</th><th class="num">Total</th><th></th></tr></thead><tbody>'+(os.slice().reverse().map(o=>'<tr><td>'+o.no+'</td><td>'+dkey(o.paidAt)+' '+tm(o.paidAt)+'</td><td>'+esc(orderLabel(o))+'</td><td>'+esc((waiter(o.waiterId)||{}).name||'')+'</td><td class="num">'+fmt(totals(o).total)+'</td><td><button class="sm" data-act="receipt" data-id="'+o.id+'">Receipt</button></td></tr>').join('')||'<tr><td colspan="6" class="muted">No closed orders in this period.</td></tr>')+'</tbody></table></div>';
+    '<h3>Closed orders</h3><div class="panel"><table><thead><tr><th>#</th><th>Time</th><th>Table</th><th>Waiter</th><th class="num">Total</th><th></th></tr></thead><tbody>'+(os.slice().reverse().map(o=>'<tr><td>'+o.no+'</td><td>'+dkey(o.paidAt)+' '+tm(o.paidAt)+'</td><td>'+esc(orderLabel(o))+'</td><td>'+esc((waiter(o.waiterId)||{}).name||'')+'</td><td class="num">'+fmt(totals(o).total)+'</td><td style="white-space:nowrap"><button class="sm" data-act="receipt" data-id="'+o.id+'">Receipt</button>'+(orderEditable(o)?' <button class="sm" data-act="reopenOrder" data-id="'+o.id+'">✎ Edit</button> <button class="sm danger" data-act="removeOrder" data-id="'+o.id+'">✕ Remove</button>':'')+'</td></tr>').join('')||'<tr><td colspan="6" class="muted">No closed orders in this period.</td></tr>')+'</tbody></table></div>';
 }
 function repCsv(){
   const rows=[['Order','Date','Time','Area','Table','Waiter','Guests','Subtotal','Discount','VAT','Total','Cash','MoMo','Card','Charged to room']];
@@ -575,10 +621,10 @@ const ACT={
   catTab:d=>{ catTab=d.id; render(); }, addItem:d=>addItem(d.id), lineQty:d=>lineQty(d.id,Number(d.d)), lineNote:d=>lineNote(d.id), lineVoid:d=>lineVoid(d.id),
   serveLine:d=>{ const o=order(curOrder); const l=o.lines.find(x=>x.id===d.id); l.status='served'; l.servedAt=Date.now(); save(); render(); },
   serveAll:()=>serveReady(curOrder), send:()=>sendOrder(), back:backToFloor, moveModal, doMove:d=>doMove(d.id), toggleBill, discountModal, discApply, discClear, payModal,
-  payMethod:d=>{ payMethod=d.m; payModal(); }, paySplit, payAdd, cancelOrder:cancelWholeOrder, closeModal, printIt:()=>window.print(),
+  payMethod:d=>{ payMethod=d.m; payModal(); }, paySplit, payAdd, cancelOrder:cancelWholeOrder, closeModal, printIt:()=>printNow(),
   kst:d=>{ kStation=d.s; render(); }, tk:d=>ticketSet(d.o,Number(d.t),d.s),
   repToday:()=>{ repFrom=repTo=dkey(Date.now()); render(); }, repMonth:()=>{ const n=new Date(); repFrom=dkey(new Date(n.getFullYear(),n.getMonth(),1)); repTo=dkey(Date.now()); render(); }, repCsv,
-  receipt:d=>receiptModal(d.id),
+  receipt:d=>receiptModal(d.id), reopenOrder:d=>reopenOrder(d.id), removeOrder:d=>removeOrder(d.id),
   setupTab:d=>{ setupTab=d.id; render(); },
   addRoom:()=>{ const n=prompt('Dining area name (e.g. Rooftop, Bar lounge):'); if(n&&n.trim()){ S.rooms.push({id:uid(),name:n.trim()}); save(); render(); } },
   delRoom:d=>{ const ts=S.tables.filter(t=>t.roomId===d.id); if(ts.some(t=>openOrderAt(t.id))){ toast('A table in this room has an open order'); return; } if(!confirm('Delete this room and its '+ts.length+' table(s)?')) return; S.tables=S.tables.filter(t=>t.roomId!==d.id); S.rooms=S.rooms.filter(r=>r.id!==d.id); if(roomTab===d.id) roomTab='all'; save(); render(); },
@@ -603,6 +649,7 @@ document.addEventListener('change',e=>{
   if(el.id==='repFrom'){ repFrom=el.value||repFrom; render(); return; } if(el.id==='repTo'){ repTo=el.value||repTo; render(); return; }
   if(el.id==='importFile'){ const f=el.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d||d.v!==1||!d.rooms) throw 0; if(!confirm('Replace current data with this backup?')) return; S=d; save(); view='floor'; render(); toast('Backup restored'); }catch(x){ toast('That is not a HaviGo backup'); } }; r.readAsText(f); return; }
   if(el.id==='guests'){ setGuests(el.value); return; }
+  if(el.id==='pSize'){ S.settings.printSize=el.value; save(); return; }
   const de=el.dataset&&el.dataset.e; if(!de) return;
   const [kind,id,f,t]=de.split('|'); let v=el.type==='checkbox'?el.checked:el.value;
   if(t==='num') v=Number(v)||0; else if(t==='bool') v=(v===true||v==='1'||v===1);
@@ -819,12 +866,12 @@ function viewStay(){
 }
 function folioModal(id){
   const s=stay(id), f=folio(s), st=S.settings, r=hroom(s.roomId)||{};
-  modal('<div class="no-print"><h2>Guest bill</h2></div><div class="receipt"><div class="c"><b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+'</div><hr>'+
+  modal('<div class="no-print"><h2>Guest bill</h2></div><div class="receipt"><div class="big-title">GUEST BILL</div><div class="c"><b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+'</div><hr>'+
     '<div><b>'+esc(s.guest.name)+'</b>'+(s.guest.company?' · '+esc(s.guest.company):'')+'</div><div>Folio '+stayNo(s)+' · Room '+esc(r.no)+'</div><div>'+fd(s.checkIn)+' → '+fd(s.checkOut)+' ('+nightsBetween(s.checkIn,s.checkOut)+' nights)</div><hr>'+
     s.charges.filter(c=>!c.void).sort((a,b)=>a.date.localeCompare(b.date)).map(c=>'<div class="r"><span>'+fd(c.date)+' '+esc(c.desc)+'</span><span>'+fmt(c.amount)+'</span></div>').join('')+'<hr>'+
     (f.vat?'<div class="r"><span>'+(st.vatIncl?'incl. VAT '+st.vatPct+'% (room/extras)':'VAT '+st.vatPct+'%')+'</span><span>'+fmt(f.vat)+'</span></div>':'')+(f.tour?'<div class="r"><span>Tourism levy '+st.tourismPct+'%</span><span>'+fmt(f.tour)+'</span></div>':'')+
     '<div class="r"><b>TOTAL (RWF)</b><b>'+fmt(f.total)+'</b></div>'+s.payments.map(p=>'<div class="r"><span>'+METH[p.method]+' '+fd(dkey(p.at))+'</span><span>−'+fmt(p.amount)+'</span></div>').join('')+'<div class="r"><b>BALANCE</b><b>'+fmt(f.due)+'</b></div><hr><div class="c">'+esc(st.footer)+'</div></div>'+
-    '<div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>');
+    '<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>');
 }
 
 /* ---- report & setup helpers ---- */
