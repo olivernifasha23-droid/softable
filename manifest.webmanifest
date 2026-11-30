@@ -1,0 +1,15 @@
+{
+  "name": "HaviGo — Eat. Stay. Explore.",
+  "short_name": "HaviGo",
+  "description": "Your destination for food and accommodation: guest rooms, restaurant and bar.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f3ec",
+  "theme_color": "#1f4d3d",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
