@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-11-30.1">
+<meta name="sb-build" content="havigo-2026-11-30.4">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -168,6 +168,7 @@ const dkey = ts=>{ const d=new Date(ts); return d.getFullYear()+'-'+String(d.get
 const tm = ts=> new Date(ts).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 const ago = ts=>{ const m=Math.max(0,Math.floor((Date.now()-ts)/60000)); return m<1?'just now':m<60?m+' min':Math.floor(m/60)+'h '+(m%60)+'m'; };
 
+function bizHeader(){ const st=S.settings; return '<div class="c"><b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.address?'<br>'+esc(st.address):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+(st.email?'<br>'+esc(st.email):'')+'</div>'; }
 function seed(){
   const rooms=[{id:'r1',name:'Main Hall'},{id:'r2',name:'Terrace'},{id:'r3',name:'VIP Lounge'},{id:'r4',name:'Garden'}];
   const tables=[]; const mk=(r,p,n,s)=>{ for(let i=1;i<=n;i++) tables.push({id:uid(),roomId:r,name:p+i,seats:s}); };
@@ -186,7 +187,7 @@ function seed(){
     settings:{name:'My Hotel & Restaurant',tin:'',phone:'',vatPct:18,vatIncl:true,tourismPct:0,managerPin:'',footer:'Thank you — see you again!'},
     rooms,tables,cats,items,
     waiters:[{id:'w1',name:'Alice',pin:''},{id:'w2',name:'Eric',pin:''},{id:'w3',name:'Grace',pin:''}],
-    orders:[],counters:{order:0,ticket:0,stay:0,loan:0,repay:0,exp:0},waiter:'w1',hotel:seedHotel(),expenses:[],loans:[],customers:[]};
+    orders:[],counters:{order:0,ticket:0,stay:0,loan:0,repay:0,exp:0},waiter:'w1',hotel:seedHotel(),expenses:[],loans:[],customers:[],companies:[]};
 }
 function seedHotel(){
   const rooms=[]; const mk=(floor,start,n,type,rate)=>{ for(let i=0;i<n;i++) rooms.push({id:uid(),no:String(floor*100+start+i),floor:String(floor),type,rate,hk:'clean'}); };
@@ -194,7 +195,7 @@ function seedHotel(){
   return {rooms,stays:[]};
 }
 function load(){
-  try{ let raw=localStorage.getItem(KEY); if(!raw){ raw=localStorage.getItem(OLD_KEY); } if(raw){ const d=JSON.parse(raw); if(d&&d.v===1){ if(!d.hotel) d.hotel=seedHotel(); d.counters=d.counters||{}; ['stay','loan','repay','exp'].forEach(k=>{ d.counters[k]=d.counters[k]||0; }); d.expenses=d.expenses||[]; d.loans=d.loans||[]; d.customers=d.customers||[]; d.settings.tourismPct=d.settings.tourismPct||0; return d; } } }catch(e){}
+  try{ let raw=localStorage.getItem(KEY); if(!raw){ raw=localStorage.getItem(OLD_KEY); } if(raw){ const d=JSON.parse(raw); if(d&&d.v===1){ if(!d.hotel) d.hotel=seedHotel(); d.counters=d.counters||{}; ['stay','loan','repay','exp'].forEach(k=>{ d.counters[k]=d.counters[k]||0; }); d.expenses=d.expenses||[]; d.loans=d.loans||[]; d.customers=d.customers||[]; d.companies=d.companies||[]; d.settings.tourismPct=d.settings.tourismPct||0; return d; } } }catch(e){}
   return seed();
 }
 let S = load();
@@ -236,7 +237,7 @@ function needMgr(then){
 }
 
 /* ================= UI state ================= */
-let view='front', roomTab='all', curOrder=null, catTab='all', search='', kStation='All', setupTab='rooms';
+let view='front', roomTab='all', curOrder=null, catTab='all', search='', kStation='All', setupTab='business';
 let repFrom=dkey(Date.now()), repTo=dkey(Date.now());
 
 /* ================= modal ================= */
@@ -428,7 +429,7 @@ function todayOrdersHtml(){
 /* ---- receipt ---- */
 function receiptHtml(o){
   const t=totals(o), st=S.settings, w=waiter(o.waiterId);
-  return '<div class="receipt"><div class="big-title">RECEIPT</div><div class="c"><b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+'</div><hr>'+
+  return '<div class="receipt"><div class="big-title">RECEIPT</div>'+bizHeader()+'<hr>'+
     '<div class="r"><span>Order #'+o.no+'</span><span>'+new Date(o.paidAt||o.createdAt).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+'</span></div>'+
     '<div>'+esc(orderLabel(o))+' · Waiter: '+esc(w?w.name:'—')+(o.guests?' · Guests: '+esc(o.guests):'')+'</div><hr>'+
     liveLines(o).map(l=>'<div class="r"><span>'+l.qty+' × '+esc(l.name)+'</span><span>'+fmt(l.qty*l.price)+'</span></div>'+(l.note?'<div style="padding-left:14px;font-size:11px">'+esc(l.note)+'</div>':'')).join('')+'<hr>'+
@@ -590,7 +591,7 @@ function download(name,text,type){ const a=document.createElement('a'); a.href=U
 /* ---- setup ---- */
 const bind=(kind,id,f,t)=>'data-e="'+kind+'|'+id+'|'+f+'|'+(t||'str')+'"';
 function viewSetup(){
-  const tabs=[['guestrooms','Guest rooms'],['rooms','Dining areas & tables'],['menu','Menu & stock'],['waiters','Waiters'],['business','Business'],['data','Backup']];
+  const tabs=[['business','Business details'],['companies','Companies & partners'],['guestrooms','Guest rooms'],['rooms','Dining areas & tables'],['menu','Menu & stock'],['waiters','Waiters'],['data','Backup']];
   let h='<h2>Setup</h2><div class="tabs">'+tabs.map(([k,n])=>'<button data-act="setupTab" data-id="'+k+'" class="'+(setupTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
   if(setupTab==='rooms'){
     h+=S.rooms.map(r=>{ const ts=S.tables.filter(t=>t.roomId===r.id);
@@ -598,6 +599,8 @@ function viewSetup(){
         '<table><thead><tr><th>Table</th><th style="width:110px">Seats</th><th style="width:70px"></th></tr></thead><tbody>'+ts.map(t=>'<tr><td><input '+bind('table',t.id,'name')+' value="'+esc(t.name)+'"></td><td><input type="number" min="1" '+bind('table',t.id,'seats','num')+' value="'+t.seats+'"></td><td><button class="sm danger" data-act="delTable" data-id="'+t.id+'">✕</button></td></tr>').join('')+'</tbody></table>'+
         '<div class="row" style="margin-top:8px"><button data-act="addTable" data-id="'+r.id+'">+ Table</button><button data-act="addTables" data-id="'+r.id+'">+ Several tables…</button></div></div>'; }).join('')+
       '<button class="primary" data-act="addRoom">+ Add a dining area</button>';
+  } else if(setupTab==='companies'){
+    h+=setupCompanies();
   } else if(setupTab==='guestrooms'){
     h+=setupGuestRooms();
   } else if(setupTab==='menu'){
@@ -608,7 +611,7 @@ function viewSetup(){
     h+='<div class="panel"><table><thead><tr><th>Name</th><th style="width:140px">PIN (optional)</th><th style="width:70px"></th></tr></thead><tbody>'+S.waiters.map(w=>'<tr><td><input '+bind('waiter',w.id,'name')+' value="'+esc(w.name)+'"></td><td><input '+bind('waiter',w.id,'pin')+' value="'+esc(w.pin)+'" maxlength="6" inputmode="numeric"></td><td><button class="sm danger" data-act="delWaiter" data-id="'+w.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addWaiter">+ Waiter</button></div><p class="muted">If a waiter has a PIN, it is asked when choosing that waiter at the top of the screen.</p></div>';
   } else if(setupTab==='business'){
     const st=S.settings; const f=(k,l,t,w)=>'<div><label>'+l+'</label><input '+bind('setting','s',k,t||'str')+' value="'+esc(st[k])+'" style="width:'+(w||'260px')+'"></div>';
-    h+='<div class="panel"><div class="row">'+f('name','Business name')+f('tin','TIN')+f('phone','Phone')+'</div><div class="row" style="margin-top:12px">'+f('vatPct','VAT %','num','90px')+f('tourismPct','Tourism levy % on room nights','num','110px')+
+    h+='<div class="panel"><p class="muted" style="margin-top:0">These details are printed at the top of every receipt, bill, debt and loan receipt.</p><div class="row">'+f('name','Business name (real name)','str','300px')+f('tin','TIN number','str','180px')+f('phone','Phone')+'</div><div class="row" style="margin-top:12px">'+f('address','Address','str','380px')+f('email','Email','str','260px')+'</div><div class="row" style="margin-top:12px">'+f('vatPct','VAT %','num','90px')+f('tourismPct','Tourism levy % on room nights','num','110px')+
       '<div><label>Menu prices</label><select '+bind('setting','s','vatIncl','bool')+'><option value="1" '+(st.vatIncl?'selected':'')+'>Include VAT</option><option value="0" '+(!st.vatIncl?'selected':'')+'>VAT added on top</option></select></div>'+f('managerPin','Manager PIN (cancel / discount / setup)','str','200px')+'</div>'+
       '<div class="row" style="margin-top:12px">'+f('footer','Receipt footer','str','420px')+'</div></div>';
   } else {
@@ -657,7 +660,7 @@ document.addEventListener('change',e=>{
   const de=el.dataset&&el.dataset.e; if(!de) return;
   const [kind,id,f,t]=de.split('|'); let v=el.type==='checkbox'?el.checked:el.value;
   if(t==='num') v=Number(v)||0; else if(t==='bool') v=(v===true||v==='1'||v===1);
-  const coll={room:S.rooms,table:S.tables,cat:S.cats,item:S.items,waiter:S.waiters,hroom:S.hotel.rooms}[kind];
+  const coll={room:S.rooms,table:S.tables,cat:S.cats,item:S.items,waiter:S.waiters,hroom:S.hotel.rooms,company:S.companies}[kind];
   if(kind==='setting') S.settings[f]=v; else { const o=coll&&coll.find(x=>x.id===id); if(o) o[f]=v; }
   save(); render();
 });
@@ -716,7 +719,7 @@ function viewFront(){
   const occ=states.filter(x=>x.st==='occupied').length, usable=rooms.filter(r=>r.hk!=='maint').length;
   const arrivals=stays.filter(s=>s.status==='booked'&&s.checkIn===t), deps=stays.filter(s=>s.status==='in'&&s.checkOut<=t);
   const vacant=states.filter(x=>x.st==='vacant').length;
-  let h='<div class="kpis"><div class="kpi"><div class="l">In house</div><div class="v">'+occ+'</div></div><div class="kpi"><div class="l">Arrivals today</div><div class="v">'+arrivals.length+'</div></div><div class="kpi"><div class="l">Departures today</div><div class="v">'+deps.length+'</div></div><div class="kpi"><div class="l">Ready to sell</div><div class="v">'+vacant+'</div></div><div class="kpi"><div class="l">Occupancy</div><div class="v">'+(usable?Math.round(occ/usable*100):0)+'%</div></div></div>'+
+  let h=(/^My (Hotel & )?Restaurant$|^My Hotel$/.test(S.settings.name||'')||!S.settings.tin?'<div class="note" style="background:#fbeccb;border:1px solid var(--gold);border-radius:8px;padding:10px 14px;margin-bottom:14px"><b>Set up your business:</b> enter your real business name, TIN, address, phone and email in <a href="#" data-act="goBiz">Setup → Business details</a>. They are printed on every receipt.</div>':'')+'<div class="kpis"><div class="kpi"><div class="l">In house</div><div class="v">'+occ+'</div></div><div class="kpi"><div class="l">Arrivals today</div><div class="v">'+arrivals.length+'</div></div><div class="kpi"><div class="l">Departures today</div><div class="v">'+deps.length+'</div></div><div class="kpi"><div class="l">Ready to sell</div><div class="v">'+vacant+'</div></div><div class="kpi"><div class="l">Occupancy</div><div class="v">'+(usable?Math.round(occ/usable*100):0)+'%</div></div></div>'+
    '<div class="row" style="margin-bottom:12px;justify-content:space-between"><div class="tabs" style="margin:0">'+[['rack','Room rack'],['cal','Calendar'],['res','Reservations'],['hk','Housekeeping']].map(([k,n])=>'<button data-act="frontTab" data-id="'+k+'" class="'+(frontTab===k?'on':'')+'">'+n+'</button>').join('')+'</div><button class="primary" data-act="newBooking">+ New booking</button></div>';
   if(frontTab==='rack'){
     h+='<div class="legend"><span><i style="background:var(--free)"></i>Vacant & clean</span><span><i style="background:var(--ready)"></i>Occupied</span><span><i style="background:var(--bill)"></i>Arriving today</span><span><i style="background:var(--occ)"></i>Needs cleaning</span><span><i style="background:#e6d4d2"></i>Out of service</span></div>';
@@ -870,7 +873,7 @@ function viewStay(){
 }
 function folioModal(id){
   const s=stay(id), f=folio(s), st=S.settings, r=hroom(s.roomId)||{};
-  modal('<div class="no-print"><h2>Guest bill</h2></div><div class="receipt"><div class="big-title">GUEST BILL</div><div class="c"><b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+'</div><hr>'+
+  modal('<div class="no-print"><h2>Guest bill</h2></div><div class="receipt"><div class="big-title">GUEST BILL</div>'+bizHeader()+'<hr>'+
     '<div><b>'+esc(s.guest.name)+'</b>'+(s.guest.company?' · '+esc(s.guest.company):'')+'</div><div>Folio '+stayNo(s)+' · Room '+esc(r.no)+'</div><div>'+fd(s.checkIn)+' → '+fd(s.checkOut)+' ('+nightsBetween(s.checkIn,s.checkOut)+' nights)</div><hr>'+
     s.charges.filter(c=>!c.void).sort((a,b)=>a.date.localeCompare(b.date)).map(c=>'<div class="r"><span>'+fd(c.date)+' '+esc(c.desc)+'</span><span>'+fmt(c.amount)+'</span></div>').join('')+'<hr>'+
     (f.vat?'<div class="r"><span>'+(st.vatIncl?'incl. VAT '+st.vatPct+'% (room/extras)':'VAT '+st.vatPct+'%')+'</span><span>'+fmt(f.vat)+'</span></div>':'')+(f.tour?'<div class="r"><span>Tourism levy '+st.tourismPct+'%</span><span>'+fmt(f.tour)+'</span></div>':'')+
@@ -896,6 +899,7 @@ function setupGuestRooms(){
 
 /* ---- actions ---- */
 Object.assign(ACT,{
+  goBiz:()=>{ needMgr(()=>{ setupTab='business'; view='setup'; render(); }); },
   installApp:()=>{ if(window.__installEvt){ window.__installEvt.prompt(); window.__installEvt=null; } else toast('Open the browser menu → Install app / Add to Home Screen'); },
   downloadApp:()=>{ fetch(location.href.split('#')[0]).then(r=>r.text()).then(t=>download('HaviGo.html',t,'text/html')).catch(()=>toast('Use your browser: Save page as…')); },
   frontTab:d=>{ frontTab=d.id; render(); },
@@ -943,18 +947,31 @@ const sigBlock = (a,b)=> '<div class="r" style="margin-top:34px;gap:24px"><span 
 const rrow = (k,v)=> '<div class="r"><span>'+k+'</span><b>'+v+'</b></div>';
 
 /* ---------- receipts ---------- */
+function partyInfo(name,l){
+  if(name===myName()){ const st=S.settings; return {name:st.name,tin:st.tin,address:st.address,phone:st.phone,email:st.email,contact:''}; }
+  const co=(l.partyId&&S.companies.find(c=>c.id===l.partyId&&c.name===name))||S.companies.find(c=>c.name===name);
+  return Object.assign({name},l.partyInfo&&l.partyInfo.name===name?l.partyInfo:{},co||{});
+}
+function partyBlock(label,name,l){
+  const p=partyInfo(name,l);
+  return '<div style="margin:3px 0"><b>'+label+'</b><br>'+esc(p.name)+(p.tin?'<br>TIN: '+esc(p.tin):'')+(p.address?'<br>'+esc(p.address):'')+(p.phone?'<br>Tel: '+esc(p.phone):'')+(p.email?'<br>'+esc(p.email):'')+(p.contact?'<br>Contact: '+esc(p.contact):'')+'</div>';
+}
+function setupCompanies(){
+  return '<div class="panel"><p class="muted" style="margin-top:0">Other companies and partners you send money to, receive money from or borrow from. Their details are printed on the transfer and loan receipts.</p><table><thead><tr><th>Company name</th><th style="width:130px">TIN</th><th>Address</th><th style="width:130px">Tel</th><th>Email</th><th>Contact person(s)</th><th style="width:60px"></th></tr></thead><tbody>'+
+   (S.companies.map(c=>'<tr>'+['name','tin','address','phone','email','contact'].map(f=>'<td><input '+bind('company',c.id,f)+' value="'+esc(c[f])+'"></td>').join('')+'<td><button class="sm danger" data-act="delCompany" data-id="'+c.id+'">✕</button></td></tr>').join('')||'<tr><td colspan="7" class="muted">None yet — they are added automatically the first time you record a transfer.</td></tr>')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addCompany">+ Add company</button></div></div>';
+}
 function loanReceiptHtml(l){
   const st=S.settings;
-  return '<div class="receipt"><div class="big-title">'+(l.kind==='customer'?'DEBT RECEIPT':l.kind==='inter'?'INTER-COMPANY TRANSFER':'LOAN RECEIPT')+'</div><div class="c"><b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+'</div><hr>'+
-    rrow('No.',loanNo(l))+rrow('Date',fdl(l.date))+'<hr>'+rrow('From (lender)',esc(l.from))+rrow('To (borrower)',esc(l.to))+'<hr>'+
+  return '<div class="receipt"><div class="big-title">'+(l.kind==='customer'?'DEBT RECEIPT':l.kind==='inter'?'INTER-COMPANY TRANSFER':'LOAN RECEIPT')+'</div>'+bizHeader()+'<hr>'+
+    rrow('No.',loanNo(l))+rrow('Date',fdl(l.date))+'<hr>'+partyBlock('FROM (lender)',l.from,l)+partyBlock('TO (borrower)',l.to,l)+'<hr>'+
     rrow('AMOUNT (RWF)',fmt(l.amount))+(l.purpose?rrow('For',esc(l.purpose)):'')+(l.method&&l.method!=='none'?rrow('Paid by',esc(PM[l.method]||l.method)):rrow('Money moved','No — on credit'))+(l.due?rrow('To be repaid by',fdl(l.due)):'')+
     '<hr>'+rrow('Repaid so far',fmt(loanPaid(l)))+rrow('BALANCE',fmt(loanBal(l)))+
     sigBlock('Lender','Borrower')+'<hr><div class="c">'+esc(st.footer)+'</div></div>';
 }
 function repayReceiptHtml(l,r){
   const st=S.settings, payer=l.dir==='lent'?l.to:l.from, payee=l.dir==='lent'?l.from:l.to;
-  return '<div class="receipt"><div class="big-title">REPAYMENT RECEIPT</div><div class="c"><b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+'</div><hr>'+
-    rrow('Receipt no.',repNo(r))+rrow('Date',fdl(r.date))+rrow('For',loanNo(l)+' ('+fd(l.date)+')')+'<hr>'+rrow('Paid by',esc(payer))+rrow('Paid to',esc(payee))+
+  return '<div class="receipt"><div class="big-title">REPAYMENT RECEIPT</div>'+bizHeader()+'<hr>'+
+    rrow('Receipt no.',repNo(r))+rrow('Date',fdl(r.date))+rrow('For',loanNo(l)+' ('+fd(l.date)+')')+'<hr>'+partyBlock('PAID BY',payer,l)+partyBlock('PAID TO',payee,l)+
     rrow('AMOUNT PAID (RWF)',fmt(r.amount))+rrow('Method',esc(PM[r.method]||r.method))+(r.note?rrow('Note',esc(r.note)):'')+'<hr>'+
     rrow('Original amount',fmt(l.amount))+rrow('Total repaid',fmt(loanPaid(l)))+rrow('REMAINING BALANCE',fmt(loanBal(l)))+rrow('Status',loanStatus(l))+sigBlock('Received by','Paid by')+'<hr><div class="c">'+esc(st.footer)+'</div></div>';
 }
@@ -986,8 +1003,7 @@ function viewDebts(){
 }
 function loanFormModal(kind){
   const parties=[...new Set([].concat(S.customers.map(c=>c.name),S.loans.map(l=>l.dir==='lent'?l.to:l.from)))].filter(Boolean);
-  const companies=[...new Set(S.loans.filter(l=>l.kind==='inter').map(l=>l.dir==='lent'?l.to:l.from))].filter(Boolean);
-  const dl='<datalist id="partyList">'+(kind==='inter'?companies:parties).map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>';
+  const dl='<datalist id="partyList">'+(kind==='customer'?parties:S.companies.map(c=>c.name)).map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>';
   const t=today();
   let body;
   if(kind==='customer'){
@@ -998,7 +1014,8 @@ function loanFormModal(kind){
     const lab=kind==='inter'?['We sent money to another company','We received money from another company','Other company']:['We lent money to someone','We borrowed money from someone','Other person / organisation'];
     body='<h2>'+(kind==='inter'?'Inter-company transfer':'Add a loan')+'</h2><div class="row"><div style="flex:1;min-width:220px"><label>Direction</label><select id="lfDir"><option value="lent">'+lab[0]+'</option><option value="borrowed">'+lab[1]+'</option></select></div><div style="flex:1;min-width:200px"><label>'+lab[2]+'</label><input id="lfName" list="partyList" style="width:100%"></div></div>'+
       '<div class="row" style="margin-top:8px"><div><label>Amount (RWF)</label><input id="lfAmt" type="number" min="0" style="width:150px"></div><div><label>Date</label><input id="lfDate" type="date" value="'+t+'"></div><div><label>Repay by (optional)</label><input id="lfDue" type="date"></div><div><label>Paid by</label><select id="lfMeth"><option value="momo">Mobile Money</option><option value="cash">Cash / Bank</option><option value="cheque">Cheque</option></select></div></div>'+
-      '<div style="margin-top:8px"><label>Purpose / note</label><input id="lfFor" style="width:100%" placeholder="Working capital, stock purchase, fuel…"></div>';
+      '<div style="margin-top:8px"><label>Purpose / note</label><input id="lfFor" style="width:100%" placeholder="Working capital, stock purchase, fuel…"></div>'+
+      '<h3>'+(kind==='inter'?'Details of the other company (all required)':'Details of the other party (optional)')+'</h3><div class="row"><div><label>TIN</label><input id="lfTin" style="width:150px"></div><div style="flex:1;min-width:200px"><label>Address</label><input id="lfAddr" style="width:100%"></div></div><div class="row" style="margin-top:8px"><div><label>Tel</label><input id="lfTel" style="width:150px"></div><div style="flex:1;min-width:200px"><label>Email</label><input id="lfMail" style="width:100%"></div></div><div style="margin-top:8px"><label>Contact person name(s)</label><input id="lfContact" style="width:100%" placeholder="Manager / director / accountant"></div>';
   }
   modal(body+dl+'<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="saveLoan" data-k="'+kind+'">Save & show receipt</button></div>');
 }
@@ -1010,8 +1027,11 @@ function saveLoan(kind){
     let c=custByName(name); if(!c){ c={id:uid(),name,phone:gv('lfPhone').trim()}; S.customers.push(c); }
     l=createLoan({kind,dir:'lent',from:myName(),to:c.name,partyId:c.id,amount:amt,date:gv('lfDate')||today(),due:gv('lfDue'),purpose:gv('lfFor').trim(),method:gv('lfMeth')});
   } else {
-    const dir=gv('lfDir');
-    l=createLoan({kind,dir,from:dir==='lent'?myName():name,to:dir==='lent'?name:myName(),amount:amt,date:gv('lfDate')||today(),due:gv('lfDue'),purpose:gv('lfFor').trim(),method:gv('lfMeth')});
+    const dir=gv('lfDir'), info={name,tin:gv('lfTin').trim(),address:gv('lfAddr').trim(),phone:gv('lfTel').trim(),email:gv('lfMail').trim(),contact:gv('lfContact').trim()};
+    if(kind==='inter'&&(!info.tin||!info.address||!info.phone||!info.email||!info.contact)){ toast('Fill in all the details of the other company: TIN, address, tel, email and contact name'); return; }
+    let co=S.companies.find(c=>c.name.trim().toLowerCase()===name.toLowerCase());
+    if(!co){ co=Object.assign({id:uid()},info); S.companies.push(co); } else Object.keys(info).forEach(k=>{ if(info[k]) co[k]=info[k]; });
+    l=createLoan({kind,dir,from:dir==='lent'?myName():co.name,to:dir==='lent'?co.name:myName(),partyId:co.id,partyInfo:Object.assign({},co),amount:amt,date:gv('lfDate')||today(),due:gv('lfDue'),purpose:gv('lfFor').trim(),method:gv('lfMeth')});
   }
   save(); closeModal(); debtTab=kind; render(); loanReceiptModal(l.id);
 }
@@ -1116,10 +1136,13 @@ Object.assign(ACT,{
   repayDel:d=>{ needMgr(()=>{ const l=loan(d.id); if(!confirm('Delete this repayment?')) return; l.repayments=l.repayments.filter(r=>r.id!==d.r); save(); loanOpenModal(d.id); render(); }); },
   loanVoid:d=>{ needMgr(()=>{ const l=loan(d.id); if(!confirm('Cancel '+loanNo(l)+'?')) return; l.void=true; save(); closeModal(); render(); }); },
   expTab:d=>{ expTab=d.id; render(); }, expMonth:()=>{ expFrom=today().slice(0,8)+'01'; expTo=today(); render(); }, expToday:()=>{ expFrom=expTo=today(); render(); },
+  addCompany:()=>{ S.companies.push({id:uid(),name:'New company',tin:'',address:'',phone:'',email:'',contact:''}); save(); render(); },
+  delCompany:d=>{ if(S.loans.some(l=>l.partyId===d.id&&!l.void)){ toast('This company has transfers/loans recorded — keep it'); return; } S.companies=S.companies.filter(c=>c.id!==d.id); save(); render(); },
   addExp:d=>expModal(d.t), editExp:d=>expModal(null,d.id), saveExp:d=>saveExp(d.t,d.id), delExp:d=>delExp(d.id)
 });
 document.addEventListener('change',e=>{ const el=e.target;
   if(el.id==='expFrom'){ expFrom=el.value||expFrom; render(); } else if(el.id==='expTo'){ expTo=el.value||expTo; render(); }
+  else if(el.id==='lfName'&&document.getElementById('lfTin')){ const c=S.companies.find(x=>x.name.trim().toLowerCase()===el.value.trim().toLowerCase()); if(c){ [['lfTin','tin'],['lfAddr','address'],['lfTel','phone'],['lfMail','email'],['lfContact','contact']].forEach(([i,k])=>{ document.getElementById(i).value=c[k]||''; }); } }
   else if(el.id==='exMeth'){ const b=document.getElementById('exSupBox'); if(b) b.style.display=el.value==='debt'?'block':'none'; }
 });
 document.addEventListener('input',e=>{ if(e.target.id==='debtSearch'){ debtSearch=e.target.value; const p=e.target.selectionStart; render(); const s=document.getElementById('debtSearch'); if(s){ s.focus(); s.setSelectionRange(p,p); } } });
