@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-11-30.4">
+<meta name="sb-build" content="havigo-2026-11-30.6">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -112,6 +112,7 @@ table{border-collapse:collapse;width:100%}
 th{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--soft);text-align:left;padding:7px 8px;border-bottom:2px solid var(--rule2)}
 td{padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
 td input,td select{width:100%;padding:5px 7px}
+.modal:has(.drillbox){max-width:1020px}.click{cursor:pointer}.kpi.click:hover,.panel tr.click:hover td,td.click:hover{background:#f3efe2;outline:1px solid var(--rule2)}.kpi.click:after{content:'View ›';display:block;font-size:11px;color:var(--soft);margin-top:2px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:var(--panel);border:1px solid var(--rule);border-radius:var(--r);padding:12px 14px}
 .kpi .v{font-size:23px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -567,15 +568,15 @@ function viewReports(){
   });
   S.orders.forEach(o=>o.lines.forEach(l=>{ if(l.status==='void' && l.voidAt && dkey(l.voidAt)>=repFrom && dkey(l.voidAt)<=repTo) voids++; }));
   const maxH=Math.max(1,...hours);
-  const tbl=(obj,cols)=>'<table><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+(Object.keys(obj).length?Object.entries(obj).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>'<tr><td>'+esc(k)+'</td><td class="num">'+(v.n!=null?v.n:v.q)+'</td><td class="num">'+fmt(v.s)+'</td></tr>').join(''):'<tr><td colspan="3" class="muted">No sales.</td></tr>')+'</tbody></table>';
+  const tbl=(obj,cols,kind)=>'<table><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+(Object.keys(obj).length?Object.entries(obj).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>'<tr class="click" data-act="drill" data-k="'+kind+'" data-v="'+esc(k)+'"><td>'+esc(k)+'</td><td class="num">'+(v.n!=null?v.n:v.q)+'</td><td class="num">'+fmt(v.s)+'</td></tr>').join(''):'<tr><td colspan="3" class="muted">No sales.</td></tr>')+'</tbody></table>';
   const low=S.items.filter(i=>i.track&&i.stock<=10).sort((a,b)=>a.stock-b.stock);
   return '<h2>Reports</h2><div class="panel row" style="margin-bottom:14px"><div><label>From</label><input type="date" id="repFrom" value="'+repFrom+'"></div><div><label>To</label><input type="date" id="repTo" value="'+repTo+'"></div>'+
     '<button data-act="repToday">Today</button><button data-act="repMonth">This month</button><button data-act="repCsv">⬇ Export CSV</button></div>'+
-    moneyReportHtml()+hotelReportHtml()+'<h3>Restaurant & bar</h3>'+'<div class="kpis"><div class="kpi"><div class="l">Sales</div><div class="v">'+fmt(sales)+'</div></div><div class="kpi"><div class="l">Orders</div><div class="v">'+os.length+'</div></div><div class="kpi"><div class="l">Average order</div><div class="v">'+fmt(os.length?sales/os.length:0)+'</div></div><div class="kpi"><div class="l">VAT in sales</div><div class="v">'+fmt(vat)+'</div></div><div class="kpi"><div class="l">Discounts</div><div class="v">'+fmt(disc)+'</div></div><div class="kpi"><div class="l">Cancelled items</div><div class="v">'+voids+'</div></div></div>'+
-    '<div class="two"><div class="panel"><h3 style="margin-top:0">By payment method</h3><table><tbody>'+['momo','cash','debt','room'].map(m=>'<tr><td>'+({cash:'Cash / Bank',momo:'Mobile Money',debt:'On credit (Debt / Loan)',room:'Charged to guest room'})[m]+'</td><td class="num">'+fmt(meth[m]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
-    '<div class="panel"><h3 style="margin-top:0">By dining area</h3>'+tbl(byR,['Area','Orders','Sales'])+'</div>'+
-    '<div class="panel"><h3 style="margin-top:0">By waiter</h3>'+tbl(byW,['Waiter','Orders','Sales'])+'</div>'+
-    '<div class="panel"><h3 style="margin-top:0">Best sellers</h3>'+tbl(Object.fromEntries(Object.entries(byI).sort((a,b)=>b[1].s-a[1].s).slice(0,10)),['Item','Qty','Sales'])+'</div></div>'+
+    moneyReportHtml()+hotelReportHtml()+'<h3>Restaurant & bar</h3>'+'<div class="kpis"><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Sales</div><div class="v">'+fmt(sales)+'</div></div><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Orders</div><div class="v">'+os.length+'</div></div><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Average order</div><div class="v">'+fmt(os.length?sales/os.length:0)+'</div></div><div class="kpi click" data-act="drill" data-k="rovat"><div class="l">VAT in sales</div><div class="v">'+fmt(vat)+'</div></div><div class="kpi click" data-act="drill" data-k="rodisc"><div class="l">Discounts</div><div class="v">'+fmt(disc)+'</div></div><div class="kpi click" data-act="drill" data-k="void"><div class="l">Cancelled items</div><div class="v">'+voids+'</div></div></div>'+
+    '<div class="two"><div class="panel"><h3 style="margin-top:0">By payment method</h3><table><tbody>'+['momo','cash','debt','room'].map(m=>'<tr class="click" data-act="drill" data-k="pay" data-v="'+m+'"><td>'+({cash:'Cash / Bank',momo:'Mobile Money',debt:'On credit (Debt / Loan)',room:'Charged to guest room'})[m]+'</td><td class="num">'+fmt(meth[m]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
+    '<div class="panel"><h3 style="margin-top:0">By dining area</h3>'+tbl(byR,['Area','Orders','Sales'],'area')+'</div>'+
+    '<div class="panel"><h3 style="margin-top:0">By waiter</h3>'+tbl(byW,['Waiter','Orders','Sales'],'waiter')+'</div>'+
+    '<div class="panel"><h3 style="margin-top:0">Best sellers</h3>'+tbl(Object.fromEntries(Object.entries(byI).sort((a,b)=>b[1].s-a[1].s).slice(0,10)),['Item','Qty','Sales'],'item')+'</div></div>'+
     '<div class="panel" style="margin-top:14px"><h3 style="margin-top:0">Sales by hour</h3><div class="bars">'+hours.map((h,i)=>'<div style="height:'+Math.round(h/maxH*100)+'%" data-t="'+i+':00 — '+fmt(h)+'"></div>').join('')+'</div><div class="axis">'+hours.map((h,i)=>'<span>'+(i%3===0?i:'')+'</span>').join('')+'</div></div>'+
     (low.length?'<div class="panel" style="margin-top:14px"><h3 style="margin-top:0">Low stock</h3>'+low.map(i=>'<span class="chip" style="border-color:var(--red);color:var(--red)">'+esc(i.name)+': '+i.stock+'</span>').join(' ')+'</div>':'')+
     '<h3>Closed orders</h3><div class="panel"><table><thead><tr><th>#</th><th>Time</th><th>Table</th><th>Waiter</th><th class="num">Total</th><th></th></tr></thead><tbody>'+(os.slice().reverse().map(o=>'<tr><td>'+o.no+'</td><td>'+dkey(o.paidAt)+' '+tm(o.paidAt)+'</td><td>'+esc(orderLabel(o))+'</td><td>'+esc((waiter(o.waiterId)||{}).name||'')+'</td><td class="num">'+fmt(totals(o).total)+'</td><td style="white-space:nowrap"><button class="sm" data-act="receipt" data-id="'+o.id+'">Receipt</button>'+(orderEditable(o)?' <button class="sm" data-act="reopenOrder" data-id="'+o.id+'">✎ Edit</button> <button class="sm danger" data-act="removeOrder" data-id="'+o.id+'">✕ Remove</button>':'')+'</td></tr>').join('')||'<tr><td colspan="6" class="muted">No closed orders in this period.</td></tr>')+'</tbody></table></div>';
@@ -612,7 +613,7 @@ function viewSetup(){
   } else if(setupTab==='business'){
     const st=S.settings; const f=(k,l,t,w)=>'<div><label>'+l+'</label><input '+bind('setting','s',k,t||'str')+' value="'+esc(st[k])+'" style="width:'+(w||'260px')+'"></div>';
     h+='<div class="panel"><p class="muted" style="margin-top:0">These details are printed at the top of every receipt, bill, debt and loan receipt.</p><div class="row">'+f('name','Business name (real name)','str','300px')+f('tin','TIN number','str','180px')+f('phone','Phone')+'</div><div class="row" style="margin-top:12px">'+f('address','Address','str','380px')+f('email','Email','str','260px')+'</div><div class="row" style="margin-top:12px">'+f('vatPct','VAT %','num','90px')+f('tourismPct','Tourism levy % on room nights','num','110px')+
-      '<div><label>Menu prices</label><select '+bind('setting','s','vatIncl','bool')+'><option value="1" '+(st.vatIncl?'selected':'')+'>Include VAT</option><option value="0" '+(!st.vatIncl?'selected':'')+'>VAT added on top</option></select></div>'+f('managerPin','Manager PIN (cancel / discount / setup)','str','200px')+'</div>'+
+      '<div><label>Menu prices</label><select '+bind('setting','s','vatIncl','bool')+'><option value="1" '+(st.vatIncl?'selected':'')+'>Include VAT</option><option value="0" '+(!st.vatIncl?'selected':'')+'>VAT added on top</option></select></div>'+'<div><label>Manager PIN (cancel / discount / setup)</label><div class="row" style="gap:8px;align-items:center"><span style="min-width:70px">'+(st.managerPin?'<b>●●●●</b> set':'<span class="muted">not set</span>')+'</span><button data-act="pinModal">'+(st.managerPin?'Change PIN':'Set a PIN')+'</button></div></div></div>'+
       '<div class="row" style="margin-top:12px">'+f('footer','Receipt footer','str','420px')+'</div></div>';
   } else {
     h+='<div class="panel"><h3 style="margin-top:0">Install HaviGo</h3><p>Put HaviGo on this phone, tablet or computer like an app (own icon, full screen, works without internet once opened).</p><div class="row"><button class="primary" data-act="installApp">⬇ Install HaviGo</button><button data-act="downloadApp">Download the app file (.html)</button></div><p class="muted" id="installHint">On an iPhone: open this page in Safari → Share → Add to Home Screen.</p><h3>Your data</h3><p>All data is stored in this browser on this device. Download a backup regularly.</p><div class="row"><button class="primary" data-act="exportJson">⬇ Download backup</button><div><label>Restore from backup</label><input type="file" id="importFile" accept=".json"></div></div>'+
@@ -888,7 +889,7 @@ function hotelReportHtml(){
   S.hotel.stays.forEach(s=>s.charges.forEach(c=>{ if(c.void||c.date<repFrom||c.date>repTo) return; if(c.kind==='room'){ nights++; roomRev+=c.amount; } else if(c.kind==='extra') extraRev+=c.amount; else restRoom+=c.amount; }));
   const arrivals=S.hotel.stays.filter(s=>s.status!=='cancelled'&&s.checkIn>=repFrom&&s.checkIn<=repTo).length;
   const outstanding=S.hotel.stays.filter(s=>s.status==='in'||s.status==='out').reduce((a,s)=>a+Math.max(0,folio(s).due),0);
-  return '<h3>Accommodation</h3><div class="kpis"><div class="kpi"><div class="l">Room revenue</div><div class="v">'+fmt(roomRev)+'</div></div><div class="kpi"><div class="l">Nights sold</div><div class="v">'+nights+'</div></div><div class="kpi"><div class="l">Occupancy</div><div class="v">'+(rooms&&days?Math.round(nights/(rooms*days)*100):0)+'%</div></div><div class="kpi"><div class="l">Average rate</div><div class="v">'+fmt(nights?roomRev/nights:0)+'</div></div><div class="kpi"><div class="l">Extras (laundry…)</div><div class="v">'+fmt(extraRev)+'</div></div><div class="kpi"><div class="l">Arrivals</div><div class="v">'+arrivals+'</div></div><div class="kpi"><div class="l">Unpaid guest bills</div><div class="v">'+fmt(outstanding)+'</div></div></div>';
+  return '<h3>Accommodation</h3><div class="kpis"><div class="kpi click" data-act="drill" data-k="rev"><div class="l">Room revenue</div><div class="v">'+fmt(roomRev)+'</div></div><div class="kpi click" data-act="drill" data-k="rev"><div class="l">Nights sold</div><div class="v">'+nights+'</div></div><div class="kpi click" data-act="drill" data-k="rev"><div class="l">Occupancy</div><div class="v">'+(rooms&&days?Math.round(nights/(rooms*days)*100):0)+'%</div></div><div class="kpi click" data-act="drill" data-k="rev"><div class="l">Average rate</div><div class="v">'+fmt(nights?roomRev/nights:0)+'</div></div><div class="kpi click" data-act="drill" data-k="extra"><div class="l">Extras (laundry…)</div><div class="v">'+fmt(extraRev)+'</div></div><div class="kpi click" data-act="drill" data-k="arr"><div class="l">Arrivals</div><div class="v">'+arrivals+'</div></div><div class="kpi click" data-act="drill" data-k="unpaid"><div class="l">Unpaid guest bills</div><div class="v">'+fmt(outstanding)+'</div></div></div>';
 }
 function setupGuestRooms(){
   const rs=S.hotel.rooms.slice().sort((a,b)=>a.no.localeCompare(b.no,undefined,{numeric:true}));
@@ -1110,22 +1111,22 @@ function deptTotals(from,to){
 }
 function cashMoves(from,to){
   const mv=[], inR=k=>k>=from&&k<=to;
-  S.orders.forEach(o=>o.payments.forEach(p=>{ if(o.status==='paid'&&p.method!=='debt'&&p.method!=='room'&&inR(dkey(p.at))) mv.push({dir:'in',g:pmGroup(p.method),src:'Restaurant & bar sales',amt:p.amount}); }));
-  S.hotel.stays.forEach(s=>s.payments.forEach(p=>{ if(p.method!=='debt'&&p.method!=='room'&&inR(dkey(p.at))) mv.push({dir:'in',g:pmGroup(p.method),src:'Guest room payments',amt:p.amount}); }));
+  S.orders.forEach(o=>o.payments.forEach(p=>{ if(o.status==='paid'&&p.method!=='debt'&&p.method!=='room'&&inR(dkey(p.at))) mv.push({dir:'in',g:pmGroup(p.method),src:'Restaurant & bar sales',amt:p.amount,date:dkey(p.at),t:'order',id:o.id,who:'Order #'+o.no+' · '+orderLabel(o),meth:p.method}); }));
+  S.hotel.stays.forEach(s=>s.payments.forEach(p=>{ if(p.method!=='debt'&&p.method!=='room'&&inR(dkey(p.at))) mv.push({dir:'in',g:pmGroup(p.method),src:'Guest room payments',amt:p.amount,date:dkey(p.at),t:'spay',id:s.id,who:stayNo(s)+' · '+s.guest.name,meth:p.method}); }));
   S.loans.forEach(l=>{ if(l.void) return;
-    if(l.method&&l.method!=='none'&&inR(l.date)) mv.push({dir:l.dir==='lent'?'out':'in',g:pmGroup(l.method),src:l.dir==='lent'?'Loans / debts given':'Loans received',amt:l.amount});
-    l.repayments.forEach(r=>{ if(inR(r.date)) mv.push({dir:l.dir==='lent'?'in':'out',g:pmGroup(r.method),src:l.dir==='lent'?'Repayments received':'Repayments paid',amt:r.amount}); }); });
-  S.expenses.forEach(e=>{ if(e.method!=='debt'&&inR(e.date)) mv.push({dir:expIn(e)?'in':'out',g:pmGroup(e.method),src:EXP_TYPES[e.type]+(e.type==='expense'?'s':''),amt:e.amount}); });
+    if(l.method&&l.method!=='none'&&inR(l.date)) mv.push({dir:l.dir==='lent'?'out':'in',g:pmGroup(l.method),src:l.dir==='lent'?'Loans / debts given':'Loans received',amt:l.amount,date:l.date,t:'loan',id:l.id,who:loanNo(l)+' · '+(l.dir==='lent'?l.to:l.from),meth:l.method});
+    l.repayments.forEach(r=>{ if(inR(r.date)) mv.push({dir:l.dir==='lent'?'in':'out',g:pmGroup(r.method),src:l.dir==='lent'?'Repayments received':'Repayments paid',amt:r.amount,date:r.date,t:'repay',id:l.id,r:r.id,who:repNo(r)+' · '+(l.dir==='lent'?l.to:l.from),meth:r.method}); }); });
+  S.expenses.forEach(e=>{ if(e.method!=='debt'&&inR(e.date)) mv.push({dir:expIn(e)?'in':'out',g:pmGroup(e.method),src:EXP_TYPES[e.type]+(e.type==='expense'?'s':''),amt:e.amount,date:e.date,t:'exp',id:e.id,who:e.desc||EXP_TYPES[e.type],meth:e.method}); });
   return mv;
 }
 function moneyReportHtml(){
   const d=deptTotals(repFrom,repTo), grand=d.Bar+d.Kitchen+d.Rooms, mv=cashMoves(repFrom,repTo);
   const sum=(dir,g)=>mv.filter(m=>m.dir===dir&&(!g||m.g===g)).reduce((s,m)=>s+m.amt,0);
   const bySrc=dir=>{ const o={}; mv.filter(m=>m.dir===dir).forEach(m=>{ o[m.src]=(o[m.src]||0)+m.amt; }); return Object.entries(o).sort((a,b)=>b[1]-a[1]); };
-  const row=([k,v])=>'<tr><td>'+esc(k)+'</td><td class="num">'+fmt(v)+'</td></tr>';
-  return '<h3>Where the money comes from</h3><div class="panel" style="max-width:520px"><table><tbody><tr><td><b>Bar</b></td><td class="num">'+fmt(d.Bar)+'</td></tr><tr><td><b>Kitchen</b></td><td class="num">'+fmt(d.Kitchen)+'</td></tr><tr><td><b>Rooms</b> <span class="muted">(nights + extras)</span></td><td class="num">'+fmt(d.Rooms)+'</td></tr><tr style="border-top:2px solid var(--ink)"><td><b>GRAND TOTAL</b></td><td class="num" style="font-size:19px"><b>'+fmt(grand)+'</b></td></tr></tbody></table><p class="muted" style="margin:6px 0 0">Sales including VAT, for the dates chosen. Bills charged to a room are counted once, under Bar / Kitchen.</p></div>'+
-    '<h3>Cash book — money in and out by method</h3><div class="two"><div class="panel"><table><thead><tr><th></th><th class="num">In</th><th class="num">Out</th><th class="num">Net</th></tr></thead><tbody>'+[['momo','Mobile Money'],['bank','Cash / Bank']].map(([g,n])=>'<tr><td><b>'+n+'</b></td><td class="num">'+fmt(sum('in',g))+'</td><td class="num">'+fmt(sum('out',g))+'</td><td class="num"><b>'+fmt(sum('in',g)-sum('out',g))+'</b></td></tr>').join('')+'<tr style="border-top:2px solid var(--ink)"><td><b>Total</b></td><td class="num">'+fmt(sum('in'))+'</td><td class="num">'+fmt(sum('out'))+'</td><td class="num"><b>'+fmt(sum('in')-sum('out'))+'</b></td></tr></tbody></table><p class="muted" style="margin:6px 0 0">Sales on credit (Debt / Loan) are not money received until repaid.</p></div>'+
-    '<div class="panel"><h3 style="margin-top:0">Money in</h3><table><tbody>'+(bySrc('in').map(row).join('')||'<tr><td class="muted">—</td></tr>')+'</tbody></table><h3>Money out</h3><table><tbody>'+(bySrc('out').map(row).join('')||'<tr><td class="muted">—</td></tr>')+'</tbody></table></div></div>';
+  const row=dir=>([k,v])=>'<tr class="click" data-act="drill" data-k="cash" data-g="all" data-dir="'+dir+'" data-v="'+esc(k)+'"><td>'+esc(k)+'</td><td class="num">'+fmt(v)+'</td></tr>';
+  return '<h3>Where the money comes from</h3><div class="panel" style="max-width:520px"><table><tbody><tr class="click" data-act="drill" data-k="dept" data-v="Bar"><td><b>Bar</b></td><td class="num">'+fmt(d.Bar)+'</td></tr><tr class="click" data-act="drill" data-k="dept" data-v="Kitchen"><td><b>Kitchen</b></td><td class="num">'+fmt(d.Kitchen)+'</td></tr><tr class="click" data-act="drill" data-k="dept" data-v="Rooms"><td><b>Rooms</b> <span class="muted">(nights + extras)</span></td><td class="num">'+fmt(d.Rooms)+'</td></tr><tr class="click" data-act="drill" data-k="dept" data-v="all" style="border-top:2px solid var(--ink)"><td><b>GRAND TOTAL</b></td><td class="num" style="font-size:19px"><b>'+fmt(grand)+'</b></td></tr></tbody></table><p class="muted" style="margin:6px 0 0">Sales including VAT, for the dates chosen. Bills charged to a room are counted once, under Bar / Kitchen.</p></div>'+
+    '<h3>Cash book — money in and out by method</h3><div class="two"><div class="panel"><table><thead><tr><th></th><th class="num">In</th><th class="num">Out</th><th class="num">Net</th></tr></thead><tbody>'+[['momo','Mobile Money'],['bank','Cash / Bank']].map(([g,n])=>'<tr><td><b>'+n+'</b></td>'+['in','out','net'].map(x=>'<td class="num click" data-act="drill" data-k="cash" data-g="'+g+'" data-dir="'+(x==='net'?'all':x)+'">'+(x==='net'?'<b>'+fmt(sum('in',g)-sum('out',g))+'</b>':fmt(sum(x,g)))+'</td>').join('')+'</tr>').join('')+'<tr style="border-top:2px solid var(--ink)"><td><b>Total</b></td><td class="num click" data-act="drill" data-k="cash" data-g="all" data-dir="in">'+fmt(sum('in'))+'</td><td class="num click" data-act="drill" data-k="cash" data-g="all" data-dir="out">'+fmt(sum('out'))+'</td><td class="num click" data-act="drill" data-k="cash" data-g="all" data-dir="all"><b>'+fmt(sum('in')-sum('out'))+'</b></td></tr></tbody></table><p class="muted" style="margin:6px 0 0">Sales on credit (Debt / Loan) are not money received until repaid.</p></div>'+
+    '<div class="panel"><h3 style="margin-top:0">Money in</h3><table><tbody>'+(bySrc('in').map(row('in')).join('')||'<tr><td class="muted">—</td></tr>')+'</tbody></table><h3>Money out</h3><table><tbody>'+(bySrc('out').map(row('out')).join('')||'<tr><td class="muted">—</td></tr>')+'</tbody></table></div></div>';
 }
 
 /* ---------- actions ---------- */
@@ -1146,6 +1147,122 @@ document.addEventListener('change',e=>{ const el=e.target;
   else if(el.id==='exMeth'){ const b=document.getElementById('exSupBox'); if(b) b.style.display=el.value==='debt'?'block':'none'; }
 });
 document.addEventListener('input',e=>{ if(e.target.id==='debtSearch'){ debtSearch=e.target.value; const p=e.target.selectionStart; render(); const s=document.getElementById('debtSearch'); if(s){ s.focus(); s.setSelectionRange(p,p); } } });
+
+/* ================= Reports drill-down: click a figure → see its entries → open / edit / delete ================= */
+let drillCur=null;
+const DRILL_TITLES={ro:'Closed orders',rovat:'Orders with VAT',rodisc:'Orders with a discount',void:'Cancelled items',rev:'Room revenue — nights sold',extra:'Extras (laundry…)',arr:'Arrivals',unpaid:'Unpaid guest bills'};
+function drillCols(a){ return '<thead><tr>'+a.map(c=>'<th'+(c[0]==='#'?' class="num"':'')+'>'+esc(c.replace(/^#/,''))+'</th>').join('')+'</tr></thead>'; }
+function drillTable(cols,rows,foot,empty){
+  return '<div style="overflow-x:auto"><table>'+drillCols(cols)+'<tbody>'+(rows.length?rows.map(r=>'<tr>'+r.c.map((x,i)=>'<td'+(cols[i]&&cols[i][0]==='#'?' class="num"':'')+'>'+x+'</td>').join('')+'<td style="white-space:nowrap;text-align:right">'+(r.a||'')+'</td></tr>').join(''):'<tr><td colspan="'+(cols.length+1)+'" class="muted">'+(empty||'Nothing in this period.')+'</td></tr>')+(foot?'<tr style="border-top:2px solid var(--ink)">'+foot.map((x,i)=>'<td'+(cols[i]&&cols[i][0]==='#'?' class="num"':'')+'><b>'+x+'</b></td>').join('')+'<td></td></tr>':'')+'</tbody></table></div>';
+}
+function drillOrderActs(o){
+  let h='<button class="sm" data-act="drillReceipt" data-id="'+o.id+'">Receipt</button>';
+  if(orderEditable(o)) h+=' <button class="sm" data-act="drillDo" data-do="reopenOrder" data-id="'+o.id+'">✎ Edit</button> <button class="sm danger" data-act="drillDo" data-do="removeOrder" data-id="'+o.id+'">✕ Delete</button>';
+  else h+=' <span class="muted" style="font-size:12px" title="Orders of a finished day are locked">day closed</span>';
+  return h;
+}
+function drillOrders(list,partName,partFn){
+  const cols=['Order','Time','Table','Waiter','Paid by'].concat(partName?['#'+partName]:[],['#Total']);
+  let tot=0,part=0;
+  const rows=list.map(o=>{ const t=totals(o).total; tot+=t; const pv=partFn?partFn(o):0; part+=pv;
+    return {c:['#'+o.no,dkey(o.paidAt)+' '+tm(o.paidAt),esc(orderLabel(o)),esc((waiter(o.waiterId)||{}).name||''),esc([...new Set(o.payments.map(p=>PM[p.method==='card'?'cash':p.method]||p.method))].join(', ')||'—')].concat(partName?[fmt(pv)]:[],[fmt(t)]),a:drillOrderActs(o)}; });
+  const foot=['','','','',list.length+' order(s)'].concat(partName?[fmt(part)]:[],[fmt(tot)]);
+  return drillTable(cols,rows.reverse(),foot,'No closed orders for this figure.');
+}
+function drillCharges(filter){
+  const rows=[]; let tot=0;
+  S.hotel.stays.forEach(s=>s.charges.forEach(c=>{ if(c.void||c.date<repFrom||c.date>repTo||!filter(c)) return; tot+=c.amount;
+    const ed=!c.void&&s.status!=='cancelled'&&s.status!=='out'&&c.kind!=='rest';
+    rows.push({d:c.date,c:[fd(c.date),stayNo(s),esc(s.guest.name),esc((hroom(s.roomId)||{}).no||''),esc(c.desc)+(c.kind==='rest'?' <span class="chip">restaurant</span>':''),fmt(c.amount)],
+      a:'<button class="sm" data-act="drillOpenStay" data-id="'+s.id+'">Open bill</button>'+(ed?' <button class="sm danger" data-act="drillDo" data-do="voidCharge" data-id="'+s.id+'" data-c="'+c.id+'">✕ Delete</button>':'')}); }));
+  rows.sort((a,b)=>a.d<b.d?-1:1);
+  return drillTable(['Date','Stay','Guest','Room','Description','#Amount'],rows,['','','','',rows.length+' charge(s)',fmt(tot)],'No charges for this figure.');
+}
+function drillStays(list){
+  const rows=list.map(s=>{ const f=folio(s); return {c:[stayNo(s),esc(s.guest.name),esc((hroom(s.roomId)||{}).no||''),fd(s.checkIn),fd(s.checkOut),esc(s.status),fmt(f.total),fmt(Math.max(0,f.due))],
+    a:'<button class="sm" data-act="drillOpenStay" data-id="'+s.id+'">Open / edit</button>'+(s.status==='booked'?' <button class="sm danger" data-act="drillDo" data-do="cancelStay" data-id="'+s.id+'">✕ Cancel</button>':'')}; });
+  return drillTable(['Stay','Guest','Room','Check-in','Check-out','Status','#Bill','#Due'],rows,['','','','','',list.length+' stay(s)',fmt(list.reduce((a,s)=>a+folio(s).total,0)),fmt(list.reduce((a,s)=>a+Math.max(0,folio(s).due),0))],'No bookings for this figure.');
+}
+function drillCash(c){
+  const mv=cashMoves(repFrom,repTo).filter(m=>(c.g==='all'||m.g===c.g)&&(c.dir==='all'||m.dir===c.dir)&&(!c.v||m.src===c.v)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  let i=0,o=0;
+  const rows=mv.map(m=>{ if(m.dir==='in') i+=m.amt; else o+=m.amt;
+    let a='';
+    if(m.t==='order'){ const od=order(m.id); a=od?drillOrderActs(od):''; }
+    else if(m.t==='spay') a='<button class="sm" data-act="drillOpenStay" data-id="'+m.id+'">Open bill</button>';
+    else if(m.t==='loan') a='<button class="sm" data-act="drillLoan" data-id="'+m.id+'">Open</button> <button class="sm" data-act="drillLoanReceipt" data-id="'+m.id+'">Receipt</button> <button class="sm danger" data-act="drillDo" data-do="loanVoid" data-id="'+m.id+'">✕ Cancel</button>';
+    else if(m.t==='repay') a='<button class="sm" data-act="drillRepayReceipt" data-id="'+m.id+'" data-r="'+m.r+'">Receipt</button> <button class="sm danger" data-act="drillDo" data-do="repayDel" data-id="'+m.id+'" data-r="'+m.r+'">✕ Delete</button>';
+    else if(m.t==='exp') a='<button class="sm" data-act="drillEditExp" data-id="'+m.id+'">✎ Edit</button> <button class="sm danger" data-act="drillDo" data-do="delExp" data-id="'+m.id+'">✕ Delete</button>';
+    return {c:[fd(m.date),esc(m.src),esc(m.who),esc(PM[m.meth]||m.meth||''),m.dir==='in'?fmt(m.amt):'',m.dir==='out'?fmt(m.amt):''],a}; });
+  return drillTable(['Date','Type','Details','Method','#In','#Out'],rows,['','','',mv.length+' movement(s)',fmt(i),fmt(o)],'No money movements for this figure.')+(c.dir==='all'?'<p class="muted" style="margin:8px 0 0">Net = In − Out = <b>'+fmt(i-o)+'</b> RWF</p>':'');
+}
+function drillBuild(c){
+  const ords=repOrders(), k=c.k, v=c.v;
+  if(k==='ro') return ['Closed orders',drillOrders(ords)];
+  if(k==='rovat') return ['Orders with VAT',drillOrders(ords.filter(o=>totals(o).vat>0),'VAT',o=>totals(o).vat)];
+  if(k==='rodisc') return ['Orders with a discount',drillOrders(ords.filter(o=>totals(o).disc>0),'Discount',o=>totals(o).disc)];
+  if(k==='pay'){ const mm=p=>(p.method==='card'?'cash':p.method)===v; return ['Paid by '+({cash:'Cash / Bank',momo:'Mobile Money',debt:'On credit (Debt / Loan)',room:'Charged to guest room'})[v],drillOrders(ords.filter(o=>o.payments.some(mm)),'Amount',o=>o.payments.filter(mm).reduce((a,p)=>a+p.amount,0))]; }
+  if(k==='area') return ['Dining area: '+v,drillOrders(ords.filter(o=>{ const t0=o.tableId&&table(o.tableId); return (t0?(room(t0.roomId)||{name:'—'}).name:'Takeaway')===v; }))];
+  if(k==='waiter') return ['Waiter: '+v,drillOrders(ords.filter(o=>((waiter(o.waiterId)||{}).name||'—')===v))];
+  if(k==='item') return ['Sold: '+v,drillOrders(ords.filter(o=>liveLines(o).some(l=>l.name===v)),'Qty × price',o=>liveLines(o).filter(l=>l.name===v).reduce((a,l)=>a+l.qty*l.price,0))];
+  if(k==='void'){
+    const rows=[]; S.orders.forEach(o=>o.lines.forEach(l=>{ if(l.status==='void'&&l.voidAt&&dkey(l.voidAt)>=repFrom&&dkey(l.voidAt)<=repTo) rows.push({t:l.voidAt,c:['#'+o.no,dkey(l.voidAt)+' '+tm(l.voidAt),esc(orderLabel(o)),esc(l.name),l.qty,esc(l.voidReason||'—')],a:o.status==='paid'?drillOrderActs(o):'<span class="muted" style="font-size:12px">'+(o.status==='void'?'order removed':'order still open')+'</span>'}); }));
+    rows.sort((a,b)=>b.t-a.t); return ['Cancelled items',drillTable(['Order','Time','Table','Item','#Qty','Reason'],rows,null,'No cancelled items.')];
+  }
+  if(k==='rev') return ['Room revenue — nights sold',drillCharges(c=>c.kind==='room')];
+  if(k==='extra') return ['Extras (laundry…)',drillCharges(c=>c.kind==='extra')];
+  if(k==='arr') return ['Arrivals',drillStays(S.hotel.stays.filter(s=>s.status!=='cancelled'&&s.checkIn>=repFrom&&s.checkIn<=repTo))];
+  if(k==='unpaid') return ['Unpaid guest bills',drillStays(S.hotel.stays.filter(s=>(s.status==='in'||s.status==='out')&&folio(s).due>0))];
+  if(k==='dept'){
+    if(v==='Rooms') return ['Rooms — nights + extras',drillCharges(c=>c.kind!=='rest')];
+    if(v==='all') return ['Grand total — everything sold','<h3 style="margin-top:0">Bar &amp; Kitchen (orders)</h3>'+drillOrders(ords)+'<h3>Rooms (nights + extras)</h3>'+drillCharges(c=>c.kind!=='rest')];
+    return [v+' — orders containing '+v.toLowerCase()+' items',drillOrders(ords.filter(o=>liveLines(o).some(l=>(l.station==='Bar'?'Bar':'Kitchen')===v)),v+' share',o=>{ const live=liveLines(o), sub=live.reduce((a,l)=>a+l.price*l.qty,0); return sub?Math.round(live.filter(l=>(l.station==='Bar'?'Bar':'Kitchen')===v).reduce((a,l)=>a+l.price*l.qty,0)/sub*totals(o).total):0; })];
+  }
+  if(k==='cash') return [(c.v?c.v:(c.g==='all'?'All methods':c.g==='momo'?'Mobile Money':'Cash / Bank'))+(c.dir==='in'?' — money in':c.dir==='out'?' — money out':' — in and out'),drillCash(c)];
+  return ['',''];
+}
+function drillShow(){
+  if(!drillCur||view!=='reports') return;
+  const r=drillBuild(drillCur);
+  modal('<div class="drillbox"><h2 style="margin-top:0">'+esc(r[0])+'</h2><p class="muted" style="margin:-6px 0 10px">'+fd(repFrom)+(repFrom===repTo?'':' → '+fd(repTo))+' · tap Edit / Delete on an entry to change it</p>'+r[1]+'<div class="acts" style="margin-top:12px"><button data-act="closeModal">Close</button></div></div>');
+}
+/* open a child dialog from the drill-down, and come back to the drill-down when it is closed */
+function drillChild(fn){ fn(); modal.onclose=()=>{ drillShow(); }; }
+Object.assign(ACT,{
+  drill:d=>{ drillCur={k:d.k,v:d.v,g:d.g,dir:d.dir}; drillShow(); },
+  drillReceipt:d=>drillChild(()=>receiptModal(d.id)),
+  drillLoan:d=>drillChild(()=>loanOpenModal(d.id)), drillLoanReceipt:d=>drillChild(()=>loanReceiptModal(d.id)), drillRepayReceipt:d=>drillChild(()=>repayReceiptModal(d.id,d.r)),
+  drillEditExp:d=>drillChild(()=>expModal(null,d.id)),
+  drillOpenStay:d=>{ closeModal(); stayId=d.id; view='stay'; render(); },
+  drillDo:d=>{
+    const a=d.do;
+    if(a==='reopenOrder') reopenOrder(d.id);
+    else if(a==='removeOrder') removeOrder(d.id);
+    else if(a==='voidCharge') voidCharge(d.id,d.c);
+    else if(a==='cancelStay') cancelStay(d.id);
+    else if(a==='delExp') delExp(d.id);
+    else if(a==='loanVoid'){ needMgr(()=>{ const l=loan(d.id); if(!l||!confirm('Cancel '+loanNo(l)+'?')) return; l.void=true; save(); render(); }); }
+    else if(a==='repayDel'){ needMgr(()=>{ const l=loan(d.id); if(!l||!confirm('Delete this repayment?')) return; l.repayments=l.repayments.filter(r=>r.id!==d.r); save(); render(); }); }
+    if(view==='reports') drillShow(); else closeModal();
+  }
+});
+
+/* ================= Manager PIN: set / change / remove ================= */
+function pinModal(){
+  const cur=S.settings.managerPin;
+  modal('<h2>'+(cur?'Change manager PIN':'Set manager PIN')+'</h2><p class="muted" style="margin-top:0">The PIN is asked before cancelling or removing orders, giving discounts and changing setup.</p>'+
+    (cur?'<div style="margin-bottom:10px"><label>Current PIN</label><input id="pnOld" type="password" inputmode="numeric" maxlength="8" style="width:160px" autocomplete="off"></div>':'')+
+    '<div class="row"><div><label>New PIN (4–8 digits)</label><input id="pnNew" type="password" inputmode="numeric" maxlength="8" style="width:160px" autocomplete="off"></div><div><label>Repeat new PIN</label><input id="pnNew2" type="password" inputmode="numeric" maxlength="8" style="width:160px" autocomplete="off"></div></div>'+
+    '<div class="acts" style="margin-top:14px"><button class="primary" data-act="pinSave">Save PIN</button>'+(cur?'<button class="danger" data-act="pinRemove">Remove PIN</button>':'')+'<button data-act="closeModal">Cancel</button></div>');
+}
+function pinCheckOld(){ const cur=S.settings.managerPin; if(!cur) return true; const o=(document.getElementById('pnOld')||{}).value; if(o!==cur){ toast('The current PIN is wrong'); return false; } return true; }
+Object.assign(ACT,{
+  pinModal,
+  pinSave:()=>{ if(!pinCheckOld()) return; const a=document.getElementById('pnNew').value.trim(), b=document.getElementById('pnNew2').value.trim();
+    if(!/^\d{4,8}$/.test(a)){ toast('The PIN must be 4 to 8 digits'); return; } if(a!==b){ toast('The two PINs are not the same'); return; }
+    S.settings.managerPin=a; save(); closeModal(); render(); toast('Manager PIN saved'); },
+  pinRemove:()=>{ if(!pinCheckOld()) return; if(!confirm('Remove the manager PIN? Cancelling, discounts and setup will no longer ask for it.')) return; S.settings.managerPin=''; save(); closeModal(); render(); toast('Manager PIN removed'); }
+});
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); window.__installEvt=e; });
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && location.hostname!=='localhost'){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 render();
