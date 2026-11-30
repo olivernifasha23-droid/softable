@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-11-30.2">
+<meta name="sb-build" content="havigo-2026-11-30.1">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -186,7 +186,7 @@ function seed(){
     settings:{name:'My Hotel & Restaurant',tin:'',phone:'',vatPct:18,vatIncl:true,tourismPct:0,managerPin:'',footer:'Thank you — see you again!'},
     rooms,tables,cats,items,
     waiters:[{id:'w1',name:'Alice',pin:''},{id:'w2',name:'Eric',pin:''},{id:'w3',name:'Grace',pin:''}],
-    orders:[],counters:{order:0,ticket:0,stay:0},waiter:'w1',hotel:seedHotel()};
+    orders:[],counters:{order:0,ticket:0,stay:0,loan:0,repay:0,exp:0},waiter:'w1',hotel:seedHotel(),expenses:[],loans:[],customers:[]};
 }
 function seedHotel(){
   const rooms=[]; const mk=(floor,start,n,type,rate)=>{ for(let i=0;i<n;i++) rooms.push({id:uid(),no:String(floor*100+start+i),floor:String(floor),type,rate,hk:'clean'}); };
@@ -194,7 +194,7 @@ function seedHotel(){
   return {rooms,stays:[]};
 }
 function load(){
-  try{ let raw=localStorage.getItem(KEY); if(!raw){ raw=localStorage.getItem(OLD_KEY); } if(raw){ const d=JSON.parse(raw); if(d&&d.v===1){ if(!d.hotel) d.hotel=seedHotel(); d.counters=d.counters||{}; d.counters.stay=d.counters.stay||0; d.settings.tourismPct=d.settings.tourismPct||0; return d; } } }catch(e){}
+  try{ let raw=localStorage.getItem(KEY); if(!raw){ raw=localStorage.getItem(OLD_KEY); } if(raw){ const d=JSON.parse(raw); if(d&&d.v===1){ if(!d.hotel) d.hotel=seedHotel(); d.counters=d.counters||{}; ['stay','loan','repay','exp'].forEach(k=>{ d.counters[k]=d.counters[k]||0; }); d.expenses=d.expenses||[]; d.loans=d.loans||[]; d.customers=d.customers||[]; d.settings.tourismPct=d.settings.tourismPct||0; return d; } } }catch(e){}
   return seed();
 }
 let S = load();
@@ -364,7 +364,8 @@ function payModal(){
   modal('<h2>Payment — '+esc(orderLabel(o))+'</h2>'+
     '<div class="tot"><span>Total</span><b>'+fmt(t.total)+' RWF</b><span>Paid so far</span><span>'+fmt(t.paid)+'</span><span class="big">Still to pay</span><span class="big" id="dueTxt">'+fmt(t.due)+'</span></div>'+
     (hist?'<h3>Payments received</h3>'+hist:'')+
-    '<h3>Add a payment</h3><div class="methods">'+['cash','momo','card'].concat(inHouseStays().length?['room']:[]).map(m=>'<button data-act="payMethod" data-m="'+m+'" class="'+(payMethod===m?'on':'')+'">'+({cash:'Cash',momo:'Mobile Money',card:'Card',room:'Charge to room'}[m])+'</button>').join('')+'</div>'+
+    '<h3>Add a payment</h3><div class="methods">'+['momo','cash','debt'].concat(inHouseStays().length?['room']:[]).map(m=>'<button data-act="payMethod" data-m="'+m+'" class="'+(payMethod===m?'on':'')+'">'+({cash:'Cash / Bank',momo:'Mobile Money',debt:'Debt / Loan',room:'Charge to room'}[m])+'</button>').join('')+'</div>'+
+    (payMethod==='debt'?'<div class="panel" style="margin-bottom:8px"><div class="row"><div style="flex:2;min-width:180px"><label>Customer who will pay later</label><input id="dbName" list="custList" style="width:100%" placeholder="Name (new or existing)"></div><div style="flex:1;min-width:130px"><label>Phone</label><input id="dbPhone" style="width:100%"></div><div><label>Repay by</label><input id="dbDue" type="date"></div></div><datalist id="custList">'+S.customers.map(c=>'<option value="'+esc(c.name)+'">').join('')+'</datalist><div class="muted" style="font-size:12.5px;margin-top:6px">This bill is recorded as a debt in Debts & Loans and a debt receipt can be printed.</div></div>':'')+
     (payMethod==='room'?'<div class="row" style="margin-bottom:8px"><div style="flex:1"><label>Guest staying in room</label><select id="payStay" style="width:100%">'+inHouseStays().map(s=>'<option value="'+s.id+'">Room '+esc((hroom(s.roomId)||{}).no)+' — '+esc(s.guest.name)+'</option>').join('')+'</select></div></div>':'')+
     '<div class="row"><div><label>Amount to pay now</label><input id="payAmt" type="number" min="0" value="'+t.due+'" style="width:160px"></div>'+
     '<div><label>Split equally between</label><input id="payN" type="number" min="1" value="'+(Number(o.guests)||1)+'" style="width:90px"></div>'+
@@ -381,6 +382,7 @@ function payAdd(){
   const tendEl=document.getElementById('payTend'); const tend=tendEl?Math.round(Number(tendEl.value)||0):0;
   const rec={method:payMethod,amount:amt,at:Date.now()};
   if(payMethod==='cash'&&tend>amt){ rec.tendered=tend; rec.change=tend-amt; }
+  if(payMethod==='debt'){ const nm=gv('dbName').trim(); if(!nm){ toast('Enter the customer name'); return; } const l=createDebtFromSale({name:nm,phone:gv('dbPhone'),due:gv('dbDue'),amount:amt,purpose:'Order #'+o.no+' — '+orderLabel(o),orderId:o.id}); rec.loanId=l.id; }
   if(payMethod==='room'){ const se=stay((document.getElementById('payStay')||{}).value); if(!se||se.status!=='in'){ toast('Choose a guest who is checked in'); return; } rec.stayId=se.id; se.charges.push({id:uid(),date:today(),desc:'Restaurant / bar — '+orderLabel(o)+' (order #'+o.no+')',amount:amt,kind:'rest',orderId:o.id,by:(waiter(o.waiterId)||{}).name}); }
   o.payments.push(rec);
   const t2=totals(o);
@@ -393,10 +395,11 @@ function payAdd(){
 
 /* ---- change or remove an order while its day is not over ---- */
 const orderEditable = o=> (o.status==='open') || (o.status==='paid' && dkey(o.paidAt)===dkey(Date.now()));
-function dropRoomCharges(o){ S.hotel.stays.forEach(s=>s.charges.forEach(c=>{ if(c.orderId===o.id) c.void=true; })); }
+function dropRoomCharges(o){ S.hotel.stays.forEach(s=>s.charges.forEach(c=>{ if(c.orderId===o.id) c.void=true; })); S.loans.forEach(l=>{ if(l.orderId===o.id) l.void=true; }); }
 function reopenOrder(id){
   const o=order(id); if(!o||o.status!=='paid') return;
   if(!orderEditable(o)){ toast('That day is already closed — it can no longer be changed'); return; }
+  if(orderDebtBlocked(o)){ toast('A repayment was already received on this order\'s debt — delete that repayment in Debts & Loans first'); return; }
   if(o.tableId && openOrderAt(o.tableId)){ toast('Table '+(table(o.tableId)||{}).name+' has another open order — close or move it first'); return; }
   needMgr(()=>{
     if(!confirm('Reopen this order to change it? Its payments are cancelled, so the bill must be paid again.')) return;
@@ -407,6 +410,7 @@ function reopenOrder(id){
 function removeOrder(id){
   const o=order(id); if(!o||(o.status!=='paid'&&o.status!=='open')) return;
   if(!orderEditable(o)){ toast('That day is already closed — it can no longer be removed'); return; }
+  if(orderDebtBlocked(o)){ toast('A repayment was already received on this order\'s debt — delete that repayment in Debts & Loans first'); return; }
   needMgr(()=>{
     const why=prompt('Remove order #'+o.no+' ('+orderLabel(o)+', '+fmt(totals(o).total)+' RWF) completely. Reason:',''); if(why===null) return;
     o.lines.forEach(l=>{ if(l.status!=='void'){ if(l.status!=='new'){ const it=item(l.itemId); if(it&&it.track) it.stock+=l.qty; } l.status='void'; l.voidReason='Order removed'; } });
@@ -418,7 +422,7 @@ function removeOrder(id){
 function todayOrdersHtml(){
   const t=dkey(Date.now()), os=S.orders.filter(o=>o.status==='paid'&&dkey(o.paidAt)===t).sort((a,b)=>b.paidAt-a.paidAt);
   return '<h3>Today\'s closed orders <span class="muted" style="font-weight:400">— can be changed or removed until the day ends</span></h3><div class="panel"><table><thead><tr><th>#</th><th>Time</th><th>Table</th><th>Waiter</th><th class="num">Total</th><th>Paid by</th><th></th></tr></thead><tbody>'+
-    (os.map(o=>'<tr><td>'+o.no+'</td><td>'+tm(o.paidAt)+'</td><td>'+esc(orderLabel(o))+'</td><td>'+esc((waiter(o.waiterId)||{}).name||'')+'</td><td class="num">'+fmt(totals(o).total)+'</td><td>'+[...new Set(o.payments.map(p=>({cash:'Cash',momo:'MoMo',card:'Card',room:'Room'})[p.method]))].join(', ')+'</td><td style="white-space:nowrap"><button class="sm" data-act="receipt" data-id="'+o.id+'">Receipt</button> <button class="sm" data-act="reopenOrder" data-id="'+o.id+'">✎ Edit</button> <button class="sm danger" data-act="removeOrder" data-id="'+o.id+'">✕ Remove</button></td></tr>').join('')||'<tr><td colspan="7" class="muted">No closed orders yet today.</td></tr>')+'</tbody></table></div>';
+    (os.map(o=>'<tr><td>'+o.no+'</td><td>'+tm(o.paidAt)+'</td><td>'+esc(orderLabel(o))+'</td><td>'+esc((waiter(o.waiterId)||{}).name||'')+'</td><td class="num">'+fmt(totals(o).total)+'</td><td>'+[...new Set(o.payments.map(p=>({cash:'Cash / Bank',momo:'MoMo',card:'Cash / Bank',debt:'Debt',room:'Room'})[p.method]))].join(', ')+'</td><td style="white-space:nowrap"><button class="sm" data-act="receipt" data-id="'+o.id+'">Receipt</button> <button class="sm" data-act="reopenOrder" data-id="'+o.id+'">✎ Edit</button> <button class="sm danger" data-act="removeOrder" data-id="'+o.id+'">✕ Remove</button></td></tr>').join('')||'<tr><td colspan="7" class="muted">No closed orders yet today.</td></tr>')+'</tbody></table></div>';
 }
 
 /* ---- receipt ---- */
@@ -433,7 +437,7 @@ function receiptHtml(o){
     (S.settings.vatIncl?'':'<div class="r"><span>VAT '+st.vatPct+'%</span><span>'+fmt(t.vat)+'</span></div>')+
     '<div class="r"><b>TOTAL (RWF)</b><b>'+fmt(t.total)+'</b></div>'+
     (S.settings.vatIncl?'<div class="r"><span>incl. VAT '+st.vatPct+'%</span><span>'+fmt(t.vat)+'</span></div>':'')+'<hr>'+
-    o.payments.map(p=>'<div class="r"><span>'+esc(p.method==='room'?'Charged to room '+(((stay(p.stayId)||{}).roomId&&(hroom(stay(p.stayId).roomId)||{}).no)||''):({cash:'Cash',momo:'Mobile Money',card:'Card'})[p.method])+'</span><span>'+fmt(p.amount)+'</span></div>'+(p.change?'<div class="r"><span>Change</span><span>'+fmt(p.change)+'</span></div>':'')).join('')+
+    o.payments.map(p=>'<div class="r"><span>'+esc(p.method==='room'?'Charged to room '+(((stay(p.stayId)||{}).roomId&&(hroom(stay(p.stayId).roomId)||{}).no)||''):({cash:'Cash / Bank',momo:'Mobile Money',card:'Cash / Bank',debt:'On credit (debt)'})[p.method])+'</span><span>'+fmt(p.amount)+'</span></div>'+(p.change?'<div class="r"><span>Change</span><span>'+fmt(p.change)+'</span></div>':'')).join('')+
     '<hr><div class="c">'+esc(st.footer)+'</div></div>';
 }
 /* ---- printing: A4 page or 80 mm roll ---- */
@@ -445,11 +449,11 @@ function printNow(){
   st.textContent = v==='roll' ? '@page{size:80mm auto;margin:3mm}' : '@page{size:A4 portrait;margin:16mm}';
   window.print();
 }
-function receiptModal(oid){ const o=order(oid); if(!o) return; modal('<div class="no-print"><h2>Receipt</h2></div>'+receiptHtml(o)+'<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
+function receiptModal(oid){ const o=order(oid); if(!o) return; modal('<div class="no-print"><h2>Receipt</h2></div>'+receiptHtml(o)+'<div class="acts no-print">'+printSizeSel()+o.payments.filter(p=>p.loanId).map(p=>'<button data-act="loanReceipt" data-id="'+p.loanId+'">Debt receipt</button>').join('')+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
 
 /* ================= views ================= */
 function renderTop(){
-  const tabs=[['front','Front desk'],['floor','Restaurant'],['kitchen','Kitchen & Bar'],['reports','Reports'],['setup','Setup']];
+  const tabs=[['front','Front desk'],['floor','Restaurant'],['kitchen','Kitchen & Bar'],['expenses','Expenses'],['debts','Debts & Loans'],['reports','Reports'],['setup','Setup']];
   const readyCount = S.orders.filter(o=>o.status==='open').reduce((n,o)=>n+o.lines.filter(l=>l.status==='sent'||l.status==='preparing').length,0);
   document.getElementById('top').innerHTML=
     '<div class="brand">HaviGo<small>Eat. Stay. Explore.</small></div>'+
@@ -460,7 +464,7 @@ function renderTop(){
 function render(){
   renderTop();
   const app=document.getElementById('app');
-  app.innerHTML = ({front:viewFront,stay:viewStay,floor:viewFloor,order:viewOrder,kitchen:viewKitchen,reports:viewReports,setup:viewSetup}[view]||viewFront)();
+  app.innerHTML = ({expenses:viewExpenses,debts:viewDebts,front:viewFront,stay:viewStay,floor:viewFloor,order:viewOrder,kitchen:viewKitchen,reports:viewReports,setup:viewSetup}[view]||viewFront)();
 }
 
 /* ---- floor ---- */
@@ -554,7 +558,7 @@ function repOrders(){ return S.orders.filter(o=>o.status==='paid' && dkey(o.paid
 function viewReports(){
   const os=repOrders(); let sales=0,vat=0,disc=0,guests=0; const meth={}, byW={}, byR={}, byI={}, hours=new Array(24).fill(0); let voids=0;
   os.forEach(o=>{ const t=totals(o); sales+=t.total; vat+=t.vat; disc+=t.disc; guests+=Number(o.guests)||0;
-    o.payments.forEach(p=>{ meth[p.method]=(meth[p.method]||0)+p.amount; });
+    o.payments.forEach(p=>{ const k=p.method==='card'?'cash':p.method; meth[k]=(meth[k]||0)+p.amount; });
     const w=waiter(o.waiterId); const wn=w?w.name:'—'; (byW[wn]=byW[wn]||{n:0,s:0}).n++; byW[wn].s+=t.total;
     const t0=o.tableId&&table(o.tableId); const rn=t0?(room(t0.roomId)||{name:'—'}).name:'Takeaway'; (byR[rn]=byR[rn]||{n:0,s:0}).n++; byR[rn].s+=t.total;
     hours[new Date(o.paidAt).getHours()]+=t.total;
@@ -566,8 +570,8 @@ function viewReports(){
   const low=S.items.filter(i=>i.track&&i.stock<=10).sort((a,b)=>a.stock-b.stock);
   return '<h2>Reports</h2><div class="panel row" style="margin-bottom:14px"><div><label>From</label><input type="date" id="repFrom" value="'+repFrom+'"></div><div><label>To</label><input type="date" id="repTo" value="'+repTo+'"></div>'+
     '<button data-act="repToday">Today</button><button data-act="repMonth">This month</button><button data-act="repCsv">⬇ Export CSV</button></div>'+
-    hotelReportHtml()+'<h3>Restaurant & bar</h3>'+'<div class="kpis"><div class="kpi"><div class="l">Sales</div><div class="v">'+fmt(sales)+'</div></div><div class="kpi"><div class="l">Orders</div><div class="v">'+os.length+'</div></div><div class="kpi"><div class="l">Average order</div><div class="v">'+fmt(os.length?sales/os.length:0)+'</div></div><div class="kpi"><div class="l">VAT in sales</div><div class="v">'+fmt(vat)+'</div></div><div class="kpi"><div class="l">Discounts</div><div class="v">'+fmt(disc)+'</div></div><div class="kpi"><div class="l">Cancelled items</div><div class="v">'+voids+'</div></div></div>'+
-    '<div class="two"><div class="panel"><h3 style="margin-top:0">By payment method</h3><table><tbody>'+['cash','momo','card','room'].map(m=>'<tr><td>'+({cash:'Cash',momo:'Mobile Money',card:'Card',room:'Charged to guest room'})[m]+'</td><td class="num">'+fmt(meth[m]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
+    moneyReportHtml()+hotelReportHtml()+'<h3>Restaurant & bar</h3>'+'<div class="kpis"><div class="kpi"><div class="l">Sales</div><div class="v">'+fmt(sales)+'</div></div><div class="kpi"><div class="l">Orders</div><div class="v">'+os.length+'</div></div><div class="kpi"><div class="l">Average order</div><div class="v">'+fmt(os.length?sales/os.length:0)+'</div></div><div class="kpi"><div class="l">VAT in sales</div><div class="v">'+fmt(vat)+'</div></div><div class="kpi"><div class="l">Discounts</div><div class="v">'+fmt(disc)+'</div></div><div class="kpi"><div class="l">Cancelled items</div><div class="v">'+voids+'</div></div></div>'+
+    '<div class="two"><div class="panel"><h3 style="margin-top:0">By payment method</h3><table><tbody>'+['momo','cash','debt','room'].map(m=>'<tr><td>'+({cash:'Cash / Bank',momo:'Mobile Money',debt:'On credit (Debt / Loan)',room:'Charged to guest room'})[m]+'</td><td class="num">'+fmt(meth[m]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
     '<div class="panel"><h3 style="margin-top:0">By dining area</h3>'+tbl(byR,['Area','Orders','Sales'])+'</div>'+
     '<div class="panel"><h3 style="margin-top:0">By waiter</h3>'+tbl(byW,['Waiter','Orders','Sales'])+'</div>'+
     '<div class="panel"><h3 style="margin-top:0">Best sellers</h3>'+tbl(Object.fromEntries(Object.entries(byI).sort((a,b)=>b[1].s-a[1].s).slice(0,10)),['Item','Qty','Sales'])+'</div></div>'+
@@ -576,9 +580,9 @@ function viewReports(){
     '<h3>Closed orders</h3><div class="panel"><table><thead><tr><th>#</th><th>Time</th><th>Table</th><th>Waiter</th><th class="num">Total</th><th></th></tr></thead><tbody>'+(os.slice().reverse().map(o=>'<tr><td>'+o.no+'</td><td>'+dkey(o.paidAt)+' '+tm(o.paidAt)+'</td><td>'+esc(orderLabel(o))+'</td><td>'+esc((waiter(o.waiterId)||{}).name||'')+'</td><td class="num">'+fmt(totals(o).total)+'</td><td style="white-space:nowrap"><button class="sm" data-act="receipt" data-id="'+o.id+'">Receipt</button>'+(orderEditable(o)?' <button class="sm" data-act="reopenOrder" data-id="'+o.id+'">✎ Edit</button> <button class="sm danger" data-act="removeOrder" data-id="'+o.id+'">✕ Remove</button>':'')+'</td></tr>').join('')||'<tr><td colspan="6" class="muted">No closed orders in this period.</td></tr>')+'</tbody></table></div>';
 }
 function repCsv(){
-  const rows=[['Order','Date','Time','Area','Table','Waiter','Guests','Subtotal','Discount','VAT','Total','Cash','MoMo','Card','Charged to room']];
+  const rows=[['Order','Date','Time','Area','Table','Waiter','Guests','Subtotal','Discount','VAT','Total','Cash / Bank','MoMo','Debt','Charged to room']];
   repOrders().forEach(o=>{ const t=totals(o), tb=o.tableId&&table(o.tableId), pm=m=>o.payments.filter(p=>p.method===m).reduce((s,p)=>s+p.amount,0);
-    rows.push([o.no,dkey(o.paidAt),tm(o.paidAt),tb?(room(tb.roomId)||{}).name:'Takeaway',tb?tb.name:'',(waiter(o.waiterId)||{}).name||'',o.guests||'',t.sub,t.disc,t.vat,t.total,pm('cash'),pm('momo'),pm('card'),pm('room')]); });
+    rows.push([o.no,dkey(o.paidAt),tm(o.paidAt),tb?(room(tb.roomId)||{}).name:'Takeaway',tb?tb.name:'',(waiter(o.waiterId)||{}).name||'',o.guests||'',t.sub,t.disc,t.vat,t.total,pm('cash')+pm('card'),pm('momo'),pm('debt'),pm('room')]); });
   download('sales_'+repFrom+'_'+repTo+'.csv', rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n'), 'text/csv');
 }
 function download(name,text,type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); }
@@ -674,7 +678,7 @@ const nightsBetween = (a,b)=> Math.max(0, Math.round((new Date(b+'T12:00:00')-ne
 const fd = k=> k? new Date(k+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short'}) : '';
 const fdl = k=> k? new Date(k+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}) : '';
 const stayNo = s=> 'F-'+String(s.no).padStart(4,'0');
-const METH = {cash:'Cash',momo:'Mobile Money',card:'Card',bank:'Bank transfer',room:'Charged to room'};
+const METH = {cash:'Cash / Bank',momo:'Mobile Money',card:'Card',bank:'Bank transfer',debt:'On credit (debt)',room:'Charged to room'};
 let frontTab='rack', calStart=today(), stayId=null, resFilter='upcoming', resSearch='';
 
 const inHouseStays = ()=> S.hotel.stays.filter(s=>s.status==='in');
@@ -839,11 +843,11 @@ let hpMethod='cash';
 function stayPayModal(id){
   const s=stay(id), f=folio(s);
   modal('<h2>Payment — '+esc(s.guest.name)+'</h2><div class="tot"><span>Bill total</span><b>'+fmt(f.total)+'</b><span>Paid so far</span><span>'+fmt(f.paid)+'</span><span class="big">Balance</span><span class="big">'+fmt(f.due)+'</span></div>'+
-    '<div class="methods">'+['cash','momo','card','bank'].map(m=>'<button data-act="hpMethod" data-m="'+m+'" data-id="'+id+'" class="'+(hpMethod===m?'on':'')+'">'+METH[m]+'</button>').join('')+'</div>'+
-    '<div class="row"><div><label>Amount (a deposit is fine)</label><input id="hpAmt" type="number" min="0" value="'+Math.max(0,f.due)+'" style="width:160px"></div><div style="flex:1"><label>Note</label><input id="hpNote" style="width:100%" placeholder="Deposit, reference…"></div></div>'+
+    '<div class="methods">'+['momo','cash','debt'].map(m=>'<button data-act="hpMethod" data-m="'+m+'" data-id="'+id+'" class="'+(hpMethod===m?'on':'')+'">'+METH[m]+'</button>').join('')+'</div>'+
+    (hpMethod==='debt'?'<div class="panel" style="margin-bottom:8px"><div class="row"><div><label>Guest will repay by</label><input id="dbDue" type="date"></div></div><div class="muted" style="font-size:12.5px;margin-top:6px">Recorded as a debt of '+esc(s.guest.name)+' in Debts & Loans (debt receipt available).</div></div>':'')+'<div class="row"><div><label>Amount (a deposit is fine)</label><input id="hpAmt" type="number" min="0" value="'+Math.max(0,f.due)+'" style="width:160px"></div><div style="flex:1"><label>Note</label><input id="hpNote" style="width:100%" placeholder="Deposit, reference…"></div></div>'+
     '<div class="acts"><button data-act="closeModal">Close</button><button class="primary" data-act="doStayPay" data-id="'+id+'">Record payment</button></div>');
 }
-function doStayPay(id){ const s=stay(id), a=Math.round(Number(document.getElementById('hpAmt').value)||0); if(a<=0){ toast('Enter an amount'); return; } s.payments.push({id:uid(),method:hpMethod,amount:a,at:Date.now(),note:document.getElementById('hpNote').value.trim()}); save(); closeModal(); render(); toast('Payment recorded'); }
+function doStayPay(id){ const s=stay(id), a=Math.round(Number(document.getElementById('hpAmt').value)||0); if(a<=0){ toast('Enter an amount'); return; } const pay={id:uid(),method:hpMethod,amount:a,at:Date.now(),note:document.getElementById('hpNote').value.trim()}; if(hpMethod==='debt'){ const l=createDebtFromSale({name:s.guest.name,phone:s.guest.phone,due:gv('dbDue'),amount:a,purpose:'Stay '+stayNo(s)+' — room '+((hroom(s.roomId)||{}).no||''),stayId:s.id}); pay.loanId=l.id; } s.payments.push(pay); save(); closeModal(); render(); toast('Payment recorded'); }
 
 /* ---- stay (folio) view ---- */
 function viewStay(){
@@ -916,6 +920,209 @@ document.addEventListener('change',e=>{
   else if(el.id==='calDate'&&el.value){ calStart=el.value; render(); }
 });
 document.addEventListener('input',e=>{ if(e.target.id==='resSearch'){ resSearch=e.target.value; const p=e.target.selectionStart; render(); const s=document.getElementById('resSearch'); if(s){ s.focus(); s.setSelectionRange(p,p); } } });
+
+/* ================= MONEY: payment methods, expenses, debts & loans ================= */
+const PM = {cash:'Cash / Bank',bank:'Bank',cheque:'Cheque',momo:'Mobile Money',card:'Card',debt:'Debt / Loan',room:'Charged to room',none:'No money moved'};
+const pmGroup = m=> m==='momo' ? 'momo' : 'bank';
+const myName = ()=> S.settings.name || 'This business';
+const loan = id=> S.loans.find(l=>l.id===id);
+const loanNo = l=> 'L-'+String(l.no).padStart(4,'0');
+const repNo = r=> 'R-'+String(r.no).padStart(4,'0');
+const loanPaid = l=> l.repayments.reduce((s,r)=>s+r.amount,0);
+const loanBal = l=> Math.max(0, l.amount-loanPaid(l));
+const loanStatus = l=> l.void ? 'Cancelled' : (loanBal(l)<=0.5 ? 'Settled' : (loanPaid(l)>0 ? 'Part-paid' : 'Open'));
+const custByName = n=> S.customers.find(c=>c.name.trim().toLowerCase()===String(n||'').trim().toLowerCase());
+function createLoan(o){ const l=Object.assign({id:uid(),no:++S.counters.loan,void:false,repayments:[],createdAt:Date.now()},o); S.loans.push(l); return l; }
+function createDebtFromSale(o){
+  let c=custByName(o.name); if(!c){ c={id:uid(),name:o.name.trim(),phone:(o.phone||'').trim()}; S.customers.push(c); } else if(o.phone&&!c.phone) c.phone=o.phone.trim();
+  return createLoan({kind:'customer',dir:'lent',from:myName(),to:c.name,partyId:c.id,amount:o.amount,date:today(),due:o.due||'',purpose:o.purpose||'',method:'none',orderId:o.orderId||'',stayId:o.stayId||''});
+}
+function orderDebtBlocked(o){ return S.loans.some(l=>l.orderId===o.id && !l.void && l.repayments.length); }
+const gv = id=> (document.getElementById(id)||{}).value||'';
+const sigBlock = (a,b)=> '<div class="r" style="margin-top:34px;gap:24px"><span style="flex:1;border-top:1px solid #000;padding-top:3px;text-align:center">'+a+'</span><span style="flex:1;border-top:1px solid #000;padding-top:3px;text-align:center">'+b+'</span></div>';
+const rrow = (k,v)=> '<div class="r"><span>'+k+'</span><b>'+v+'</b></div>';
+
+/* ---------- receipts ---------- */
+function loanReceiptHtml(l){
+  const st=S.settings;
+  return '<div class="receipt"><div class="big-title">'+(l.kind==='customer'?'DEBT RECEIPT':l.kind==='inter'?'INTER-COMPANY TRANSFER':'LOAN RECEIPT')+'</div><div class="c"><b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+'</div><hr>'+
+    rrow('No.',loanNo(l))+rrow('Date',fdl(l.date))+'<hr>'+rrow('From (lender)',esc(l.from))+rrow('To (borrower)',esc(l.to))+'<hr>'+
+    rrow('AMOUNT (RWF)',fmt(l.amount))+(l.purpose?rrow('For',esc(l.purpose)):'')+(l.method&&l.method!=='none'?rrow('Paid by',esc(PM[l.method]||l.method)):rrow('Money moved','No — on credit'))+(l.due?rrow('To be repaid by',fdl(l.due)):'')+
+    '<hr>'+rrow('Repaid so far',fmt(loanPaid(l)))+rrow('BALANCE',fmt(loanBal(l)))+
+    sigBlock('Lender','Borrower')+'<hr><div class="c">'+esc(st.footer)+'</div></div>';
+}
+function repayReceiptHtml(l,r){
+  const st=S.settings, payer=l.dir==='lent'?l.to:l.from, payee=l.dir==='lent'?l.from:l.to;
+  return '<div class="receipt"><div class="big-title">REPAYMENT RECEIPT</div><div class="c"><b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+'</div><hr>'+
+    rrow('Receipt no.',repNo(r))+rrow('Date',fdl(r.date))+rrow('For',loanNo(l)+' ('+fd(l.date)+')')+'<hr>'+rrow('Paid by',esc(payer))+rrow('Paid to',esc(payee))+
+    rrow('AMOUNT PAID (RWF)',fmt(r.amount))+rrow('Method',esc(PM[r.method]||r.method))+(r.note?rrow('Note',esc(r.note)):'')+'<hr>'+
+    rrow('Original amount',fmt(l.amount))+rrow('Total repaid',fmt(loanPaid(l)))+rrow('REMAINING BALANCE',fmt(loanBal(l)))+rrow('Status',loanStatus(l))+sigBlock('Received by','Paid by')+'<hr><div class="c">'+esc(st.footer)+'</div></div>';
+}
+function loanReceiptModal(id){ const l=loan(id); if(!l) return; modal('<div class="no-print"><h2>'+(l.kind==='customer'?'Debt receipt':'Loan receipt')+'</h2></div>'+loanReceiptHtml(l)+'<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
+function repayReceiptModal(id,rid){ const l=loan(id), r=l&&l.repayments.find(x=>x.id===rid); if(!r) return; modal('<div class="no-print"><h2>Repayment receipt</h2></div>'+repayReceiptHtml(l,r)+'<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
+
+/* ---------- Debts & Loans ---------- */
+let debtTab='customer', debtFilter='open', debtSearch='';
+const KIND_LABEL={customer:'Customer debts',loan:'Loans',inter:'Inter-company transfers'};
+function viewDebts(){
+  const all=S.loans.filter(l=>!l.void), mine=all.filter(l=>l.kind===debtTab);
+  const q=debtSearch.toLowerCase();
+  let list=mine.filter(l=>debtFilter==='all'||loanBal(l)>0.5);
+  if(q) list=list.filter(l=>(l.from+' '+l.to+' '+l.purpose+' '+loanNo(l)).toLowerCase().includes(q));
+  list.sort((a,b)=>b.date.localeCompare(a.date)||b.no-a.no);
+  const owedToUs=mine.filter(l=>l.dir==='lent').reduce((s,l)=>s+loanBal(l),0), weOwe=mine.filter(l=>l.dir==='borrowed').reduce((s,l)=>s+loanBal(l),0);
+  const addLbl={customer:'+ Customer debt',loan:'+ Loan',inter:'+ Inter-company transfer'}[debtTab];
+  let h='<h2>Debts & Loans</h2><div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="tabs" style="margin:0">'+Object.keys(KIND_LABEL).map(k=>'<button data-act="debtTab" data-id="'+k+'" class="'+(debtTab===k?'on':'')+'">'+KIND_LABEL[k]+'<span class="cnt">'+all.filter(l=>l.kind===k&&loanBal(l)>0.5).length+'</span></button>').join('')+'</div><button class="primary" data-act="addLoan" data-k="'+debtTab+'">'+addLbl+'</button></div>'+
+    '<div class="kpis"><div class="kpi"><div class="l">'+(debtTab==='customer'?'Customers owe us':'Owed to us')+'</div><div class="v">'+fmt(owedToUs)+'</div></div>'+(debtTab==='customer'?'':'<div class="kpi"><div class="l">We owe</div><div class="v">'+fmt(weOwe)+'</div></div>')+'<div class="kpi"><div class="l">Open items</div><div class="v">'+mine.filter(l=>loanBal(l)>0.5).length+'</div></div></div>';
+  if(debtTab==='customer'){
+    const by={}; mine.forEach(l=>{ const k=l.to; (by[k]=by[k]||{amt:0,paid:0,n:0}); by[k].amt+=l.amount; by[k].paid+=loanPaid(l); by[k].n++; });
+    const rows=Object.entries(by).filter(([k,v])=>v.amt-v.paid>0.5).sort((a,b)=>(b[1].amt-b[1].paid)-(a[1].amt-a[1].paid));
+    h+='<div class="panel" style="margin-bottom:14px"><h3 style="margin-top:0">Balance per customer</h3><table><thead><tr><th>Customer</th><th class="num">Debts</th><th class="num">Repaid</th><th class="num">Still owes</th></tr></thead><tbody>'+(rows.map(([k,v])=>'<tr><td><a href="#" data-act="debtSearchSet" data-q="'+esc(k)+'">'+esc(k)+'</a></td><td class="num">'+v.n+'</td><td class="num">'+fmt(v.paid)+'</td><td class="num"><b>'+fmt(v.amt-v.paid)+'</b></td></tr>').join('')||'<tr><td colspan="4" class="muted">No customer owes anything.</td></tr>')+'</tbody></table></div>';
+  }
+  h+='<div class="row" style="margin-bottom:8px"><div class="tabs" style="margin:0"><button data-act="debtFilter" data-id="open" class="'+(debtFilter==='open'?'on':'')+'">Not fully repaid</button><button data-act="debtFilter" data-id="all" class="'+(debtFilter==='all'?'on':'')+'">All</button></div><input id="debtSearch" placeholder="Search name, purpose, no…" value="'+esc(debtSearch)+'" style="min-width:240px"></div>'+
+    '<div class="panel"><table><thead><tr><th>No.</th><th>Date</th><th>From → To</th><th>For</th><th class="num">Amount</th><th class="num">Repaid</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead><tbody>'+
+    (list.map(l=>'<tr><td>'+loanNo(l)+'</td><td>'+fd(l.date)+(l.due?'<br><span class="muted" style="font-size:12px">due '+fd(l.due)+(loanBal(l)>0.5&&l.due<today()?' <b style="color:var(--red)">overdue</b>':'')+'</span>':'')+'</td><td>'+esc(l.from)+' → <b>'+esc(l.to)+'</b></td><td>'+esc(l.purpose)+'</td><td class="num">'+fmt(l.amount)+'</td><td class="num">'+fmt(loanPaid(l))+'</td><td class="num"><b>'+fmt(loanBal(l))+'</b></td><td>'+loanStatus(l)+'</td><td style="white-space:nowrap"><button class="sm" data-act="loanOpen" data-id="'+l.id+'">Open</button> <button class="sm" data-act="loanReceipt" data-id="'+l.id+'">Receipt</button>'+(loanBal(l)>0.5?' <button class="sm primary" data-act="repayModal" data-id="'+l.id+'">+ Repayment</button>':'')+'</td></tr>').join('')||'<tr><td colspan="9" class="empty">Nothing here yet. Use the green button to add one.</td></tr>')+'</tbody></table></div>';
+  return h;
+}
+function loanFormModal(kind){
+  const parties=[...new Set([].concat(S.customers.map(c=>c.name),S.loans.map(l=>l.dir==='lent'?l.to:l.from)))].filter(Boolean);
+  const companies=[...new Set(S.loans.filter(l=>l.kind==='inter').map(l=>l.dir==='lent'?l.to:l.from))].filter(Boolean);
+  const dl='<datalist id="partyList">'+(kind==='inter'?companies:parties).map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>';
+  const t=today();
+  let body;
+  if(kind==='customer'){
+    body='<h2>Add a customer debt</h2><div class="row"><div style="flex:2;min-width:200px"><label>Customer</label><input id="lfName" list="partyList" style="width:100%" placeholder="Name (new or existing)"></div><div style="flex:1;min-width:140px"><label>Phone</label><input id="lfPhone" style="width:100%"></div></div>'+
+      '<div class="row" style="margin-top:8px"><div><label>Amount (RWF)</label><input id="lfAmt" type="number" min="0" style="width:150px"></div><div><label>Date</label><input id="lfDate" type="date" value="'+t+'"></div><div><label>Repay by (optional)</label><input id="lfDue" type="date"></div></div>'+
+      '<div class="row" style="margin-top:8px"><div style="flex:2;min-width:200px"><label>What is it for?</label><input id="lfFor" style="width:100%" placeholder="Meals, drinks, cash advance…"></div><div><label>Money handed over now?</label><select id="lfMeth"><option value="none">No — on credit</option><option value="momo">Yes — Mobile Money</option><option value="cash">Yes — Cash / Bank</option></select></div></div>';
+  } else {
+    const lab=kind==='inter'?['We sent money to another company','We received money from another company','Other company']:['We lent money to someone','We borrowed money from someone','Other person / organisation'];
+    body='<h2>'+(kind==='inter'?'Inter-company transfer':'Add a loan')+'</h2><div class="row"><div style="flex:1;min-width:220px"><label>Direction</label><select id="lfDir"><option value="lent">'+lab[0]+'</option><option value="borrowed">'+lab[1]+'</option></select></div><div style="flex:1;min-width:200px"><label>'+lab[2]+'</label><input id="lfName" list="partyList" style="width:100%"></div></div>'+
+      '<div class="row" style="margin-top:8px"><div><label>Amount (RWF)</label><input id="lfAmt" type="number" min="0" style="width:150px"></div><div><label>Date</label><input id="lfDate" type="date" value="'+t+'"></div><div><label>Repay by (optional)</label><input id="lfDue" type="date"></div><div><label>Paid by</label><select id="lfMeth"><option value="momo">Mobile Money</option><option value="cash">Cash / Bank</option><option value="cheque">Cheque</option></select></div></div>'+
+      '<div style="margin-top:8px"><label>Purpose / note</label><input id="lfFor" style="width:100%" placeholder="Working capital, stock purchase, fuel…"></div>';
+  }
+  modal(body+dl+'<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="saveLoan" data-k="'+kind+'">Save & show receipt</button></div>');
+}
+function saveLoan(kind){
+  const name=gv('lfName').trim(), amt=Math.round(Number(gv('lfAmt'))||0);
+  if(!name){ toast('Enter the name'); return; } if(amt<=0){ toast('Enter the amount'); return; }
+  let l;
+  if(kind==='customer'){
+    let c=custByName(name); if(!c){ c={id:uid(),name,phone:gv('lfPhone').trim()}; S.customers.push(c); }
+    l=createLoan({kind,dir:'lent',from:myName(),to:c.name,partyId:c.id,amount:amt,date:gv('lfDate')||today(),due:gv('lfDue'),purpose:gv('lfFor').trim(),method:gv('lfMeth')});
+  } else {
+    const dir=gv('lfDir');
+    l=createLoan({kind,dir,from:dir==='lent'?myName():name,to:dir==='lent'?name:myName(),amount:amt,date:gv('lfDate')||today(),due:gv('lfDue'),purpose:gv('lfFor').trim(),method:gv('lfMeth')});
+  }
+  save(); closeModal(); debtTab=kind; render(); loanReceiptModal(l.id);
+}
+function loanOpenModal(id){
+  const l=loan(id); if(!l) return;
+  modal('<h2>'+loanNo(l)+' — '+esc(l.from)+' → '+esc(l.to)+'</h2><table><tbody>'+[['Date',fdl(l.date)],['Amount',fmt(l.amount)+' RWF'],['For',esc(l.purpose||'—')],['Repay by',l.due?fdl(l.due):'—'],['Repaid so far',fmt(loanPaid(l))],['Balance',' <b>'+fmt(loanBal(l))+'</b> — '+loanStatus(l)]].map(([k,v])=>'<tr><td class="muted" style="width:130px">'+k+'</td><td>'+v+'</td></tr>').join('')+'</tbody></table>'+
+    '<h3>Repayments</h3><table><tbody>'+(l.repayments.map(r=>'<tr><td>'+repNo(r)+'</td><td>'+fd(r.date)+'</td><td>'+esc(PM[r.method]||r.method)+(r.note?' · '+esc(r.note):'')+'</td><td class="num">'+fmt(r.amount)+'</td><td style="white-space:nowrap"><button class="sm" data-act="repayReceipt" data-id="'+l.id+'" data-r="'+r.id+'">Receipt</button> <button class="sm danger" data-act="repayDel" data-id="'+l.id+'" data-r="'+r.id+'">✕</button></td></tr>').join('')||'<tr><td class="muted">No repayment yet.</td></tr>')+'</tbody></table>'+
+    '<div class="acts"><button data-act="closeModal">Close</button><button data-act="loanReceipt" data-id="'+l.id+'">Receipt</button>'+(!l.repayments.length&&!l.orderId&&!l.stayId?'<button class="danger" data-act="loanVoid" data-id="'+l.id+'">Cancel this entry</button>':'')+(loanBal(l)>0.5?'<button class="primary" data-act="repayModal" data-id="'+l.id+'">+ Repayment</button>':'')+'</div>');
+}
+function repayModal(id){
+  const l=loan(id); if(!l) return; const bal=loanBal(l);
+  modal('<h2>Repayment — '+loanNo(l)+'</h2><div class="tot"><span>'+esc(l.from)+' → '+esc(l.to)+'</span><span></span><span>Original amount</span><span>'+fmt(l.amount)+'</span><span>Repaid so far</span><span>'+fmt(loanPaid(l))+'</span><span class="big">Balance</span><span class="big">'+fmt(bal)+'</span></div>'+
+    '<div class="row" style="margin-top:12px"><div><label>Amount paid now</label><input id="rpAmt" type="number" min="0" value="'+bal+'" style="width:160px"></div><div><label>Date</label><input id="rpDate" type="date" value="'+today()+'"></div><div><label>Method</label><select id="rpMeth"><option value="momo">Mobile Money</option><option value="cash">Cash / Bank</option><option value="cheque">Cheque</option></select></div></div>'+
+    '<div class="row" style="margin-top:8px"><div style="flex:1"><label>Note</label><input id="rpNote" style="width:100%" placeholder="Reference, who paid…"></div></div><p class="muted">Pay part now (partial) or the whole balance. The rest stays as the balance.</p>'+
+    '<div class="acts"><button data-act="closeModal">Cancel</button><button data-act="rpFull" data-id="'+id+'">Pay full balance</button><button class="primary" data-act="saveRepay" data-id="'+id+'">Save & show receipt</button></div>');
+}
+function saveRepay(id){
+  const l=loan(id), a=Math.round(Number(gv('rpAmt'))||0), bal=loanBal(l);
+  if(a<=0){ toast('Enter the amount'); return; } if(a>bal+0.5){ toast('That is more than the balance ('+fmt(bal)+')'); return; }
+  const r={id:uid(),no:++S.counters.repay,date:gv('rpDate')||today(),amount:a,method:gv('rpMeth'),note:gv('rpNote').trim(),at:Date.now()};
+  l.repayments.push(r); save(); closeModal(); render(); repayReceiptModal(id,r.id);
+}
+
+/* ---------- Expenses, owner drawing, owner contribution ---------- */
+let expTab='all', expFrom=today().slice(0,8)+'01', expTo=today();
+const EXP_TYPES={expense:'Expense',drawing:'Owner drawing',contribution:'Owner contribution'};
+const EXP_CATS=['Salaries','Rent','Electricity & water','Fuel','Food & drinks supplies','Cleaning','Repairs & maintenance','Marketing','Transport','Taxes & fees','Bank charges','Other'];
+const expIn = e=> e.type==='contribution';
+function viewExpenses(){
+  const inRange=S.expenses.filter(e=>e.date>=expFrom&&e.date<=expTo);
+  const tot=t=>inRange.filter(e=>e.type===t).reduce((s,e)=>s+e.amount,0);
+  const list=inRange.filter(e=>expTab==='all'||e.type===expTab).sort((a,b)=>b.date.localeCompare(a.date)||b.no-a.no);
+  let h='<h2>Expenses & owner money</h2><div class="panel row" style="margin-bottom:12px"><div><label>From</label><input type="date" id="expFrom" value="'+expFrom+'"></div><div><label>To</label><input type="date" id="expTo" value="'+expTo+'"></div><button data-act="expMonth">This month</button><button data-act="expToday">Today</button><span style="flex:1"></span><button class="primary" data-act="addExp" data-t="expense">+ Expense</button><button data-act="addExp" data-t="drawing">+ Owner drawing</button><button data-act="addExp" data-t="contribution">+ Owner contribution</button></div>'+
+    '<div class="kpis"><div class="kpi"><div class="l">Expenses</div><div class="v">'+fmt(tot('expense'))+'</div></div><div class="kpi"><div class="l">Owner drawings (out)</div><div class="v">'+fmt(tot('drawing'))+'</div></div><div class="kpi"><div class="l">Owner contributions (in)</div><div class="v">'+fmt(tot('contribution'))+'</div></div></div>'+
+    '<div class="tabs">'+[['all','All'],['expense','Expenses'],['drawing','Owner drawing'],['contribution','Owner contribution']].map(([k,n])=>'<button data-act="expTab" data-id="'+k+'" class="'+(expTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
+  const row=e=>'<tr><td>'+fd(e.date)+'</td><td>'+esc(e.desc)+(e.category&&e.type==='expense'?'<br><span class="muted" style="font-size:12px">'+esc(e.category)+'</span>':'')+'</td><td>'+esc(PM[e.method]||e.method)+(e.ref?'<br><span class="muted" style="font-size:12px">'+esc(e.ref)+'</span>':'')+'</td><td class="num" style="color:'+(expIn(e)?'var(--green)':'inherit')+'">'+(expIn(e)?'+':'')+fmt(e.amount)+'</td><td style="white-space:nowrap"><button class="sm" data-act="editExp" data-id="'+e.id+'">✎</button> <button class="sm danger" data-act="delExp" data-id="'+e.id+'">✕</button></td></tr>';
+  if(expTab==='drawing'||expTab==='contribution'){
+    ['momo','bank','cheque','cash'].forEach(m=>{ const rs=list.filter(e=>e.method===m); if(!rs.length&&m==='cash') return;
+      h+='<div class="panel" style="margin-bottom:12px"><h3 style="margin-top:0">'+PM[m]+' <span class="muted" style="font-weight:400">— '+fmt(rs.reduce((s,e)=>s+e.amount,0))+'</span></h3><table><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th class="num">Amount</th><th></th></tr></thead><tbody>'+(rs.map(row).join('')||'<tr><td colspan="5" class="muted">Nothing.</td></tr>')+'</tbody></table></div>'; });
+  } else {
+    h+='<div class="panel"><table><thead><tr>'+['Date','Description','Method','Amount',''].map((c,i)=>'<th'+(i===3?' class="num"':'')+'>'+c+'</th>').join('')+'</tr></thead><tbody>'+(list.map(e=>row(e).replace('<td>'+fd(e.date)+'</td>','<td>'+fd(e.date)+'<br><span class="muted" style="font-size:12px">'+EXP_TYPES[e.type]+'</span></td>')).join('')||'<tr><td colspan="5" class="empty">No entries in this period.</td></tr>')+'</tbody></table></div>';
+  }
+  return h;
+}
+function expModal(type,id){
+  const e=id?S.expenses.find(x=>x.id===id):null; type=e?e.type:type;
+  const meths=type==='expense'?['momo','bank','cheque','cash','debt']:['momo','bank','cheque','cash'];
+  modal('<h2>'+(e?'Edit ':'New ')+EXP_TYPES[type].toLowerCase()+'</h2><div class="row"><div><label>Date</label><input id="exDate" type="date" value="'+(e?e.date:today())+'"></div><div><label>Amount (RWF)</label><input id="exAmt" type="number" min="0" value="'+(e?e.amount:'')+'" style="width:150px"></div><div><label>Method</label><select id="exMeth">'+meths.map(m=>'<option value="'+m+'" '+(e&&e.method===m?'selected':'')+'>'+(m==='debt'?'Debt / Loan (bought on credit)':PM[m])+'</option>').join('')+'</select></div></div>'+
+    (type==='expense'?'<div class="row" style="margin-top:8px"><div style="flex:1;min-width:200px"><label>Category</label><input id="exCat" list="expCats" style="width:100%" value="'+esc(e?e.category:'')+'"></div></div><datalist id="expCats">'+EXP_CATS.map(c=>'<option value="'+c+'">').join('')+'</datalist>':'')+
+    '<div style="margin-top:8px"><label>Description</label><input id="exDesc" style="width:100%" value="'+esc(e?e.desc:'')+'" placeholder="'+(type==='drawing'?'Owner took money for…':type==='contribution'?'Owner added capital for…':'What was it for?')+'"></div>'+
+    '<div class="row" style="margin-top:8px"><div style="flex:1"><label>Reference (cheque no, transaction ID)</label><input id="exRef" style="width:100%" value="'+esc(e?e.ref:'')+'"></div><div id="exSupBox" style="flex:1;display:none"><label>Supplier (who is owed)</label><input id="exSup" style="width:100%" list="partyList"></div></div><datalist id="partyList">'+S.loans.map(l=>l.dir==='borrowed'?l.from:'').filter(Boolean).map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
+    '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="saveExp" data-t="'+type+'" data-id="'+(e?e.id:'')+'">Save</button></div>');
+}
+function saveExp(type,id){
+  const amt=Math.round(Number(gv('exAmt'))||0), desc=gv('exDesc').trim(), meth=gv('exMeth');
+  if(amt<=0){ toast('Enter the amount'); return; } if(!desc){ toast('Enter a description'); return; }
+  let sup=''; if(meth==='debt'){ sup=gv('exSup').trim(); if(!sup){ toast('Enter the supplier you owe'); return; } }
+  let e=id?S.expenses.find(x=>x.id===id):null;
+  if(!e){ e={id:uid(),no:++S.counters.exp,type}; S.expenses.push(e); }
+  Object.assign(e,{date:gv('exDate')||today(),amount:amt,method:meth,desc,ref:gv('exRef').trim(),category:type==='expense'?gv('exCat').trim():''});
+  if(meth==='debt'&&!e.loanId){ const l=createLoan({kind:'loan',dir:'borrowed',from:sup,to:myName(),amount:amt,date:e.date,due:'',purpose:desc,method:'none'}); e.loanId=l.id; toast('Saved — a debt to '+sup+' was added to Debts & Loans'); }
+  save(); closeModal(); render();
+}
+function delExp(id){ const e=S.expenses.find(x=>x.id===id); if(!e) return; needMgr(()=>{ if(!confirm('Delete this entry ('+fmt(e.amount)+' — '+e.desc+')?')) return; if(e.loanId){ const l=loan(e.loanId); if(l&&l.repayments.length){ toast('Its debt has repayments — cancel those first'); return; } if(l) l.void=true; } S.expenses=S.expenses.filter(x=>x!==e); save(); render(); }); }
+
+/* ---------- reports: where the money comes from + cash book ---------- */
+function deptTotals(from,to){
+  const d={Bar:0,Kitchen:0,Rooms:0};
+  S.orders.filter(o=>o.status==='paid'&&dkey(o.paidAt)>=from&&dkey(o.paidAt)<=to).forEach(o=>{
+    const t=totals(o), live=liveLines(o), sub=live.reduce((s,l)=>s+l.price*l.qty,0); if(!sub) return;
+    live.forEach(l=>{ d[l.station==='Bar'?'Bar':'Kitchen']+=l.price*l.qty/sub*t.total; });
+  });
+  const v=Number(S.settings.vatPct)||0, tp=Number(S.settings.tourismPct)||0;
+  S.hotel.stays.forEach(s=>s.charges.forEach(c=>{ if(c.void||c.date<from||c.date>to||c.kind==='rest') return; d.Rooms+= S.settings.vatIncl? c.amount : c.amount*(1+v/100); if(c.kind==='room') d.Rooms+=c.amount*tp/100; }));
+  Object.keys(d).forEach(k=>d[k]=Math.round(d[k])); return d;
+}
+function cashMoves(from,to){
+  const mv=[], inR=k=>k>=from&&k<=to;
+  S.orders.forEach(o=>o.payments.forEach(p=>{ if(o.status==='paid'&&p.method!=='debt'&&p.method!=='room'&&inR(dkey(p.at))) mv.push({dir:'in',g:pmGroup(p.method),src:'Restaurant & bar sales',amt:p.amount}); }));
+  S.hotel.stays.forEach(s=>s.payments.forEach(p=>{ if(p.method!=='debt'&&p.method!=='room'&&inR(dkey(p.at))) mv.push({dir:'in',g:pmGroup(p.method),src:'Guest room payments',amt:p.amount}); }));
+  S.loans.forEach(l=>{ if(l.void) return;
+    if(l.method&&l.method!=='none'&&inR(l.date)) mv.push({dir:l.dir==='lent'?'out':'in',g:pmGroup(l.method),src:l.dir==='lent'?'Loans / debts given':'Loans received',amt:l.amount});
+    l.repayments.forEach(r=>{ if(inR(r.date)) mv.push({dir:l.dir==='lent'?'in':'out',g:pmGroup(r.method),src:l.dir==='lent'?'Repayments received':'Repayments paid',amt:r.amount}); }); });
+  S.expenses.forEach(e=>{ if(e.method!=='debt'&&inR(e.date)) mv.push({dir:expIn(e)?'in':'out',g:pmGroup(e.method),src:EXP_TYPES[e.type]+(e.type==='expense'?'s':''),amt:e.amount}); });
+  return mv;
+}
+function moneyReportHtml(){
+  const d=deptTotals(repFrom,repTo), grand=d.Bar+d.Kitchen+d.Rooms, mv=cashMoves(repFrom,repTo);
+  const sum=(dir,g)=>mv.filter(m=>m.dir===dir&&(!g||m.g===g)).reduce((s,m)=>s+m.amt,0);
+  const bySrc=dir=>{ const o={}; mv.filter(m=>m.dir===dir).forEach(m=>{ o[m.src]=(o[m.src]||0)+m.amt; }); return Object.entries(o).sort((a,b)=>b[1]-a[1]); };
+  const row=([k,v])=>'<tr><td>'+esc(k)+'</td><td class="num">'+fmt(v)+'</td></tr>';
+  return '<h3>Where the money comes from</h3><div class="panel" style="max-width:520px"><table><tbody><tr><td><b>Bar</b></td><td class="num">'+fmt(d.Bar)+'</td></tr><tr><td><b>Kitchen</b></td><td class="num">'+fmt(d.Kitchen)+'</td></tr><tr><td><b>Rooms</b> <span class="muted">(nights + extras)</span></td><td class="num">'+fmt(d.Rooms)+'</td></tr><tr style="border-top:2px solid var(--ink)"><td><b>GRAND TOTAL</b></td><td class="num" style="font-size:19px"><b>'+fmt(grand)+'</b></td></tr></tbody></table><p class="muted" style="margin:6px 0 0">Sales including VAT, for the dates chosen. Bills charged to a room are counted once, under Bar / Kitchen.</p></div>'+
+    '<h3>Cash book — money in and out by method</h3><div class="two"><div class="panel"><table><thead><tr><th></th><th class="num">In</th><th class="num">Out</th><th class="num">Net</th></tr></thead><tbody>'+[['momo','Mobile Money'],['bank','Cash / Bank']].map(([g,n])=>'<tr><td><b>'+n+'</b></td><td class="num">'+fmt(sum('in',g))+'</td><td class="num">'+fmt(sum('out',g))+'</td><td class="num"><b>'+fmt(sum('in',g)-sum('out',g))+'</b></td></tr>').join('')+'<tr style="border-top:2px solid var(--ink)"><td><b>Total</b></td><td class="num">'+fmt(sum('in'))+'</td><td class="num">'+fmt(sum('out'))+'</td><td class="num"><b>'+fmt(sum('in')-sum('out'))+'</b></td></tr></tbody></table><p class="muted" style="margin:6px 0 0">Sales on credit (Debt / Loan) are not money received until repaid.</p></div>'+
+    '<div class="panel"><h3 style="margin-top:0">Money in</h3><table><tbody>'+(bySrc('in').map(row).join('')||'<tr><td class="muted">—</td></tr>')+'</tbody></table><h3>Money out</h3><table><tbody>'+(bySrc('out').map(row).join('')||'<tr><td class="muted">—</td></tr>')+'</tbody></table></div></div>';
+}
+
+/* ---------- actions ---------- */
+Object.assign(ACT,{
+  debtTab:d=>{ debtTab=d.id; debtSearch=''; render(); }, debtFilter:d=>{ debtFilter=d.id; render(); }, debtSearchSet:d=>{ debtSearch=d.q; debtFilter='all'; render(); },
+  addLoan:d=>loanFormModal(d.k), saveLoan:d=>saveLoan(d.k), loanOpen:d=>loanOpenModal(d.id), loanReceipt:d=>loanReceiptModal(d.id),
+  repayModal:d=>repayModal(d.id), saveRepay:d=>saveRepay(d.id), rpFull:d=>{ document.getElementById('rpAmt').value=loanBal(loan(d.id)); }, repayReceipt:d=>repayReceiptModal(d.id,d.r),
+  repayDel:d=>{ needMgr(()=>{ const l=loan(d.id); if(!confirm('Delete this repayment?')) return; l.repayments=l.repayments.filter(r=>r.id!==d.r); save(); loanOpenModal(d.id); render(); }); },
+  loanVoid:d=>{ needMgr(()=>{ const l=loan(d.id); if(!confirm('Cancel '+loanNo(l)+'?')) return; l.void=true; save(); closeModal(); render(); }); },
+  expTab:d=>{ expTab=d.id; render(); }, expMonth:()=>{ expFrom=today().slice(0,8)+'01'; expTo=today(); render(); }, expToday:()=>{ expFrom=expTo=today(); render(); },
+  addExp:d=>expModal(d.t), editExp:d=>expModal(null,d.id), saveExp:d=>saveExp(d.t,d.id), delExp:d=>delExp(d.id)
+});
+document.addEventListener('change',e=>{ const el=e.target;
+  if(el.id==='expFrom'){ expFrom=el.value||expFrom; render(); } else if(el.id==='expTo'){ expTo=el.value||expTo; render(); }
+  else if(el.id==='exMeth'){ const b=document.getElementById('exSupBox'); if(b) b.style.display=el.value==='debt'?'block':'none'; }
+});
+document.addEventListener('input',e=>{ if(e.target.id==='debtSearch'){ debtSearch=e.target.value; const p=e.target.selectionStart; render(); const s=document.getElementById('debtSearch'); if(s){ s.focus(); s.setSelectionRange(p,p); } } });
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); window.__installEvt=e; });
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && location.hostname!=='localhost'){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 render();
