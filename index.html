@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-01.9">
+<meta name="sb-build" content="havigo-2026-12-01.10">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -1072,7 +1072,7 @@ function viewExpenses(){
   let h='<h2>Expenses & owner money</h2><div class="panel row" style="margin-bottom:12px"><div><label>From</label><input type="date" id="expFrom" value="'+expFrom+'"></div><div><label>To</label><input type="date" id="expTo" value="'+expTo+'"></div><button data-act="expMonth">This month</button><button data-act="expToday">Today</button><span style="flex:1"></span><button class="primary" data-act="addExp" data-t="expense">+ Expense</button><button data-act="addExp" data-t="drawing">+ Owner drawing</button><button data-act="addExp" data-t="contribution">+ Owner contribution</button></div>'+
     '<div class="kpis"><div class="kpi"><div class="l">Expenses</div><div class="v">'+fmt(tot('expense'))+'</div></div><div class="kpi"><div class="l">Owner drawings (out)</div><div class="v">'+fmt(tot('drawing'))+'</div></div><div class="kpi"><div class="l">Owner contributions (in)</div><div class="v">'+fmt(tot('contribution'))+'</div></div></div>'+
     '<div class="tabs">'+[['all','All'],['expense','Expenses'],['drawing','Owner drawing'],['contribution','Owner contribution']].map(([k,n])=>'<button data-act="expTab" data-id="'+k+'" class="'+(expTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
-  const row=e=>'<tr><td>'+fd(e.date)+'</td><td>'+esc(e.desc)+(e.category&&e.type==='expense'?'<br><span class="muted" style="font-size:12px">'+esc(e.category)+'</span>':'')+'</td><td>'+esc(PM[e.method]||e.method)+(e.ref?'<br><span class="muted" style="font-size:12px">'+esc(e.ref)+'</span>':'')+'</td><td class="num" style="color:'+(expIn(e)?'var(--green)':'inherit')+'">'+(expIn(e)?'+':'')+fmt(e.amount)+'</td><td style="white-space:nowrap"><button class="sm" data-act="editExp" data-id="'+e.id+'">✎</button> <button class="sm danger" data-act="delExp" data-id="'+e.id+'">✕</button></td></tr>';
+  const row=e=>'<tr><td>'+fd(e.date)+'</td><td>'+esc(e.desc)+(e.category&&e.type==='expense'?'<br><span class="muted" style="font-size:12px">'+esc(e.category)+'</span>':'')+'</td><td>'+esc(PM[e.method]||e.method)+(e.ref?'<br><span class="muted" style="font-size:12px">'+esc(e.ref)+'</span>':'')+'</td><td class="num" style="color:'+(expIn(e)?'var(--green)':'inherit')+'">'+(expIn(e)?'+':'')+fmt(e.amount)+'</td><td style="white-space:nowrap"><button class="sm" data-act="expReceipt" data-id="'+e.id+'" title="Receipt / voucher">🧾 Receipt</button> <button class="sm" data-act="editExp" data-id="'+e.id+'">✎</button> <button class="sm danger" data-act="delExp" data-id="'+e.id+'">✕</button></td></tr>';
   if(expTab==='drawing'||expTab==='contribution'){
     ['momo','bank','cheque','cash'].forEach(m=>{ const rs=list.filter(e=>e.method===m); if(!rs.length&&m==='cash') return;
       h+='<div class="panel" style="margin-bottom:12px"><h3 style="margin-top:0">'+PM[m]+' <span class="muted" style="font-weight:400">— '+fmt(rs.reduce((s,e)=>s+e.amount,0))+'</span></h3><table><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th class="num">Amount</th><th></th></tr></thead><tbody>'+(rs.map(row).join('')||'<tr><td colspan="5" class="muted">Nothing.</td></tr>')+'</tbody></table></div>'; });
@@ -1081,14 +1081,39 @@ function viewExpenses(){
   }
   return h;
 }
+const EXP_PFX={expense:'EXP',drawing:'DRW',contribution:'CON'};
+const expNo = e=> EXP_PFX[e.type]+'-'+String(e.no||0).padStart(4,'0');
+function amountWords(n){
+  n=Math.round(Number(n)||0); if(n===0) return 'Zero';
+  const o=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'], t=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+  const h=x=>{ let r=''; if(x>=100){ r+=o[Math.floor(x/100)]+' Hundred'; x%=100; if(x) r+=' and '; } if(x>=20){ r+=t[Math.floor(x/10)]+(x%10?'-'+o[x%10]:''); } else if(x) r+=o[x]; return r; };
+  const sc=[[1e9,'Billion'],[1e6,'Million'],[1e3,'Thousand']]; let r=[];
+  sc.forEach(([v,nm])=>{ if(n>=v){ r.push(h(Math.floor(n/v))+' '+nm); n%=v; } });
+  if(n) r.push((r.length&&n<100?'and ':'')+h(n)); return r.join(' ');
+}
+function expReceiptHtml(e){
+  const st=S.settings, ty=e.type, who=(e.who||'').trim(), blank='<span style="display:inline-block;min-width:120px;border-bottom:1px solid #000">&nbsp;</span>';
+  const title={expense:'PAYMENT VOUCHER',drawing:'OWNER DRAWING RECEIPT',contribution:'OWNER CONTRIBUTION RECEIPT'}[ty];
+  const me='<div style="margin:3px 0"><b>%L%</b><br>'+esc(st.name)+(st.tin?'<br>TIN: '+esc(st.tin):'')+'</div>';
+  const other=l=>'<div style="margin:3px 0"><b>'+l+'</b><br>'+(who?esc(who):blank)+'</div>';
+  const parties = ty==='contribution' ? other('RECEIVED FROM (owner)')+me.replace('%L%','RECEIVED BY') : me.replace('%L%','PAID BY')+other(ty==='drawing'?'PAID TO (owner)':'PAID TO');
+  const how = e.method==='debt' ? rrow('Payment','On credit — owed to '+esc(who||'supplier')) : rrow('Method',esc(PM[e.method]||e.method));
+  const sig = ty==='expense'?sigBlock('Paid by','Received by'):ty==='drawing'?sigBlock('Approved by','Owner signature'):sigBlock('Received by','Owner signature');
+  return '<div class="receipt"><div class="big-title">'+title+'</div>'+bizHeader()+'<hr>'+rrow('No.',expNo(e))+rrow('Date',fdl(e.date))+'<hr>'+parties+'<hr>'+
+    rrow('AMOUNT (RWF)',fmt(e.amount))+'<div style="margin:4px 0;font-size:12px"><i>'+amountWords(e.amount)+' Rwandan Francs only</i></div>'+
+    rrow('For',esc(e.desc||EXP_TYPES[ty]))+(ty==='expense'&&e.category?rrow('Category',esc(e.category)):'')+how+(e.ref?rrow('Reference',esc(e.ref)):'')+
+    sig+'</div>';
+}
+function expReceiptModal(id){ const e=S.expenses.find(x=>x.id===id); if(!e) return; modal('<div class="no-print"><h2>'+({expense:'Payment voucher',drawing:'Owner drawing receipt',contribution:'Owner contribution receipt'})[e.type]+'</h2></div>'+expReceiptHtml(e)+'<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
 function expModal(type,id){
   const e=id?S.expenses.find(x=>x.id===id):null; type=e?e.type:type;
   const meths=type==='expense'?['momo','bank','cheque','cash','debt']:['momo','bank','cheque','cash'];
   modal('<h2>'+(e?'Edit ':'New ')+EXP_TYPES[type].toLowerCase()+'</h2><div class="row"><div><label>Date</label><input id="exDate" type="date" value="'+(e?e.date:today())+'"></div><div><label>Amount (RWF)</label><input id="exAmt" type="number" min="0" value="'+(e?e.amount:'')+'" style="width:150px"></div><div><label>Method</label><select id="exMeth">'+meths.map(m=>'<option value="'+m+'" '+(e&&e.method===m?'selected':'')+'>'+(m==='debt'?'Debt / Loan (bought on credit)':PM[m])+'</option>').join('')+'</select></div></div>'+
     (type==='expense'?'<div class="row" style="margin-top:8px"><div style="flex:1;min-width:200px"><label>Category</label><input id="exCat" list="expCats" style="width:100%" value="'+esc(e?e.category:'')+'"></div></div><datalist id="expCats">'+EXP_CATS.map(c=>'<option value="'+c+'">').join('')+'</datalist>':'')+
     '<div style="margin-top:8px"><label>Description</label><input id="exDesc" style="width:100%" value="'+esc(e?e.desc:'')+'" placeholder="'+(type==='drawing'?'Owner took money for…':type==='contribution'?'Owner added capital for…':'What was it for?')+'"></div>'+
+    '<div style="margin-top:8px"><label>'+(type==='drawing'?'Withdrawn by (owner name)':type==='contribution'?'Contributed by (owner name)':'Paid to (supplier / person)')+'</label><input id="exWho" style="width:100%" value="'+esc(e?(e.who||''):(type==='expense'?'':(S.settings.ownerName||'')))+'" placeholder="Name printed on the receipt"></div>'+
     '<div class="row" style="margin-top:8px"><div style="flex:1"><label>Reference (cheque no, transaction ID)</label><input id="exRef" style="width:100%" value="'+esc(e?e.ref:'')+'"></div><div id="exSupBox" style="flex:1;display:none"><label>Supplier (who is owed)</label><input id="exSup" style="width:100%" list="partyList"></div></div><datalist id="partyList">'+S.loans.map(l=>l.dir==='borrowed'?l.from:'').filter(Boolean).map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
-    '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="saveExp" data-t="'+type+'" data-id="'+(e?e.id:'')+'">Save</button></div>');
+    '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="saveExp" data-t="'+type+'" data-id="'+(e?e.id:'')+'">Save &amp; show receipt</button></div>');
 }
 function saveExp(type,id){
   const amt=Math.round(Number(gv('exAmt'))||0), desc=gv('exDesc').trim(), meth=gv('exMeth');
@@ -1096,9 +1121,10 @@ function saveExp(type,id){
   let sup=''; if(meth==='debt'){ sup=gv('exSup').trim(); if(!sup){ toast('Enter the supplier you owe'); return; } }
   let e=id?S.expenses.find(x=>x.id===id):null;
   if(!e){ e={id:uid(),no:++S.counters.exp,type}; S.expenses.push(e); }
-  Object.assign(e,{date:gv('exDate')||today(),amount:amt,method:meth,desc,ref:gv('exRef').trim(),category:type==='expense'?gv('exCat').trim():''});
+  Object.assign(e,{date:gv('exDate')||today(),amount:amt,method:meth,desc,ref:gv('exRef').trim(),who:(gv('exWho')||'').trim()||(meth==='debt'?sup:''),category:type==='expense'?gv('exCat').trim():''});
+  if(type!=='expense'&&e.who) S.settings.ownerName=e.who;
   if(meth==='debt'&&!e.loanId){ const l=createLoan({kind:'loan',dir:'borrowed',from:sup,to:myName(),amount:amt,date:e.date,due:'',purpose:desc,method:'none'}); e.loanId=l.id; toast('Saved — a debt to '+sup+' was added to Debts & Loans'); }
-  save(); closeModal(); render();
+  save(); closeModal(); render(); if(!id) expReceiptModal(e.id);
 }
 function delExp(id){ const e=S.expenses.find(x=>x.id===id); if(!e) return; needMgr(()=>{ if(!confirm('Delete this entry ('+fmt(e.amount)+' — '+e.desc+')?')) return; if(e.loanId){ const l=loan(e.loanId); if(l&&l.repayments.length){ toast('Its debt has repayments — cancel those first'); return; } if(l) l.void=true; } S.expenses=S.expenses.filter(x=>x!==e); save(); render(); }); }
 
@@ -1142,7 +1168,7 @@ Object.assign(ACT,{
   repayModal:d=>repayModal(d.id), saveRepay:d=>saveRepay(d.id), rpFull:d=>{ document.getElementById('rpAmt').value=loanBal(loan(d.id)); }, repayReceipt:d=>repayReceiptModal(d.id,d.r),
   repayDel:d=>{ needMgr(()=>{ const l=loan(d.id); if(!confirm('Delete this repayment?')) return; l.repayments=l.repayments.filter(r=>r.id!==d.r); save(); loanOpenModal(d.id); render(); }); },
   loanVoid:d=>{ needMgr(()=>{ const l=loan(d.id); if(!confirm('Cancel '+loanNo(l)+'?')) return; l.void=true; save(); closeModal(); render(); }); },
-  expTab:d=>{ expTab=d.id; render(); }, expMonth:()=>{ expFrom=today().slice(0,8)+'01'; expTo=today(); render(); }, expToday:()=>{ expFrom=expTo=today(); render(); },
+  expReceipt:d=>expReceiptModal(d.id), expTab:d=>{ expTab=d.id; render(); }, expMonth:()=>{ expFrom=today().slice(0,8)+'01'; expTo=today(); render(); }, expToday:()=>{ expFrom=expTo=today(); render(); },
   addCompany:()=>{ S.companies.push({id:uid(),name:'New company',tin:'',address:'',phone:'',email:'',contact:''}); save(); render(); },
   delCompany:d=>{ if(S.loans.some(l=>l.partyId===d.id&&!l.void)){ toast('This company has transfers/loans recorded — keep it'); return; } S.companies=S.companies.filter(c=>c.id!==d.id); save(); render(); },
   addExp:d=>expModal(d.t), editExp:d=>expModal(null,d.id), saveExp:d=>saveExp(d.t,d.id), delExp:d=>delExp(d.id)
@@ -1199,7 +1225,7 @@ function drillCash(c,over){
     else if(m.t==='loan') a='<button class="sm" data-act="drillLoan" data-id="'+m.id+'">Open</button> <button class="sm" data-act="drillLoanReceipt" data-id="'+m.id+'">Receipt</button> <button class="sm danger" data-act="drillDo" data-do="loanVoid" data-id="'+m.id+'">✕ Cancel</button>';
     else if(m.t==='repay') a='<button class="sm" data-act="drillRepayReceipt" data-id="'+m.id+'" data-r="'+m.r+'">Receipt</button> <button class="sm danger" data-act="drillDo" data-do="repayDel" data-id="'+m.id+'" data-r="'+m.r+'">✕ Delete</button>';
     else if(m.t==='daily') a='<button class="sm" data-act="drillEditDaily" data-id="'+m.id+'">✎ Edit</button> <button class="sm danger" data-act="drillDo" data-do="delDaily" data-id="'+m.id+'">✕ Delete</button>';
-    else if(m.t==='exp') a='<button class="sm" data-act="drillEditExp" data-id="'+m.id+'">✎ Edit</button> <button class="sm danger" data-act="drillDo" data-do="delExp" data-id="'+m.id+'">✕ Delete</button>';
+    else if(m.t==='exp') a='<button class="sm" data-act="drillExpReceipt" data-id="'+m.id+'">🧾 Receipt</button> <button class="sm" data-act="drillEditExp" data-id="'+m.id+'">✎ Edit</button> <button class="sm danger" data-act="drillDo" data-do="delExp" data-id="'+m.id+'">✕ Delete</button>';
     return {c:[fd(m.date),esc(m.src),esc(m.who),esc(PM[m.meth]||m.meth||''),m.dir==='in'?fmt(m.amt):'',m.dir==='out'?fmt(m.amt):''],a}; });
   return drillTable(['Date','Type','Details','Method','#In','#Out'],rows,['','','',mv.length+' movement(s)',fmt(i),fmt(o)],'No money movements for this figure.')+(c.dir==='all'?'<p class="muted" style="margin:8px 0 0">Net = In − Out = <b>'+fmt(i-o)+'</b> RWF</p>':'');
 }
@@ -1227,7 +1253,7 @@ function drillBuild(c){
   }
   if(k==='pl_loan') return ['Loans — given + repayments paid',drillCash({dir:'out'},loanOutMoves(repFrom,repTo))];
   if(k==='pl_exp'){ const ex=S.expenses.filter(e=>e.type==='expense'&&e.date>=repFrom&&e.date<=repTo).sort((a,b)=>a.date<b.date?-1:1), tot=ex.reduce((a,e)=>a+e.amount,0);
-    return ['Expenses',drillTable(['Date','Category','Description','Method','#Amount'],ex.map(e=>({c:[fd(e.date),esc(e.category||'Other'),esc(e.desc||''),esc(PM[e.method]||e.method),fmt(e.amount)],a:'<button class="sm" data-act="drillEditExp" data-id="'+e.id+'">✎ Edit</button> <button class="sm danger" data-act="drillDo" data-do="delExp" data-id="'+e.id+'">✕ Delete</button>'})),['','','',ex.length+' expense(s)',fmt(tot)],'No expenses in this period.')]; }
+    return ['Expenses',drillTable(['Date','Category','Description','Method','#Amount'],ex.map(e=>({c:[fd(e.date),esc(e.category||'Other'),esc(e.desc||''),esc(PM[e.method]||e.method),fmt(e.amount)],a:'<button class="sm" data-act="drillExpReceipt" data-id="'+e.id+'">🧾 Receipt</button> <button class="sm" data-act="drillEditExp" data-id="'+e.id+'">✎ Edit</button> <button class="sm danger" data-act="drillDo" data-do="delExp" data-id="'+e.id+'">✕ Delete</button>'})),['','','',ex.length+' expense(s)',fmt(tot)],'No expenses in this period.')]; }
   if(k==='cash') return [(c.v?c.v:(c.g==='all'?'All methods':c.g==='momo'?'Mobile Money':'Cash / Bank'))+(c.dir==='in'?' — money in':c.dir==='out'?' — money out':' — in and out'),drillCash(c)];
   return ['',''];
 }
@@ -1242,6 +1268,7 @@ Object.assign(ACT,{
   drill:d=>{ drillCur={k:d.k,v:d.v,g:d.g,dir:d.dir}; drillShow(); },
   drillReceipt:d=>drillChild(()=>receiptModal(d.id)),
   drillLoan:d=>drillChild(()=>loanOpenModal(d.id)), drillLoanReceipt:d=>drillChild(()=>loanReceiptModal(d.id)), drillRepayReceipt:d=>drillChild(()=>repayReceiptModal(d.id,d.r)),
+  drillExpReceipt:d=>drillChild(()=>expReceiptModal(d.id)),
   drillEditExp:d=>drillChild(()=>expModal(null,d.id)),
   drillOpenStay:d=>{ closeModal(); stayId=d.id; view='stay'; render(); },
   drillDo:d=>{
