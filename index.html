@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-01.22">
+<meta name="sb-build" content="havigo-2026-12-01.23">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -766,7 +766,7 @@ function viewFront(){
     floors.forEach(f=>{ h+='<h3>Floor '+esc(f)+'</h3><div class="grid">'+states.filter(x=>x.r.floor===f).map(x=>{
       const cls={vacant:'',occupied:'ready',arriving:'bill',dirty:'occ',maint:''}[x.st], sty=x.st==='maint'?' style="background:#e6d4d2;border-color:var(--red)"':'';
       const g=x.inn||x.arr;
-      return '<button class="tcard '+cls+'" '+sty+' data-act="roomClick" data-id="'+x.r.id+'" style="animation:none"><span class="nm">'+esc(x.r.no)+'</span><span class="seats">'+esc(x.r.type)+' · '+fmt(x.r.rate)+'</span>'+
+      return '<button class="tcard '+cls+'" '+sty+' data-act="roomClick" data-id="'+x.r.id+'" style="animation:none"><span class="nm">'+esc(x.r.no)+'</span><span class="seats">'+esc(x.r.type)+' · '+roomRateTxt(x.r)+'</span>'+
         (g?'<span class="amt" style="font-size:14px">'+esc(g.guest.name)+'</span><span class="el">'+fd(g.checkIn)+' → '+fd(g.checkOut)+(x.st==='occupied'&&g.checkOut<=t?' · <b style="color:var(--red)">check-out due</b>':'')+'</span>':'<span class="el">'+({vacant:'Vacant · clean',dirty:'Needs cleaning',maint:'Out of service'})[x.st]+'</span>')+
         (x.st==='occupied'?'<span class="tag">IN</span>':x.st==='arriving'?'<span class="tag b">ARRIVAL</span>':'')+'</button>'; }).join('')+'</div>'; });
     if(!rooms.length) h+='<div class="empty">No guest rooms yet. Go to Setup → Guest rooms.</div>';
@@ -803,28 +803,30 @@ function bookingModal(pre){
   modal('<h2>New booking</h2><div class="row"><div style="flex:2;min-width:200px"><label>Guest name</label><input id="bkName" style="width:100%" placeholder="Full name"></div><div style="flex:1;min-width:140px"><label>Phone</label><input id="bkPhone" style="width:100%"></div><div style="flex:2;min-width:200px"><label>Email</label><input id="bkEmail" type="email" style="width:100%" placeholder="guest@example.com"></div></div>'+
    '<div class="row" style="margin-top:8px"><div style="flex:1;min-width:150px"><label>ID / passport no.</label><input id="bkId" style="width:100%"></div><div style="flex:1;min-width:150px"><label>Nationality</label><input id="bkNat" style="width:100%" value="Rwandan"></div><div style="flex:1;min-width:150px"><label>Company (optional)</label><input id="bkCo" style="width:100%"></div></div>'+
    '<div class="row" style="margin-top:8px"><div><label>Check-in</label><input type="date" id="bkIn" value="'+ci+'"></div><div><label>Check-out</label><input type="date" id="bkOut" value="'+co+'"></div><div><label>Adults</label><input type="number" id="bkAd" min="1" value="1" style="width:70px"></div><div><label>Children</label><input type="number" id="bkCh" min="0" value="0" style="width:70px"></div></div>'+
-   '<div class="row" style="margin-top:8px"><div style="flex:1;min-width:220px"><label>Room</label><select id="bkRoom" style="width:100%">'+bkRoomOptions(rooms,rid)+'</select></div><div><label>Rate per night</label><input type="number" id="bkRate" min="0" value="'+(r0?r0.rate:0)+'" style="width:130px"></div></div>'+
+   '<div class="row" style="margin-top:8px"><div style="flex:1;min-width:220px"><label>Room</label><select id="bkRoom" style="width:100%">'+bkRoomOptions(rooms,rid)+'</select></div><div><label>Rate per night ('+roomCur()+')</label><input type="number" step="any" id="bkRate" min="0" value="'+(r0?r0.rate:0)+'" style="width:130px"></div>'+(roomCur()!=='RWF'?'<div><label>Rate (RWF for 1 '+roomCur()+')</label><input type="number" step="any" id="bkFx" min="0" value="'+(curRate(roomCur())||'')+'" style="width:130px" placeholder="today\'s rate"></div><div><label>= RWF / night</label><b id="bkRwf" style="display:block;padding-top:8px"></b></div>':'')+'</div>'+
    '<div style="margin-top:8px"><label>Notes</label><input id="bkNote" style="width:100%" placeholder="Late arrival, extra bed, breakfast…"></div>'+
    '<div class="row" style="margin-top:8px"><label style="text-transform:none;letter-spacing:0;font-size:14px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="bkNow" style="width:auto" '+(ci===t?'checked':'')+'> Check the guest in now</label></div>'+
    '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="saveBooking">Save booking</button></div>');
 }
-function bkRoomOptions(rooms,sel){ return rooms.length? rooms.map(r=>'<option value="'+r.id+'" data-rate="'+r.rate+'" '+(r.id===sel?'selected':'')+'>'+esc(r.no)+' — '+esc(r.type)+' ('+fmt(r.rate)+')</option>').join('') : '<option value="">No room free on these dates</option>'; }
+function bkRoomOptions(rooms,sel){ return rooms.length? rooms.map(r=>'<option value="'+r.id+'" data-rate="'+r.rate+'" '+(r.id===sel?'selected':'')+'>'+esc(r.no)+' — '+esc(r.type)+' ('+roomRateTxt(r)+')</option>').join('') : '<option value="">No room free on these dates</option>'; }
 function bkRefresh(){
   const ciEl=document.getElementById('bkIn'), coEl=document.getElementById('bkOut'); if(!ciEl) return;
   if(coEl.value<=ciEl.value) coEl.value=addDays(ciEl.value,1);
   const sel=document.getElementById('bkRoom'), keep=sel.value, rooms=freeRooms(ciEl.value,coEl.value, modal.editStay);
   sel.innerHTML=bkRoomOptions(rooms, rooms.some(r=>r.id===keep)?keep:(rooms[0]||{}).id);
-  const r=hroom(sel.value); if(r) document.getElementById('bkRate').value=r.rate;
+  const r=hroom(sel.value); if(r) document.getElementById('bkRate').value=r.rate; bkRwfRefresh();
   document.getElementById('bkNow').checked = ciEl.value===today();
 }
 function saveBooking(){
   const v=id=>document.getElementById(id).value.trim();
   const name=v('bkName'); if(!name){ toast('Enter the guest name'); return; }
   const ci=v('bkIn'), co=v('bkOut'), rid=v('bkRoom'); if(!ci||!co||co<=ci){ toast('Check-out must be after check-in'); return; }
+  const rc=roomCur(); let rateRwf=Math.round(Number(v('bkRate'))||0), fxo={};
+  if(rc!=='RWF'){ const f=Number(v('bkFx'))||0, fc=Math.round((Number(v('bkRate'))||0)*100)/100; if(f<=0){ toast('Type today\'s exchange rate: how many RWF for 1 '+rc); return; } rateRwf=Math.round(fc*f); fxo={rateCur:rc,rateFcy:fc,rateFx:f}; fxRemember({cur:rc,rate:f}); }
   if(!rid||!roomFree(rid,ci,co)){ toast('That room is not free on these dates'); return; }
   const s={id:uid(),no:++S.counters.stay,roomId:rid,guest:{name,phone:v('bkPhone'),email:v('bkEmail'),idNo:v('bkId'),nationality:v('bkNat'),company:v('bkCo')},adults:Number(v('bkAd'))||1,children:Number(v('bkCh'))||0,
-    checkIn:ci,checkOut:co,rate:Math.round(Number(v('bkRate'))||0),status:'booked',notes:v('bkNote'),createdAt:Date.now(),charges:[],payments:[]};
-  S.hotel.stays.push(s); save(); const now=document.getElementById('bkNow').checked; closeModal();
+    checkIn:ci,checkOut:co,rate:rateRwf,status:'booked',notes:v('bkNote'),createdAt:Date.now(),charges:[],payments:[]};
+  Object.assign(s,fxo); S.hotel.stays.push(s); save(); const now=document.getElementById('bkNow').checked; closeModal();
   stayId=s.id; view='stay'; if(now) doCheckIn(s.id); else { render(); toast('Booking saved — '+stayNo(s)); }
 }
 
@@ -859,13 +861,13 @@ function doExtend(id){
 }
 function roomChangeModal(id){
   const s=stay(id), rooms=freeRooms(s.checkIn,s.checkOut,id).filter(r=>r.id!==s.roomId);
-  modal('<h2>Change room</h2>'+(rooms.length?'<div class="row">'+rooms.map(r=>'<button data-act="doRoomChange" data-id="'+id+'" data-r="'+r.id+'">'+esc(r.no)+' — '+esc(r.type)+' ('+fmt(r.rate)+')</button>').join('')+'</div>':'<p class="muted">No other room is free on these dates.</p>')+'<div class="acts"><button data-act="closeModal">Close</button></div>');
+  modal('<h2>Change room</h2>'+(rooms.length?'<div class="row">'+rooms.map(r=>'<button data-act="doRoomChange" data-id="'+id+'" data-r="'+r.id+'">'+esc(r.no)+' — '+esc(r.type)+' ('+roomRateTxt(r)+')</button>').join('')+'</div>':'<p class="muted">No other room is free on these dates.</p>')+'<div class="acts"><button data-act="closeModal">Close</button></div>');
 }
 function doRoomChange(id,rid){
   const s=stay(id), old=hroom(s.roomId), nr=hroom(rid), was=s.status==='in';
   if(was && old) old.hk='dirty';
-  s.roomId=rid; const newRate=nr.rate;
-  if(newRate!==s.rate && confirm('Use the new room rate ('+fmt(newRate)+') for the nights not yet charged? Cancel keeps '+fmt(s.rate)+'.')){ s.rate=newRate; s.charges.forEach(c=>{ if(c.kind==='room'&&!c.void&&c.date>=today()) c.amount=newRate; }); }
+  s.roomId=rid; const newRate=s.rateCur?Math.round(nr.rate*(s.rateFx||curRate(s.rateCur)||0)):nr.rate;
+  if(newRate>0&&newRate!==s.rate && confirm('Use the new room rate ('+(s.rateCur?s.rateCur+' '+fmtFx(nr.rate)+' = ':'')+fmt(newRate)+(s.rateCur?'':'')+') for the nights not yet charged? Cancel keeps '+fmt(s.rate)+'.')){ s.rate=newRate; if(s.rateCur) s.rateFcy=nr.rate; s.charges.forEach(c=>{ if(c.kind==='room'&&!c.void&&c.date>=today()) c.amount=newRate; }); }
   s.charges.forEach(c=>{ if(c.kind==='room'&&!c.void) c.desc='Room '+nr.no+' — night of '+fd(c.date); });
   save(); closeModal(); render(); toast('Moved to room '+nr.no);
 }
@@ -899,7 +901,7 @@ function viewStay(){
   const stTxt={booked:'Booked',in:'Checked in',out:'Checked out',cancelled:'Cancelled'}[s.status];
   const ch=s.charges.slice().sort((a,b)=>a.date.localeCompare(b.date)||0);
   return '<div class="order"><div class="panel"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">'+esc(s.guest.name)+'</h2><div class="muted">'+stayNo(s)+' · '+stTxt+'</div></div><button data-act="backFront">← Front desk</button></div>'+
-    '<table style="margin-top:10px"><tbody>'+[['Room',esc(r.no)+' — '+esc(r.type)],['Check-in',fdl(s.checkIn)],['Check-out',fdl(s.checkOut)],['Nights',n],['Rate / night',fmt(s.rate)+' RWF'],['Guests',s.adults+' adult(s)'+(s.children?', '+s.children+' child(ren)':'')],['Phone',esc(s.guest.phone||'—')],['Email',esc(s.guest.email||'—')],['Email',esc(s.guest.email||'—')],['ID / passport',esc(s.guest.idNo||'—')],['Nationality',esc(s.guest.nationality||'—')],['Company',esc(s.guest.company||'—')],['Notes',esc(s.notes||'—')]].map(([k,v])=>'<tr><td class="muted" style="width:130px">'+k+'</td><td>'+v+'</td></tr>').join('')+'</tbody></table>'+
+    '<table style="margin-top:10px"><tbody>'+[['Room',esc(r.no)+' — '+esc(r.type)],['Check-in',fdl(s.checkIn)],['Check-out',fdl(s.checkOut)],['Nights',n],['Rate / night',s.rateCur?esc(s.rateCur)+' '+fmtFx(s.rateFcy)+' @ '+fmtFx(s.rateFx)+' = '+fmt(s.rate)+' RWF':fmt(s.rate)+' RWF'],['Guests',s.adults+' adult(s)'+(s.children?', '+s.children+' child(ren)':'')],['Phone',esc(s.guest.phone||'—')],['Email',esc(s.guest.email||'—')],['Email',esc(s.guest.email||'—')],['ID / passport',esc(s.guest.idNo||'—')],['Nationality',esc(s.guest.nationality||'—')],['Company',esc(s.guest.company||'—')],['Notes',esc(s.notes||'—')]].map(([k,v])=>'<tr><td class="muted" style="width:130px">'+k+'</td><td>'+v+'</td></tr>').join('')+'</tbody></table>'+
     '<div class="row" style="margin-top:14px">'+
       (s.status==='booked'?'<button class="primary" data-act="checkIn" data-id="'+s.id+'">Check in</button><button data-act="extend" data-id="'+s.id+'">Change dates</button><button data-act="roomChange" data-id="'+s.id+'">Change room</button><button class="danger" data-act="cancelStay" data-id="'+s.id+'">Cancel booking</button>':'')+
       (s.status==='in'?'<button class="primary" data-act="checkOut" data-id="'+s.id+'">Check out</button><button data-act="extend" data-id="'+s.id+'">Extend / shorten</button><button data-act="roomChange" data-id="'+s.id+'">Change room</button>':'')+
@@ -934,7 +936,7 @@ function hotelReportHtml(){
 }
 function setupGuestRooms(){
   const rs=S.hotel.rooms.slice().sort((a,b)=>a.no.localeCompare(b.no,undefined,{numeric:true}));
-  return '<div class="panel"><table><thead><tr><th style="width:100px">Room no.</th><th>Type</th><th style="width:90px">Floor</th><th style="width:140px">Rate / night</th><th style="width:70px"></th></tr></thead><tbody>'+rs.map(r=>'<tr><td><input '+bind('hroom',r.id,'no')+' value="'+esc(r.no)+'"></td><td><input list="rtypes" '+bind('hroom',r.id,'type')+' value="'+esc(r.type)+'"></td><td><input '+bind('hroom',r.id,'floor')+' value="'+esc(r.floor)+'"></td><td><input type="number" min="0" '+bind('hroom',r.id,'rate','num')+' value="'+r.rate+'"></td><td><button class="sm danger" data-act="delGuestRoom" data-id="'+r.id+'">✕</button></td></tr>').join('')+'</tbody></table>'+
+  return '<div class="panel">'+roomCurSetupHtml()+'<table><thead><tr><th style="width:100px">Room no.</th><th>Type</th><th style="width:90px">Floor</th><th style="width:140px">Rate / night ('+esc(roomCur())+')</th><th style="width:70px"></th></tr></thead><tbody>'+rs.map(r=>'<tr><td><input '+bind('hroom',r.id,'no')+' value="'+esc(r.no)+'"></td><td><input list="rtypes" '+bind('hroom',r.id,'type')+' value="'+esc(r.type)+'"></td><td><input '+bind('hroom',r.id,'floor')+' value="'+esc(r.floor)+'"></td><td><input type="number" min="0" '+bind('hroom',r.id,'rate','num')+' value="'+r.rate+'"></td><td><button class="sm danger" data-act="delGuestRoom" data-id="'+r.id+'">✕</button></td></tr>').join('')+'</tbody></table>'+
    '<datalist id="rtypes">'+[...new Set(S.hotel.rooms.map(r=>r.type))].map(t=>'<option value="'+esc(t)+'">').join('')+'</datalist>'+
    '<div class="row" style="margin-top:8px"><button class="primary" data-act="addGuestRoom">+ Add a room</button><button data-act="addGuestRooms">+ Add several rooms…</button></div></div>';
 }
@@ -962,10 +964,10 @@ Object.assign(ACT,{
 document.addEventListener('change',e=>{
   const el=e.target;
   if(el.id==='bkIn'||el.id==='bkOut') bkRefresh();
-  else if(el.id==='bkRoom'){ const r=hroom(el.value); if(r) document.getElementById('bkRate').value=r.rate; }
+  else if(el.id==='bkRoom'){ const r=hroom(el.value); if(r) document.getElementById('bkRate').value=r.rate; bkRwfRefresh(); }
   else if(el.id==='calDate'&&el.value){ calStart=el.value; render(); }
 });
-document.addEventListener('input',e=>{ if(e.target.id==='resSearch'){ resSearch=e.target.value; const p=e.target.selectionStart; render(); const s=document.getElementById('resSearch'); if(s){ s.focus(); s.setSelectionRange(p,p); } } });
+document.addEventListener('input',e=>{ if(e.target.id==='bkRate'||e.target.id==='bkFx') bkRwfRefresh(); if(e.target.id==='resSearch'){ resSearch=e.target.value; const p=e.target.selectionStart; render(); const s=document.getElementById('resSearch'); if(s){ s.focus(); s.setSelectionRange(p,p); } } });
 
 /* ================= MONEY: payment methods, expenses, debts & loans ================= */
 const PM = {cash:'Cash / Bank',bank:'Bank',cheque:'Cheque',momo:'Mobile Money',card:'Card',debt:'Debt / Loan',room:'Charged to room',none:'No money moved'};
@@ -1408,18 +1410,19 @@ function editGuestModal(id){
   const s=stay(id); if(!s) return; const g=s.guest, v=x=>esc(x==null?'':x);
   modal('<h2>Guest details — '+stayNo(s)+'</h2><div class="row"><div style="flex:2;min-width:220px"><label>Guest name</label><input id="egName" value="'+v(g.name)+'" style="width:100%"></div><div><label>Phone</label><input id="egPhone" value="'+v(g.phone)+'"></div><div style="flex:2;min-width:220px"><label>Email</label><input id="egEmail" type="email" value="'+v(g.email)+'" style="width:100%"></div></div>'+
     '<div class="row" style="margin-top:8px"><div><label>ID / passport</label><input id="egId" value="'+v(g.idNo)+'"></div><div><label>Nationality</label><input id="egNat" value="'+v(g.nationality)+'"></div><div><label>Company</label><input id="egCo" value="'+v(g.company)+'"></div></div>'+
-    '<div class="row" style="margin-top:8px"><div><label>Adults</label><input id="egAd" type="number" min="1" value="'+s.adults+'" style="width:80px"></div><div><label>Children</label><input id="egCh" type="number" min="0" value="'+(s.children||0)+'" style="width:80px"></div><div><label>Rate / night</label><input id="egRate" type="number" min="0" value="'+s.rate+'" style="width:140px"></div></div>'+
+    '<div class="row" style="margin-top:8px"><div><label>Adults</label><input id="egAd" type="number" min="1" value="'+s.adults+'" style="width:80px"></div><div><label>Children</label><input id="egCh" type="number" min="0" value="'+(s.children||0)+'" style="width:80px"></div><div><label>Rate / night ('+(s.rateCur||'RWF')+')</label><input id="egRate" type="number" step="any" min="0" value="'+(s.rateCur?s.rateFcy:s.rate)+'" style="width:140px"></div>'+(s.rateCur?'<div><label>Rate (RWF for 1 '+esc(s.rateCur)+')</label><input id="egFx" type="number" step="any" min="0" value="'+(s.rateFx||'')+'" style="width:140px"></div>':'')+'</div>'+
     '<div style="margin-top:8px"><label>Notes</label><input id="egNote" value="'+v(s.notes)+'" style="width:100%"></div>'+
     '<p class="muted" style="font-size:12.5px">To change the dates or the room use "Change dates" / "Change room" on a booking that is not yet closed.</p>'+
     '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="saveGuest" data-id="'+id+'">Save</button></div>');
 }
 function saveGuest(id){
   const s=stay(id); if(!s) return; const name=gv('egName').trim(); if(!name){ toast('Enter the guest name'); return; }
-  const rate=Math.round(Number(gv('egRate'))||0);
+  let rate=Math.round(Number(gv('egRate'))||0); const fcy=Math.round((Number(gv('egRate'))||0)*100)/100, fx=Number(gv('egFx'))||0;
+  if(s.rateCur){ if(fx<=0){ toast('Type the exchange rate (RWF for 1 '+s.rateCur+')'); return; } rate=Math.round(fcy*fx); }
   needMgr(()=>{
     Object.assign(s.guest,{name,phone:gv('egPhone').trim(),email:gv('egEmail').trim(),idNo:gv('egId').trim(),nationality:gv('egNat').trim(),company:gv('egCo').trim()});
     s.adults=Math.max(1,Number(gv('egAd'))||1); s.children=Math.max(0,Number(gv('egCh'))||0); s.notes=gv('egNote').trim();
-    if(rate>0&&rate!==s.rate){ if(confirm('Apply the new rate '+fmt(rate)+' to all room nights already on the bill?')) s.charges.forEach(c=>{ if(c.kind==='room'&&!c.void) c.amount=rate; }); s.rate=rate; }
+    if(rate>0&&rate!==s.rate){ if(confirm('Apply the new rate '+fmt(rate)+' to all room nights already on the bill?')) s.charges.forEach(c=>{ if(c.kind==='room'&&!c.void) c.amount=rate; }); s.rate=rate; if(s.rateCur){ s.rateFcy=fcy; s.rateFx=fx; } }
     save(); closeModal(); render(); toast('Guest details saved');
   });
 }
@@ -1646,7 +1649,7 @@ function deleteGuestRoomGo(id,fromModal){
 }
 function roomOptionsModal(id){
   const r=hroom(id); if(!r) return;
-  modal('<h2>Room '+esc(r.no)+' — out of service</h2><p class="muted" style="margin-top:0">'+esc(r.type)+' · floor '+esc(r.floor)+' · '+fmt(r.rate)+' per night. A room that is out of service cannot be booked.</p>'+
+  modal('<h2>Room '+esc(r.no)+' — out of service</h2><p class="muted" style="margin-top:0">'+esc(r.type)+' · floor '+esc(r.floor)+' · '+roomRateTxt(r)+' per night. A room that is out of service cannot be booked.</p>'+
     '<div class="acts" style="justify-content:flex-start;flex-wrap:wrap"><button class="primary" data-act="roomBackInService" data-id="'+id+'">✓ Put back in service</button><button class="danger" data-act="roomDeleteGo" data-id="'+id+'">🗑 Delete this room</button><button data-act="closeModal">Close</button></div>');
 }
 { const rc=ACT.roomClick; ACT.roomClick=function(d){ const r=hroom(d.id); if(r&&r.hk==='maint'){ roomOptionsModal(d.id); return; } return rc(d); }; }
@@ -1807,7 +1810,7 @@ function stayQuote(s){
   return {nights,room,extra,vat,tour,total,paid,due:total-paid};
 }
 function resLetterBody(s){
-  const st=S.settings, r=hroom(s.roomId)||{no:'?',type:''}, q=stayQuote(s), money=n=>fmt(n)+' RWF';
+  const st=S.settings, r=hroom(s.roomId)||{no:'?',type:''}, q=stayQuote(s), fxr=s.rateCur?stayFx(s):0, money=n=>s.rateCur&&fxr?(s.rateCur+' '+fmt2(n/fxr)):fmt(n)+' RWF';
   const initials=(st.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
   const logo=st.logo?'<img class="rl-logo" src="'+st.logo+'" alt="">':'<span class="rl-logo rl-mono">'+esc(initials)+'</span>';
   const notes=(st.resNotes===undefined||st.resNotes===null||st.resNotes===''?RL_NOTES_DEFAULT:st.resNotes).split('\n').map(x=>x.trim()).filter(Boolean);
@@ -1817,8 +1820,8 @@ function resLetterBody(s){
     '<div class="rl-title">RESERVATION CONFIRMATION LETTER</div>'+
     '<p>Dear '+esc(s.guest.name)+',</p><p>Thank you for choosing <b>'+esc(st.name)+'</b>. We are pleased to confirm your reservation with the details below.</p>'+
     '<table class="rl-t"><tbody>'+kv('Room',esc(r.no)+(r.type?' — '+esc(r.type):''))+kv('Arrival (check-in)',fdl(s.checkIn)+(st.ciTime?' · from '+esc(st.ciTime):' · from 14:00'))+kv('Departure (check-out)',fdl(s.checkOut)+(st.coTime?' · until '+esc(st.coTime):' · until 11:00'))+kv('Nights',q.nights)+kv('Guests',s.adults+' adult(s)'+(s.children?', '+s.children+' child(ren)':''))+(s.notes?kv('Special requests',esc(s.notes)):'')+'</tbody></table>'+
-    '<table class="rl-t rl-money"><tbody>'+kv('Accommodation ('+q.nights+' night'+(q.nights===1?'':'s')+' × '+fmt(s.rate)+')',money(q.room))+(q.extra?kv('Extras',money(q.extra)):'')+(!S.settings.vatIncl&&q.vat?kv('VAT '+st.vatPct+'%',money(q.vat)):'')+(q.tour?kv('Tourism levy '+st.tourismPct+'%',money(q.tour)):'')+
-    '<tr class="rl-tot"><td class="rl-k">Estimated total'+(S.settings.vatIncl&&q.vat?' <span class="rl-sm">(VAT included)</span>':'')+'</td><td>'+money(q.total)+'</td></tr>'+(q.paid?kv('Deposit / payments received',money(q.paid)):'')+(q.paid?'<tr class="rl-tot"><td class="rl-k">Balance to pay</td><td>'+money(q.due)+'</td></tr>':'')+'</tbody></table>'+
+    '<table class="rl-t rl-money"><tbody>'+kv('Accommodation ('+q.nights+' night'+(q.nights===1?'':'s')+' × '+(s.rateCur?esc(s.rateCur)+' '+fmt2(s.rateFcy):fmt(s.rate))+')',money(q.room))+(q.extra?kv('Extras',money(q.extra)):'')+(!S.settings.vatIncl&&q.vat?kv('VAT '+st.vatPct+'%',money(q.vat)):'')+(q.tour?kv('Tourism levy '+st.tourismPct+'%',money(q.tour)):'')+
+    '<tr class="rl-tot"><td class="rl-k">Estimated total'+(S.settings.vatIncl&&q.vat?' <span class="rl-sm">(VAT included)</span>':'')+'</td><td>'+money(q.total)+'</td></tr>'+(q.paid?kv('Deposit / payments received',money(q.paid)):'')+(q.paid?'<tr class="rl-tot"><td class="rl-k">Balance to pay</td><td>'+money(q.due)+'</td></tr>':'')+(s.rateCur&&fxr?kv('Equivalent in RWF <span class="rl-sm">(1 '+esc(s.rateCur)+' = '+fmtFx(fxr)+' RWF)</span>','RWF '+fmt(q.total)):'')+'</tbody></table>'+
     '<div class="rl-notes"><b>Notes</b><ul>'+notes.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>'+
     '<p>We look forward to welcoming you.</p><p style="margin-bottom:34px">Yours sincerely,</p><div class="rl-sig"><div class="rl-sigline"></div><b>'+esc(st.reportBy||'Management')+'</b>'+(st.reportRole?'<br>'+esc(st.reportRole):'')+'<br>'+esc(st.name)+'</div>';
 }
@@ -1882,6 +1885,7 @@ const CUR_DEFAULTS=[['USD','US dollar'],['EUR','Euro'],['GBP','Pound sterling'],
 const curList = ()=> (S.settings.currencies&&Array.isArray(S.settings.currencies))?S.settings.currencies:CUR_DEFAULTS.map(([code,name])=>({id:'c_'+code,code,name,rate:0}));
 function curInit(){ if(!Array.isArray(S.settings.currencies)) S.settings.currencies=curList(); return S.settings.currencies; }
 const curRate = code=>{ const c=curList().find(x=>x.code===code); return c?(Number(c.rate)||Number(c.last)||0):0; };
+const fmt2 = n=> (Math.round((Number(n)||0)*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fmtFx = n=> (Math.round((Number(n)||0)*100)/100).toLocaleString('en-US',{maximumFractionDigits:2});
 const fxTxt = p=> p&&p.fx?(p.fx.cur+' '+fmtFx(p.fx.amt)+' @ '+fmtFx(p.fx.rate)+' = RWF '+fmt(p.fx.rwf)):'';
 let payCur='RWF', hpCur='RWF';
@@ -1920,7 +1924,7 @@ function curSetupHtml(){
 }
 document.addEventListener('change',e=>{ const t=e.target; if(!t.classList||!t.classList.contains('curin')) return; if(!isMgr()){ toast('Only the manager can change currencies'); return; }
   const c=curInit().find(x=>x.id===t.dataset.id); if(!c) return; const f=t.dataset.f;
-  if(f==='rate'){ c.rate=Math.max(0,Number(t.value)||0); } else if(f==='code'){ c.code=t.value.trim().toUpperCase().slice(0,5); t.value=c.code; } else c[f]=t.value.trim();
+  if(f==='rate'){ c.rate=Math.max(0,Number(t.value)||0); if(typeof fixStayRates==='function'){ const n=fixStayRates(); if(n) toast(n+' booking(s) priced in '+roomCur()+' were converted'); } } else if(f==='code'){ c.code=t.value.trim().toUpperCase().slice(0,5); t.value=c.code; } else c[f]=t.value.trim();
   save(); });
 Object.assign(ACT,{
   curAdd:()=>{ if(!isMgr()){ toast('Only the manager can change currencies'); return; } curInit().push({id:uid(),code:'',name:'',rate:0}); save(); render(); },
@@ -1946,6 +1950,25 @@ function logoGreen(done){
   im.src=src;
 }
 Object.assign(ACT,{ logoGreen:()=>{ if(!isMgr()){ toast('Only the manager can change the logo'); return; } logoGreen(()=>{ toast('Logo changed to green on white'); (logoBack||reportModal)(); }); } });
+
+/* --- guest-room rates in a foreign currency (e.g. USD per night) --- */
+const roomCur = ()=> (S.settings&&S.settings.roomCur)||'RWF';
+const roomRateTxt = r=> roomCur()==='RWF'?fmt(r.rate):roomCur()+' '+fmtFx(r.rate);
+const stayFx = s=> s.rateCur?(Number(s.rateFx)||curRate(s.rateCur)||0):1;
+function bkRwfRefresh(){ const o=document.getElementById('bkRwf'); if(!o) return; o.textContent=fmt(Math.round((Number((document.getElementById('bkRate')||{}).value)||0)*(Number((document.getElementById('bkFx')||{}).value)||0)))+' RWF'; }
+function roomCurSetupHtml(){
+  const c=roomCur(), l=curList().filter(x=>x.code);
+  return '<div class="row" style="margin-bottom:10px;align-items:end"><div><label>Room rates are typed in</label><select id="roomCurSel" style="width:230px"><option value="RWF">RWF — Rwandan franc</option>'+l.map(x=>'<option value="'+esc(x.code)+'" '+(c===x.code?'selected':'')+'>'+esc(x.code)+(x.name?' — '+esc(x.name):'')+'</option>').join('')+'</select></div>'+
+    (c!=='RWF'?'<div class="muted" style="max-width:520px;font-size:13px">'+(curRate(c)?'Today\'s rate: 1 '+esc(c)+' = '+fmt(curRate(c))+' RWF (change it in <b>Currencies &amp; rates</b>). ':'<b style="color:var(--red)">Type the '+esc(c)+' rate in Currencies &amp; rates.</b> ')+'Each booking keeps the rate of its day; bills and payments are in RWF, and the confirmation letter shows '+esc(c)+'.</div>':'')+'</div>';
+}
+document.addEventListener('change',e=>{ if(e.target.id!=='roomCurSel') return; if(!isMgr()){ toast('Only the manager can change this'); return; } S.settings.roomCur=e.target.value; const n=fixStayRates(); save(); render(); if(n) toast(n+' booking(s) priced in '+roomCur()+' were converted'); });
+function fixStayRates(){   // bookings typed in the room currency before it was set: a rate under 1,000 cannot be RWF
+  const c=roomCur(); if(c==='RWF'||!S||!S.hotel) return 0; const fx=curRate(c); if(!fx) return 0; let n=0;
+  S.hotel.stays.forEach(s=>{ if(s.rateCur||!(s.rate>0)||s.rate>=1000) return; const f=s.rate; s.rateCur=c; s.rateFcy=f; s.rateFx=fx; s.rate=Math.round(f*fx); s.charges.forEach(ch=>{ if(ch.kind==='room'&&!ch.void&&ch.amount===f) ch.amount=s.rate; }); n++; });
+  return n;
+}
+function fixRoomCur(){ const st=S&&S.settings; if(!st||st.roomCurFix1||!S.hotel) return; st.roomCurFix1=true; const rs=S.hotel.rooms||[]; if(!st.roomCur&&rs.length&&rs.every(r=>r.rate>0&&r.rate<1000)) st.roomCur='USD'; }
+fixRoomCur(); fixStayRates();
 /* ================= Customer pays back: one payment settles the oldest debts first (FIFO) ================= */
 const custOpen = name=> S.loans.filter(l=>!l.void&&l.kind==='customer'&&l.dir==='lent'&&String(l.to).trim().toLowerCase()===String(name).trim().toLowerCase()&&loanBal(l)>0.5)
   .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.no-b.no);
@@ -2095,7 +2118,7 @@ function applyData(d){
   const keepW=S&&S.waiter; S=JSON.parse(JSON.stringify(d)); S.waiter=keepW||''; fixDupNos(S);
   if(!S.waiters||!S.waiters.length) S.waiters=[{id:'mgr',name:'Manager',pin:'',manager:true}];
   if(!S.waiters.some(w=>w.manager)) S.waiters.unshift({id:'mgr',name:'Manager',pin:'',manager:true});
-  if(typeof fixAddr==='function') fixAddr(); if(typeof fixLogo==='function') fixLogo(); linkMyWaiter(); _saveRaw();
+  if(typeof fixAddr==='function') fixAddr(); if(typeof fixLogo==='function') fixLogo(); if(typeof fixRoomCur==='function'){ fixRoomCur(); fixStayRates(); } linkMyWaiter(); _saveRaw();
 }
 function linkMyWaiter(){ if(!signedIn()) return; const u=curUser(); S.waiter=u?u.id:''; }
 
