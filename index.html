@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-01.10">
+<meta name="sb-build" content="havigo-2026-12-01.11">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -1101,7 +1101,8 @@ function expReceiptHtml(e){
   const sig = ty==='expense'?sigBlock('Paid by','Received by'):ty==='drawing'?sigBlock('Approved by','Owner signature'):sigBlock('Received by','Owner signature');
   return '<div class="receipt"><div class="big-title">'+title+'</div>'+bizHeader()+'<hr>'+rrow('No.',expNo(e))+rrow('Date',fdl(e.date))+'<hr>'+parties+'<hr>'+
     rrow('AMOUNT (RWF)',fmt(e.amount))+'<div style="margin:4px 0;font-size:12px"><i>'+amountWords(e.amount)+' Rwandan Francs only</i></div>'+
-    rrow('For',esc(e.desc||EXP_TYPES[ty]))+(ty==='expense'&&e.category?rrow('Category',esc(e.category)):'')+how+(e.ref?rrow('Reference',esc(e.ref)):'')+
+    '<div style="margin:6px 0"><b>NATURE</b><br>'+esc({expense:'Business expense'+(e.category?' — '+e.category:''),drawing:'Owner drawing — money taken out of the business by the owner / lent to the owner',contribution:'Owner contribution — money put into the business by the owner'}[ty])+'</div>'+
+    rrow('Description',esc(e.desc||'—'))+how+(e.ref?rrow('Reference',esc(e.ref)):'')+
     sig+'</div>';
 }
 function expReceiptModal(id){ const e=S.expenses.find(x=>x.id===id); if(!e) return; modal('<div class="no-print"><h2>'+({expense:'Payment voucher',drawing:'Owner drawing receipt',contribution:'Owner contribution receipt'})[e.type]+'</h2></div>'+expReceiptHtml(e)+'<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
@@ -1110,7 +1111,7 @@ function expModal(type,id){
   const meths=type==='expense'?['momo','bank','cheque','cash','debt']:['momo','bank','cheque','cash'];
   modal('<h2>'+(e?'Edit ':'New ')+EXP_TYPES[type].toLowerCase()+'</h2><div class="row"><div><label>Date</label><input id="exDate" type="date" value="'+(e?e.date:today())+'"></div><div><label>Amount (RWF)</label><input id="exAmt" type="number" min="0" value="'+(e?e.amount:'')+'" style="width:150px"></div><div><label>Method</label><select id="exMeth">'+meths.map(m=>'<option value="'+m+'" '+(e&&e.method===m?'selected':'')+'>'+(m==='debt'?'Debt / Loan (bought on credit)':PM[m])+'</option>').join('')+'</select></div></div>'+
     (type==='expense'?'<div class="row" style="margin-top:8px"><div style="flex:1;min-width:200px"><label>Category</label><input id="exCat" list="expCats" style="width:100%" value="'+esc(e?e.category:'')+'"></div></div><datalist id="expCats">'+EXP_CATS.map(c=>'<option value="'+c+'">').join('')+'</datalist>':'')+
-    '<div style="margin-top:8px"><label>Description</label><input id="exDesc" style="width:100%" value="'+esc(e?e.desc:'')+'" placeholder="'+(type==='drawing'?'Owner took money for…':type==='contribution'?'Owner added capital for…':'What was it for?')+'"></div>'+
+    '<div style="margin-top:8px"><label>Description</label><input id="exDesc" style="width:100%" value="'+esc(e?e.desc:'')+'" list="exDescList" placeholder="'+(type==='drawing'?'Owner took money for…':type==='contribution'?'Owner added capital for…':'What was it for?')+'"><datalist id="exDescList">'+(type==='drawing'?['Money lent to the boss','Owner personal use','Owner salary / allowance','Owner took cash']:type==='contribution'?['Payroll paid by the owner','Capital injection','Supplier paid by the owner','Owner covered expenses']:['Payroll','Supplies','Rent','Fuel','Repairs']).map(x=>'<option value="'+x+'">').join('')+'</datalist></div>'+
     '<div style="margin-top:8px"><label>'+(type==='drawing'?'Withdrawn by (owner name)':type==='contribution'?'Contributed by (owner name)':'Paid to (supplier / person)')+'</label><input id="exWho" style="width:100%" value="'+esc(e?(e.who||''):(type==='expense'?'':(S.settings.ownerName||'')))+'" placeholder="Name printed on the receipt"></div>'+
     '<div class="row" style="margin-top:8px"><div style="flex:1"><label>Reference (cheque no, transaction ID)</label><input id="exRef" style="width:100%" value="'+esc(e?e.ref:'')+'"></div><div id="exSupBox" style="flex:1;display:none"><label>Supplier (who is owed)</label><input id="exSup" style="width:100%" list="partyList"></div></div><datalist id="partyList">'+S.loans.map(l=>l.dir==='borrowed'?l.from:'').filter(Boolean).map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
     '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="saveExp" data-t="'+type+'" data-id="'+(e?e.id:'')+'">Save &amp; show receipt</button></div>');
