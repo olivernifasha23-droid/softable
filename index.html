@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-01.11">
+<meta name="sb-build" content="havigo-2026-12-01.12">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -455,7 +455,7 @@ function receiptModal(oid){ const o=order(oid); if(!o) return; modal('<div class
 
 /* ================= views ================= */
 function renderTop(){
-  const tabs0=[['front','Front desk'],['floor','Restaurant'],['kitchen','Kitchen, Bar & Rooms'],['expenses','Expenses'],['debts','Debts & Loans'],['reports','Reports'],['setup','Setup']]; const tabs=tabs0.filter(t=>t[0]!=='setup'||isMgr());
+  const tabs0=[['front','Front desk'],['floor','Restaurant'],['kitchen','Kitchen, Bar & Rooms'],['expenses','Expenses'],['debts','Debts & Loans'],['reports','Reports'],['setup','Setup']]; const tabs=tabs0.filter(t=>isMgr()?true:t[0]===waiterTab());
   const readyCount = S.orders.filter(o=>o.status==='open').reduce((n,o)=>n+o.lines.filter(l=>l.status==='sent'||l.status==='preparing').length,0);
   document.getElementById('top').innerHTML=
     '<div class="brand">HaviGo<small>Eat. Stay. Explore.</small></div>'+
@@ -524,7 +524,7 @@ function viewOrder(){
   }).join('') : '<div class="empty">Tap items on the left to add them.</div>';
   const w=waiter(o.waiterId);
   const right='<div class="panel" style="position:sticky;top:70px"><div class="row" style="justify-content:space-between;margin-bottom:8px"><div><h2 style="margin:0">'+esc(orderLabel(o))+'</h2><div class="muted">Order #'+o.no+' · '+esc(w?w.name:'')+' · opened '+tm(o.createdAt)+'</div></div><button data-act="back">← Floor</button></div>'+
-    '<div class="row" style="margin-bottom:6px"><div><label>Waiter (assigned by the manager)</label><select id="orderWaiter" style="min-width:150px;'+(o.waiterId?'':'border-color:#c0392b;')+'"><option value="">— choose —</option>'+S.waiters.map(x=>'<option value="'+x.id+'" '+(x.id===o.waiterId?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div><div><label>Guests</label><input id="guests" type="number" min="0" value="'+esc(o.guests)+'" style="width:80px"></div>'+
+    '<div class="row" style="margin-bottom:6px"><div><label>Waiter (assigned by the manager)</label><select id="orderWaiter" '+(isMgr()?'':'disabled ')+'style="min-width:150px;'+(o.waiterId?'':'border-color:#c0392b;')+'"><option value="">— choose —</option>'+S.waiters.map(x=>'<option value="'+x.id+'" '+(x.id===o.waiterId?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div><div><label>Guests</label><input id="guests" type="number" min="0" value="'+esc(o.guests)+'" style="width:80px"></div>'+
     '<button data-act="moveModal" '+(o.tableId?'':'disabled')+'>Move table</button><button data-act="toggleBill" class="'+(o.billRequested?'primary':'')+'">'+(o.billRequested?'Bill requested ✓':'Request bill')+'</button></div>'+
     (readyN?'<div class="row" style="margin:6px 0"><button class="primary" data-act="serveAll">'+readyN+' item(s) ready — mark all served</button></div>':'')+
     '<div>'+lines+'</div>'+
@@ -592,10 +592,9 @@ function download(name,text,type){ const a=document.createElement('a'); a.href=U
 /* ---- setup ---- */
 const bind=(kind,id,f,t)=>'data-e="'+kind+'|'+id+'|'+f+'|'+(t||'str')+'"';
 function viewSetup(){
-  const tabs=[['business','Business details'],['companies','Companies & partners'],['guestrooms','Guest rooms'],['rooms','Dining areas & tables'],['menu','Menu & stock'],['waiters','Waiters']].concat(HG_ACCOUNTS?[['staff','Staff & account']]:[],[['data','Backup']]);
+  const tabs=[['business','Business details'],['companies','Companies & partners'],['guestrooms','Guest rooms'],['rooms','Dining areas & tables'],['menu','Menu & stock'],['waiters','Waiters']].concat([['data','Backup']]);
   let h='<h2>Setup</h2><div class="tabs">'+tabs.map(([k,n])=>'<button data-act="setupTab" data-id="'+k+'" class="'+(setupTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
-  if(setupTab==='staff'){ h+=staffTabHtml(); }
-  else if(setupTab==='rooms'){
+  if(setupTab==='rooms'){
     h+=S.rooms.map(r=>{ const ts=S.tables.filter(t=>t.roomId===r.id);
       return '<div class="panel" style="margin-bottom:12px"><div class="row" style="margin-bottom:8px"><div style="flex:1;min-width:200px"><label>Dining area name</label><input '+bind('room',r.id,'name')+' value="'+esc(r.name)+'" style="width:100%"></div><button class="danger" data-act="delRoom" data-id="'+r.id+'">Delete area</button></div>'+
         '<table><thead><tr><th>Table</th><th style="width:110px">Seats</th><th style="width:70px"></th></tr></thead><tbody>'+ts.map(t=>'<tr><td><input '+bind('table',t.id,'name')+' value="'+esc(t.name)+'"></td><td><input type="number" min="1" '+bind('table',t.id,'seats','num')+' value="'+t.seats+'"></td><td><button class="sm danger" data-act="delTable" data-id="'+t.id+'">✕</button></td></tr>').join('')+'</tbody></table>'+
@@ -610,7 +609,12 @@ function viewSetup(){
       '<div class="panel"><h3 style="margin-top:0">Items & stock</h3><table><thead><tr><th>Item</th><th style="width:170px">Category</th><th style="width:110px">Price</th><th style="width:70px">Track stock</th><th style="width:100px">In stock</th><th style="width:150px"></th></tr></thead><tbody>'+
       S.items.map(i=>'<tr><td><input '+bind('item',i.id,'name')+' value="'+esc(i.name)+'"></td><td><select '+bind('item',i.id,'catId')+'>'+S.cats.map(c=>'<option value="'+c.id+'" '+(c.id===i.catId?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></td><td><input type="number" min="0" '+bind('item',i.id,'price','num')+' value="'+i.price+'"></td><td style="text-align:center"><input type="checkbox" '+bind('item',i.id,'track','bool')+' '+(i.track?'checked':'')+' style="width:auto"></td><td><input type="number" min="0" '+bind('item',i.id,'stock','num')+' value="'+i.stock+'" '+(i.track?'':'disabled')+'></td><td style="white-space:nowrap"><button class="sm" data-act="recvStock" data-id="'+i.id+'" '+(i.track?'':'disabled')+'>+ Receive</button> <button class="sm danger" data-act="delItem" data-id="'+i.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addItemRow">+ Add item</button></div></div>';
   } else if(setupTab==='waiters'){
-    h+='<div class="panel"><table><thead><tr><th>Name</th><th style="width:170px">Manager PIN</th><th style="width:70px"></th></tr></thead><tbody>'+S.waiters.map(w=>w.manager?'<tr style="background:#f3efe2"><td><input '+bind('waiter',w.id,'name')+' value="'+esc(w.name)+'"> <span class="chip">manager</span></td><td style="white-space:nowrap">'+(S.settings.managerPin?'<b>●●●●</b> ':'<span class="muted">no PIN</span> ')+'<button class="sm" data-act="pinModal">'+(S.settings.managerPin?'Change':'Set')+' PIN</button></td><td></td></tr>':'<tr><td><input '+bind('waiter',w.id,'name')+' value="'+esc(w.name)+'"></td><td></td><td><button class="sm danger" data-act="delWaiter" data-id="'+w.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addWaiter">+ Waiter</button></div><p class="muted">Waiters do not use the app: the manager chooses the waiter on each order (the Waiter box on the order screen). The manager\'s PIN protects cancelling, discounts and setup.</p></div>';
+    const tabOpts=w=>'<option value="">— no access yet —</option>'+Object.keys(TAB_NAMES).map(k=>'<option value="'+k+'" '+(w.tab===k?'selected':'')+'>'+esc(TAB_NAMES[k])+'</option>').join('');
+    h+='<div class="panel"><p class="muted" style="margin-top:0">Everyone signs in with the same email and password, then chooses his name and types his PIN. The <b>manager</b> sees everything. Each <b>waiter</b> sees only the one tab you give him here, can record in it, and cannot change anything else.</p><table><thead><tr><th>Name</th><th style="width:250px">Tab he can use</th><th style="width:210px">PIN</th><th style="width:70px"></th></tr></thead><tbody>'+
+      S.waiters.map(w=>w.manager?'<tr style="background:#f3efe2"><td><input '+bind('waiter',w.id,'name')+' value="'+esc(w.name)+'"> <span class="chip">manager</span></td><td class="muted">Everything</td><td style="white-space:nowrap">'+(S.settings.managerPin?'<b>●●●●</b> ':'<span class="muted">not set</span> ')+'<button class="sm" data-act="pinModal">'+(S.settings.managerPin?'Change':'Set')+' PIN</button></td><td></td></tr>'
+      :'<tr><td><input '+bind('waiter',w.id,'name')+' value="'+esc(w.name)+'"></td><td><select '+bind('waiter',w.id,'tab')+'>'+tabOpts(w)+'</select></td><td style="white-space:nowrap">'+(w.pin?'<b>'+esc(w.pin)+'</b> ':'<span class="muted">not set</span> ')+'<button class="sm" data-act="waiterPin" data-id="'+w.id+'">'+(w.pin?'Change':'Create')+' PIN</button></td><td><button class="sm danger" data-act="delWaiter" data-id="'+w.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addWaiter">+ Waiter</button></div>'+
+      '<div class="row" style="margin-top:14px"><div><label>Lock the app after (minutes without touching it, 0 = never)</label><input '+bind('setting','s','lockMin','num')+' type="number" min="0" value="'+(S.settings.lockMin===undefined?15:S.settings.lockMin)+'" style="width:100px"></div></div>'+
+      '<p class="muted" style="font-size:12.5px">A waiter cannot sign in until he has both a PIN and a tab. The PIN is shown here so you can tell it to him.</p></div>';
   } else if(setupTab==='business'){
     const st=S.settings; const f=(k,l,t,w)=>'<div><label>'+l+'</label><input '+bind('setting','s',k,t||'str')+' value="'+esc(st[k])+'" style="width:'+(w||'260px')+'"></div>';
     h+='<div class="panel"><p class="muted" style="margin-top:0">These details are printed at the top of every receipt, bill, debt and loan receipt.</p><div class="row">'+f('name','Business name (real name)','str','300px')+f('tin','TIN number','str','180px')+f('phone','Phone')+'</div><div class="row" style="margin-top:12px">'+f('address','Address','str','380px')+f('email','Email','str','260px')+'</div><div class="row" style="margin-top:12px">'+f('vatPct','VAT %','num','90px')+f('tourismPct','Tourism levy % on room nights','num','110px')+
@@ -645,7 +649,7 @@ const ACT={
   addItemRow:()=>{ if(!S.cats.length){ toast('Add a category first'); return; } S.items.unshift({id:uid(),catId:S.cats[0].id,name:'New item',price:0,track:false,stock:0}); save(); render(); },
   delItem:d=>{ if(!confirm('Delete this item from the menu?')) return; S.items=S.items.filter(i=>i.id!==d.id); save(); render(); },
   recvStock:d=>{ const n=Number(prompt('Quantity received:','24')); if(n>0){ item(d.id).stock+=n; save(); render(); toast('Stock updated'); } },
-  addWaiter:()=>{ const n=prompt('Waiter name:'); if(n&&n.trim()){ S.waiters.push({id:uid(),name:n.trim(),pin:''}); save(); render(); } },
+  addWaiter:()=>{ const n=prompt('Waiter name:'); if(n&&n.trim()){ S.waiters.push({id:uid(),name:n.trim(),pin:'',tab:''}); save(); render(); } },
   delWaiter:d=>{ if((waiter(d.id)||{}).manager){ toast('The manager cannot be removed'); return; } if(S.waiters.filter(w=>!w.manager).length<2){ toast('Keep at least one waiter'); return; } S.waiters=S.waiters.filter(w=>w.id!==d.id); if(S.waiter===d.id) S.waiter=S.waiters[0].id; save(); render(); },
   exportJson:()=>download('havigo_backup_'+dkey(Date.now())+'.json',JSON.stringify(S),'application/json'),
   resetDemo:()=>{ if(confirm('Replace EVERYTHING with fresh demo data?')){ S=seed(); save(); view='floor'; render(); } },
@@ -654,6 +658,7 @@ const ACT={
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-act]'); if(!b||b.disabled) return; const f=ACT[b.dataset.act]; if(f) f(b.dataset); });
 document.addEventListener('change',e=>{
   const el=e.target;
+  if(!isMgr()&&(el.id==='orderWaiter'||(el.dataset&&el.dataset.e))){ toast('Only the manager can change this'); render(); return; }
   if(el.id==='orderWaiter'){ const o=order(curOrder); if(o&&o.status==='open'){ o.waiterId=el.value; save(); render(); } return; }
   if(el.id==='waiterSel'){ const w=waiter(el.value); if(!w){ S.waiter=''; save(); return; } const wp=w.manager?S.settings.managerPin:w.pin; if(wp){ const p=prompt('PIN for '+w.name); if(p!==wp){ toast('Wrong PIN'); render(); return; } } S.waiter=w.id; save(); return; }
   if(el.id==='repFrom'){ repFrom=el.value||repFrom; render(); return; } if(el.id==='repTo'){ repTo=el.value||repTo; render(); return; }
@@ -1303,6 +1308,23 @@ Object.assign(ACT,{
   pinRemove:()=>{ if(!pinCheckOld()) return; if(!confirm('Remove the manager PIN? Cancelling, discounts and setup will no longer ask for it.')) return; S.settings.managerPin=''; save(); closeModal(); render(); toast('Manager PIN removed'); }
 });
 
+/* ================= Waiter PINs (the manager creates them) ================= */
+function waiterPinModal(id){
+  const w=waiter(id); if(!w||w.manager) return;
+  modal('<h2>PIN for '+esc(w.name)+'</h2><p class="muted" style="margin-top:0">'+esc(w.name)+' will type this PIN after choosing his name. Tell it to him.</p>'+
+    '<div class="row"><div><label>PIN (4–8 digits)</label><input id="wpPin" inputmode="numeric" maxlength="8" autocomplete="off" value="'+esc(w.pin||'')+'" style="width:170px;font-size:20px;letter-spacing:.2em"></div><button data-act="waiterPinGen">🎲 Suggest</button></div>'+
+    '<div class="acts" style="margin-top:14px"><button data-act="closeModal">Cancel</button>'+(w.pin?'<button class="danger" data-act="waiterPinRemove" data-id="'+id+'">Remove PIN</button>':'')+'<button class="primary" data-act="waiterPinSave" data-id="'+id+'">Save PIN</button></div>');
+}
+Object.assign(ACT,{
+  waiterPin:d=>waiterPinModal(d.id),
+  waiterPinGen:()=>{ document.getElementById('wpPin').value=String(Math.floor(1000+Math.random()*9000)); },
+  waiterPinSave:d=>{ const w=waiter(d.id); if(!w) return; const v=(document.getElementById('wpPin').value||'').trim(); if(!/^\d{4,8}$/.test(v)){ toast('The PIN must be 4 to 8 digits'); return; }
+    if(S.settings.managerPin&&v===S.settings.managerPin){ toast('Choose a PIN different from the manager\'s'); return; }
+    if(S.waiters.some(x=>x.id!==w.id&&x.pin===v)){ toast('Another waiter already has this PIN — choose a different one'); return; }
+    w.pin=v; save(); closeModal(); render(); toast('PIN saved for '+w.name); },
+  waiterPinRemove:d=>{ const w=waiter(d.id); if(!w) return; w.pin=''; save(); closeModal(); render(); toast('PIN removed — '+w.name+' cannot sign in until a new PIN is created'); }
+});
+
 /* ================= Guest bill: edit / remove charges, payments, guest details, whole booking ================= */
 function editChargeModal(id,cid){
   const s=stay(id), c=s&&s.charges.find(x=>x.id===cid); if(!c||c.kind==='rest') return;
@@ -1656,6 +1678,7 @@ function drillDailySection(field){
   return '<h3>Typed daily takings</h3>'+drillTable(['Date','Note','#Amount'],ex.map(e=>({c:[fd(e.date),esc(e.note||''),fmt(val(e))],a:'<button class="sm" data-act="drillEditDaily" data-id="'+e.id+'">✎ Edit</button> <button class="sm danger" data-act="drillDo" data-do="delDaily" data-id="'+e.id+'">✕ Delete</button>'})),['',ex.length+' day(s)',fmt(ex.reduce((a,e)=>a+val(e),0))],'');
 }
 { const vk=viewKitchen; viewKitchen=function(){
+  if(!isMgr()) return vk();   // a waiter sees the live kitchen & bar orders only; daily takings are the manager's
   return '<div class="row" style="margin-bottom:12px"><div class="tabs" style="margin:0"><button data-act="kTab" data-id="daily" class="'+(kTab==='daily'?'on':'')+'">Daily takings</button><button data-act="kTab" data-id="live" class="'+(kTab==='live'?'on':'')+'">Live orders (kitchen &amp; bar)</button></div></div>'+(kTab==='daily'?dailyFormHtml():vk());
 }; }
 Object.assign(ACT,{
@@ -1675,8 +1698,9 @@ Object.assign(ACT,{ rptLogoDel:()=>{ S.settings.logo=''; save(); reportModal(); 
 
 /* ================= Accounts, roles and shared data (Supabase) ================= */
 const HG_SUPA = (function(){ try{ const o=JSON.parse(localStorage.getItem('havigo.supa')||'null'); if(o&&o.url&&o.key) return o; }catch(e){} return {url:'https://bajgcymbxzigkqrzasxu.supabase.co',key:'sb_publishable_vnblBBBvSpc-S05jVDgJOQ_gyfT3wkG'}; })();
-/* Accounts are switched OFF for now (planned for later). To test them, run localStorage.setItem('havigo.accounts','1') and reload. */
-const HG_ACCOUNTS = (function(){ try{ return localStorage.getItem('havigo.accounts')==='1'; }catch(e){ return false; } })();
+/* Accounts are ON. (Developer switch only: localStorage 'havigo.accounts'='0' turns the sign-in off on that device.) */
+const HG_ACCOUNTS = (function(){ try{ return localStorage.getItem('havigo.accounts')!=='0'; }catch(e){ return true; } })();
+const HG_OWNER = 'gastonrurangirwa1@gmail.com';       // the only email that can create the business (manager)
 const LS = {
   get(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } },
   set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} },
@@ -1687,8 +1711,17 @@ let CL   = LS.get('havigo.cloud') || {};         // {biz,name,role,version,dname
 let cloudDirty = localStorage.getItem('havigo.dirty')==='1';
 let syncBusy=false, syncAgain=false, syncTimer=null, syncState='idle', syncErr='', lastSync=0, pendingRender=false, STAFF=null, gateMode='in', gateMsg='';
 const signedIn = ()=> !!(AUTH.access && CL.biz);
-const myRole = ()=> signedIn() ? (CL.role||'waiter') : 'manager';       // a device without an account behaves as its own manager
+/* One shared email login. Inside the app each person unlocks with his own PIN: the manager sees everything,
+   a waiter sees only the one tab the manager gave him. */
+const TAB_NAMES={front:'Front desk',floor:'Restaurant',kitchen:'Kitchen, Bar & Rooms (live orders)',expenses:'Expenses (purchases)',debts:'Debts & Loans (view)',reports:'Reports'};
+const TAB_VIEWS={front:['front','stay'],floor:['floor','order'],kitchen:['kitchen'],expenses:['expenses'],debts:['debts'],reports:['reports']};
+let WHO = LS.get('havigo.who') || null;          // {id, ts} who unlocked this device
+let lastAct = Date.now(), lockSel='', lockMsg='', failN=0, failUntil=0;
+const curUser = ()=> (WHO&&S&&S.waiters&&S.waiters.find(w=>w.id===WHO.id))||null;
+const myRole = ()=> signedIn() ? (curUser()?(curUser().manager?'manager':'waiter'):'none') : 'manager';       // a device without an account behaves as its own manager
 const isMgr = ()=> myRole()==='manager';
+const waiterTab = ()=>{ const u=curUser(); return (u&&!u.manager&&TAB_VIEWS[u.tab]&&u.tab)||'front'; };
+const lockMinutes = ()=>{ const m=S&&S.settings?S.settings.lockMin:undefined; return (m===0||m==='0')?0:(Number(m)||15); };
 const emailKey = e=> String(e||'').trim().toLowerCase();
 
 /* ---------- small API helpers ---------- */
@@ -1699,7 +1732,7 @@ async function hgFetch(path,opts){
   finally{ clearTimeout(t); }
 }
 function friendlyErr(e){
-  const m=String(e&&e.message||e); const map={not_a_member:'This email is not linked to the business (any more).',managers_only:'Only the manager can do this.',last_manager:'The business must keep at least one manager.',bad_email:'That email address does not look right.',email_in_other_business:'That email already belongs to another business.',not_signed_in:'Please sign in again.','Invalid login credentials':'Wrong email or password.','Email not confirmed':'Please confirm your email first (open the link we sent you), then sign in.','User already registered':'This email already has an account — use Sign in.'};
+  const m=String(e&&e.message||e); const map={not_a_member:'This email is not linked to the business (any more).',managers_only:'Only the manager can do this.',last_manager:'The business must keep at least one manager.',bad_email:'That email address does not look right.',email_in_other_business:'That email already belongs to another business.',not_signed_in:'Please sign in again.',owner_only:'Only the owner ('+HG_OWNER+') can create this business. Use Sign in.','Invalid login credentials':'Wrong email or password.','Email not confirmed':'Please confirm your email first (open the link we sent you), then sign in.','User already registered':'This email already has an account — use Sign in.'};
   for(const k in map){ if(m.indexOf(k)>-1) return map[k]; }
   if(/abort|Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No internet connection.';
   return m;
@@ -1746,7 +1779,7 @@ function fixDupNos(st){
 }
 
 /* ---------- local copies: base (last synced), backups ---------- */
-const cloudCopy = ()=>{ const c=JSON.parse(JSON.stringify(S)); delete c.waiter; return c; };
+const cloudCopy = ()=>{ const c=JSON.parse(JSON.stringify(S)); delete c.waiter; return c; };   // who is unlocked is per device, never shared
 const getBase = ()=>LS.get('havigo.base');
 const setBase = d=>LS.set('havigo.base',d);
 function setDirty(v){ cloudDirty=v; try{ if(v) localStorage.setItem('havigo.dirty','1'); else localStorage.removeItem('havigo.dirty'); }catch(e){} }
@@ -1760,7 +1793,7 @@ function applyData(d){
   if(!S.waiters.some(w=>w.manager)) S.waiters.unshift({id:'mgr',name:'Manager',pin:'',manager:true});
   linkMyWaiter(); _saveRaw();
 }
-function linkMyWaiter(){ if(!signedIn()) return; const w=S.waiters.find(x=>x.email&&emailKey(x.email)===AUTH.email); if(w) S.waiter=w.id; else if(!S.waiters.some(x=>x.id===S.waiter)) S.waiter=(S.waiters[0]||{}).id||''; }
+function linkMyWaiter(){ if(!signedIn()) return; const u=curUser(); S.waiter=u?u.id:''; }
 
 /* ---------- the sync loop ---------- */
 function schedSync(ms){ clearTimeout(syncTimer); syncTimer=setTimeout(()=>syncNow(),ms||1500); }
@@ -1804,37 +1837,77 @@ function flushRender(){
 function removedFromBusiness(){ toast('You were removed from this business'); signOutNow(true); }
 
 /* ---------- roles ---------- */
-const MGR_ONLY=['reopenOrder','removeOrder','drillDo','voidCharge','editCharge','saveCharge','editPay','savePay','delPay','editGuest','saveGuest','deleteStay','restoreStay','undoCheckOut','cancelStay','loanVoid','repayDel','delExp','editExp','delCompany','addCompany','resetDemo','clearSales','pinModal','pinSave','pinRemove','exportJson','setupTab','goBiz','addLoan','saveLoan','repayModal','saveRepay','staffAdd','staffRemove','staffRole','extend','doExtend','roomChange','doRoomChange'];
+const MGR_ONLY=['reopenOrder','removeOrder','drillDo','voidCharge','editCharge','saveCharge','editPay','savePay','delPay','editGuest','saveGuest','deleteStay','restoreStay','undoCheckOut','cancelStay','loanVoid','repayDel','delExp','editExp','delCompany','addCompany','resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','addLoan','saveLoan','repayModal','saveRepay','extend','doExtend','roomChange','doRoomChange',
+  'addCat','delCat','addGuestRoom','addGuestRooms','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','recvStock','drillEditDaily','drillEditExp','dailySave','dailyDel','dailyEdit','dailyClear','dtRowAdd','dtRowDel','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
 function applyRoleGuards(){
   MGR_ONLY.forEach(n=>{ if(!ACT[n]||ACT[n].__guard) return; const f=ACT[n]; const g=function(d){ if(!isMgr()){ toast('Only the manager can do this'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
   ['addExp'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ if(!isMgr()&&d.t&&d.t!=='expense'){ toast('Only the manager can record owner drawings or contributions'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
-  const se=ACT.saveExp; if(se&&!se.__guard){ const g=function(d){ if(!isMgr()&&d.id){ toast('Only the manager can change a recorded entry'); return; } return se(d); }; g.__guard=true; ACT.saveExp=g; }
+  const se=ACT.saveExp; if(se&&!se.__guard){ const g=function(d){ if(!isMgr()&&(d.id||d.t!=='expense')){ toast('Only the manager can change a recorded entry'); return; } return se(d); }; g.__guard=true; ACT.saveExp=g; }
+  /* a waiter can only open the one tab he was given */
+  const nv=ACT.nav; if(nv&&!nv.__guard){ const g=function(d){ if(signedIn()&&!isMgr()){ if(d.v===waiterTab()){ cancelOrderIfEmpty(); view=d.v; curOrder=null; render(); } else toast('You can only use '+TAB_NAMES[waiterTab()]); return; } return nv(d); }; g.__guard=true; ACT.nav=g; }
+  /* a waiter's new orders carry his own name */
+  ['openTable','newTake'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ const r=f(d); const u=curUser(); if(signedIn()&&u&&!u.manager&&curOrder){ const o=order(curOrder); if(o&&!o.waiterId){ o.waiterId=u.id; save(); render(); } } return r; }; g.__guard=true; ACT[n]=g; });
 }
-function guardView(){ if(!isMgr()&&view==='setup') view='front'; }
+function guardView(){ if(!signedIn()||isMgr()) return; const t=waiterTab(); if(!(TAB_VIEWS[t]||[t]).includes(view)){ view=t; curOrder=null; } }
 const _needMgr = needMgr;
 needMgr = function(then){ if(signedIn()&&isMgr()){ then(); return; } _needMgr(then); };
 const _render = render;
-render = function(){ guardView(); _render(); };
+render = function(){ guardView(); _render(); if(signedIn()&&!curUser()&&!document.getElementById('lockGate')) showLock(); };
 
 /* ---------- account chip + account dialog ---------- */
 function chipHtml(){
-  if(!HG_ACCOUNTS) return '';
+  if(!HG_ACCOUNTS&&!signedIn()) return '';
   if(!signedIn()) return '<button class="acct" data-act="acct">👤 Sign in</button>';
-  const dot={ok:'#2e9b5a',syncing:'#c9a227',offline:'#c9a227',error:'#c0392b',idle:'#999',off:'#c0392b'}[syncState]||'#999';
-  return '<button class="acct" data-act="acct" title="'+esc(AUTH.email)+'"><span style="color:'+dot+'">●</span> '+esc((CL.dname||AUTH.email.split('@')[0]))+' · '+(isMgr()?'Manager':'Waiter')+(cloudDirty&&syncState!=='syncing'?' · not saved online':'')+'</button>';
+  const dot={ok:'#2e9b5a',syncing:'#c9a227',offline:'#c9a227',error:'#c0392b',idle:'#999',off:'#c0392b'}[syncState]||'#999', u=curUser();
+  return '<button class="acct" data-act="acct" title="'+esc(AUTH.email)+(u&&!u.manager?' — tap to lock':'')+'"><span style="color:'+dot+'">●</span> 🔒 '+(u?(u.manager?'Manager':esc(u.name)+' · Waiter'):'Locked')+(cloudDirty&&syncState!=='syncing'?' · not saved online':'')+'</button>';
 }
 function updateChip(){ const c=document.getElementById('acctChip'); if(c) c.innerHTML=chipHtml(); }
 function acctModal(){
-  if(!signedIn()){ gateMode='in'; gateMsg=''; showGate(true); return; }
+  if(!signedIn()){ gateMode='in'; gateMsg=''; showGate(false); return; }
+  if(!isMgr()){ lockNow(); return; }
   const st={ok:'All changes are saved online',syncing:'Saving…',offline:'No internet — your work is kept on this device and sent when you are back online',error:'Problem: '+esc(syncErr),idle:'',off:'Signed out'}[syncState];
-  modal('<h2>My account</h2><table><tbody><tr><td class="muted" style="width:120px">Email</td><td>'+esc(AUTH.email)+'</td></tr><tr><td class="muted">Business</td><td>'+esc(CL.name||'')+'</td></tr><tr><td class="muted">Role</td><td><b>'+(isMgr()?'Manager — can change everything':'Waiter — records sales and purchases')+'</b></td></tr><tr><td class="muted">Status</td><td>'+st+(lastSync?'<div class="muted" style="font-size:12px">Last sync '+tm(lastSync)+'</div>':'')+'</td></tr></tbody></table>'+
-    '<div class="acts"><button data-act="closeModal">Close</button><button data-act="syncNowBtn">↻ Sync now</button><button class="danger" data-act="signOut">Sign out</button></div>');
+  modal('<h2>This device</h2><table><tbody><tr><td class="muted" style="width:120px">Login email</td><td>'+esc(AUTH.email)+'</td></tr><tr><td class="muted">Business</td><td>'+esc(CL.name||'')+'</td></tr><tr><td class="muted">Unlocked by</td><td><b>'+esc((curUser()||{}).name||'')+' — Manager</b></td></tr><tr><td class="muted">Status</td><td>'+st+(lastSync?'<div class="muted" style="font-size:12px">Last sync '+tm(lastSync)+'</div>':'')+'</td></tr></tbody></table>'+
+    '<p class="muted" style="font-size:12.5px">Waiters use this same email and password. After signing in, each person picks his name and types his PIN. Set the waiters\' PINs and tabs in Setup → Waiters.</p>'+
+    '<div class="acts"><button data-act="closeModal">Close</button><button data-act="syncNowBtn">↻ Sync now</button><button class="primary" data-act="lockNow">🔒 Lock / switch user</button><button class="danger" data-act="signOut">Sign out of this device</button></div>');
 }
 async function signOutNow(force){
+  if(!force&&!isMgr()){ toast('Only the manager can sign this device out'); return; }
   if(!force&&cloudDirty&&!confirm('Some changes have not reached the online account yet. Sign out anyway? They would be lost on this device.')) return;
   if(!force&&cloudDirty){ try{ await syncNow(); }catch(e){} }
-  ['havigo.auth','havigo.cloud','havigo.base','havigo.dirty','havigo.local','havigo.v1'].forEach(k=>LS.del(k));
+  ['havigo.auth','havigo.cloud','havigo.base','havigo.dirty','havigo.local','havigo.v1','havigo.who'].forEach(k=>LS.del(k));
   location.reload();
+}
+
+/* ---------- lock screen: who is using HaviGo? ---------- */
+function lockNow(){ WHO=null; LS.del('havigo.who'); S.waiter=''; lockSel=''; lockMsg=''; try{ closeModal(); }catch(e){} showLock(); }
+function showLock(){
+  if(!signedIn()) return; let g=document.getElementById('lockGate'); if(!g){ g=document.createElement('div'); g.id='lockGate'; document.body.appendChild(g); }
+  const people=S.waiters.slice().sort((a,b)=>(b.manager?1:0)-(a.manager?1:0));
+  let body;
+  if(!lockSel||!waiter(lockSel)){ lockSel='';
+    body='<h2 style="margin:6px 0 10px">Who is using HaviGo?</h2><div class="lgrid">'+people.map(w=>{ const ready=w.manager||(w.pin&&w.tab&&TAB_VIEWS[w.tab]); return '<button class="ltile" data-act="lockPick" data-id="'+w.id+'" '+(ready?'':'disabled')+'><span class="lav">'+esc((w.name||'?').trim().charAt(0).toUpperCase())+'</span><b>'+esc(w.name)+'</b><small>'+(w.manager?'Manager':ready?esc(TAB_NAMES[w.tab]):'No PIN / tab yet')+'</small></button>'; }).join('')+'</div>';
+  } else { const w=waiter(lockSel), first=w.manager&&!S.settings.managerPin, pi=id=>'<input id="'+id+'" type="password" inputmode="numeric" maxlength="8" autocomplete="off" style="width:100%;box-sizing:border-box;font-size:22px;letter-spacing:.3em;text-align:center">';
+    body='<h2 style="margin:6px 0 4px">'+esc(w.name)+'</h2>'+(first?'<p class="muted" style="margin:0 0 8px">First time: create the manager PIN (4–8 digits). You will use it every time you open HaviGo.</p><label>New PIN</label>'+pi('lkPin')+'<label>Repeat PIN</label>'+pi('lkPin2'):'<p class="muted" style="margin:0 0 8px">Type your PIN</p>'+pi('lkPin'))+
+      (lockMsg?'<div class="gmsg">'+esc(lockMsg)+'</div>':'')+'<div class="row" style="margin-top:12px"><button data-act="lockBack">← Back</button><button class="primary" data-act="lockEnter" style="flex:1">'+(first?'Save PIN & open':'Open')+'</button></div>'; }
+  g.innerHTML='<div class="gbox lbox"><div class="gbrand">HaviGo<small>'+esc(CL.name||S.settings.name||'')+'</small></div>'+body+'</div>';
+  const i=document.getElementById('lkPin'); if(i) setTimeout(()=>{ try{ i.focus(); }catch(e){} },30);
+}
+function hideLock(){ const g=document.getElementById('lockGate'); if(g) g.remove(); }
+function unlockAs(id){
+  WHO={id,ts:Date.now()}; LS.set('havigo.who',WHO); S.waiter=id; lockSel=''; lockMsg=''; failN=0; lastAct=Date.now(); hideLock();
+  if(!isMgr()){ view=waiterTab(); curOrder=null; }
+  render(); toast('Welcome, '+((waiter(id)||{}).name||''));
+}
+function lockEnter(){
+  const w=waiter(lockSel); if(!w) return; const now=Date.now();
+  if(now<failUntil){ lockMsg='Too many wrong tries — wait '+Math.ceil((failUntil-now)/1000)+' seconds.'; showLock(); return; }
+  const pin=(document.getElementById('lkPin')||{}).value||'';
+  if(w.manager&&!S.settings.managerPin){ const p2=(document.getElementById('lkPin2')||{}).value||'';
+    if(!/^\d{4,8}$/.test(pin)){ lockMsg='The PIN must be 4 to 8 digits.'; showLock(); return; } if(pin!==p2){ lockMsg='The two PINs are not the same.'; showLock(); return; }
+    S.settings.managerPin=pin; save(); unlockAs(w.id); return; }
+  const want=w.manager?S.settings.managerPin:w.pin;
+  if(want&&pin===String(want)){ unlockAs(w.id); return; }
+  failN++; if(failN>=5){ failN=0; failUntil=now+30000; lockMsg='Too many wrong tries — wait 30 seconds.'; } else lockMsg='Wrong PIN.'; showLock();
 }
 
 /* ---------- sign-in / create-account screen ---------- */
@@ -1843,24 +1916,22 @@ function showGate(closable){
   const tab=(m,t)=>'<button data-act="gateMode" data-m="'+m+'" class="'+(gateMode===m?'on':'')+'">'+t+'</button>';
   const up=gateMode==='up', fg=gateMode==='forgot';
   g.innerHTML='<div class="gbox"><div class="gbrand">HaviGo<small>Eat. Stay. Explore.</small></div>'+
-    '<div class="gtabs">'+tab('in','Sign in')+tab('up','Create account')+'</div>'+
+    '<div class="gtabs">'+tab('in','Sign in')+tab('up','First time: create account')+'</div>'+
     (gateMsg?'<div class="gmsg">'+esc(gateMsg)+'</div>':'')+
-    '<label>Email</label><input id="gtEmail" type="email" autocomplete="username" value="'+esc(AUTH.email||'')+'">'+
+    '<label>Email</label><input id="gtEmail" type="email" autocomplete="username" value="'+esc(AUTH.email||HG_OWNER)+'">'+
     (fg?'':'<label>Password</label><input id="gtPass" type="password" autocomplete="'+(up?'new-password':'current-password')+'" placeholder="'+(up?'At least 6 characters':'')+'">')+
-    (up?'<div class="gcheck"><label><input type="checkbox" id="gtMgr"> I am the owner / manager creating a new business</label></div><div id="gtBizBox" style="display:none"><label>Business name</label><input id="gtBiz" placeholder="e.g. Ikoro Lodge Ltd"></div><p class="muted" style="font-size:12.5px;margin:8px 0 0">Waiters: do not tick the box — just use the email your manager added.</p>':'')+
+    (up?'<label>Business name</label><input id="gtBiz" placeholder="e.g. Ikoro House Ltd" value="'+esc(/^My (Hotel|Restaurant)/.test(S.settings.name||'')?'':(S.settings.name||''))+'"><p class="muted" style="font-size:12.5px;margin:8px 0 0">Only the owner email ('+esc(HG_OWNER)+') can create the account, once. Everything already recorded on this device is kept and uploaded.</p>':'')+
     '<button class="primary gbtn" data-act="'+(fg?'gateForgot':up?'gateUp':'gateIn')+'">'+(fg?'Send reset link':up?'Create account':'Sign in')+'</button>'+
     (gateMode==='in'?'<div style="margin-top:10px"><a href="#" data-act="gateMode" data-m="forgot">Forgot password?</a></div>':'')+
     (fg?'<div style="margin-top:10px"><a href="#" data-act="gateMode" data-m="in">← Back to sign in</a></div>':'')+
-    '<hr><button class="gbtn" data-act="gateLocal">'+(closable?'Close':'Continue without an account (this device only)')+'</button>'+
-    '<p class="muted" style="font-size:12px;margin:8px 0 0">With an account, everything you record is shared with the people of your business on any phone or computer.</p></div>';
-  const mg=document.getElementById('gtMgr'); if(mg) mg.addEventListener('change',()=>{ document.getElementById('gtBizBox').style.display=mg.checked?'block':'none'; });
+    '<p class="muted" style="font-size:12px;margin:12px 0 0">The manager and the waiters sign in with the same email and password. Afterwards each person chooses his name and types his own PIN.</p></div>';
 }
 function hideGate(){ const g=document.getElementById('authGate'); if(g) g.remove(); }
 function gateErr(m){ gateMsg=m; const g=document.getElementById('authGate'); if(!g) return; let x=g.querySelector('.gmsg'); if(!x){ x=document.createElement('div'); x.className='gmsg'; g.querySelector('.gtabs').after(x); } x.textContent=m; }
 async function afterAuth(createName){
   const my=await rpc('havigo_my_business');
   if(my){ return joinBusiness(my); }
-  if(!createName) throw new Error('No business is linked to this email yet. Ask your manager to add your email in Setup → Staff & account, then sign in again. If you are the owner, tick "I am the owner / manager" and enter your business name.');
+  if(!createName) throw new Error('This email has no HaviGo business yet. The owner ('+HG_OWNER+') must first use "First time: create account".');
   if(!S.settings.name||/^My (Hotel|Restaurant)/.test(S.settings.name)) S.settings.name=createName;
   const mine=await rpc('havigo_create_business',{p_name:createName,p_data:cloudCopy()});
   CL={biz:mine.id,name:mine.name,role:mine.role,version:mine.version,dname:mine.display_name||''}; saveCloudMeta(); setBase(mine.data); setDirty(false); LS.del('havigo.local'); linkMyWaiter(); _saveRaw();
@@ -1879,7 +1950,8 @@ async function gateGo(kind){
     if(kind==='forgot'){ if(!email){ gateErr('Enter your email first.'); return; } await hgFetch('/auth/v1/recover',{method:'POST',body:JSON.stringify({email})}); gateMode='in'; gateMsg='If this email has an account, a reset link was sent.'; showGate(); return; }
     if(!email||!pw){ gateErr('Enter your email and password.'); return; }
     if(kind==='up'&&pw.length<6){ gateErr('The password needs at least 6 characters.'); return; }
-    const wantsBiz=kind==='up'&&(document.getElementById('gtMgr')||{}).checked, bizName=wantsBiz?gv('gtBiz').trim():'';
+    const wantsBiz=kind==='up', bizName=wantsBiz?gv('gtBiz').trim():'';
+    if(wantsBiz&&email!==HG_OWNER){ gateErr('Only '+HG_OWNER+' can create this account. Everyone else uses Sign in.'); return; }
     if(wantsBiz&&!bizName){ gateErr('Enter your business name.'); return; }
     gateErr(kind==='up'?'Creating account…':'Signing in…');
     let j;
@@ -1888,54 +1960,36 @@ async function gateGo(kind){
     else j=await hgFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:pw})});
     setSession(j); AUTH.email=email; LS.set('havigo.auth',AUTH);
     await afterAuth(bizName);
-    hideGate(); syncState='ok'; lastSync=Date.now(); applyRoleGuards(); guardView(); render(); toast('Signed in as '+(isMgr()?'manager':'waiter'));
+    hideGate(); syncState='ok'; lastSync=Date.now(); applyRoleGuards(); guardView(); render(); 
     schedSync(2000);
   }catch(e){ if(!signedIn()){ AUTH.access=''; LS.set('havigo.auth',AUTH); } gateErr(friendlyErr(e)); }
 }
-
-/* ---------- staff & account tab (manager) ---------- */
-async function loadStaff(){ if(!signedIn()||!isMgr()) return; try{ STAFF=await rpc('havigo_members_list',{p_business:CL.biz}); }catch(e){ STAFF=[]; toast(friendlyErr(e)); } if(view==='setup'&&setupTab==='staff') render(); }
-function staffTabHtml(){
-  if(!signedIn()) return '<div class="panel"><h3 style="margin-top:0">Accounts</h3><p>This device is not signed in, so its records stay on this device only. Create an account to share the records with your staff on any phone or computer and to give each person their own login.</p><button class="primary" data-act="acct">👤 Sign in / create account</button></div>';
-  const rows=(STAFF||[]).map(m=>'<tr><td>'+esc(m.email)+(m.email===AUTH.email?' <span class="chip">you</span>':'')+'</td><td>'+esc(m.name||'')+'</td><td><select data-act="staffRole" data-email="'+esc(m.email)+'" onchange="this.dataset.v=this.value" style="min-width:110px"><option value="manager" '+(m.role==='manager'?'selected':'')+'>Manager</option><option value="waiter" '+(m.role==='waiter'?'selected':'')+'>Waiter</option></select></td><td>'+(m.joined?'<span class="chip">signed in before</span>':'<span class="muted">waiting for first sign-in</span>')+'</td><td><button class="sm danger" data-act="staffRemove" data-email="'+esc(m.email)+'">✕</button></td></tr>').join('');
-  return '<div class="panel"><h3 style="margin-top:0">Signed in as '+esc(AUTH.email)+' — '+esc(CL.name||'')+'</h3><p class="muted" style="margin-top:0">Managers can change everything. Waiters can record sales (restaurant, bar, rooms) and purchases (expenses) and see what has been recorded, but cannot edit, delete or change setup.</p>'+
-    '<table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Status</th><th style="width:60px"></th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="muted">'+(STAFF===null?'Loading…':'No staff yet.')+'</td></tr>')+'</tbody></table>'+
-    '<h3>Add a person</h3><div class="row"><div><label>Email they will sign in with</label><input id="stEmail" type="email" style="width:260px"></div><div><label>Name</label><input id="stName" style="width:180px"></div><div><label>Role</label><select id="stRole"><option value="waiter">Waiter</option><option value="manager">Manager</option></select></div><button class="primary" data-act="staffAdd">+ Add</button></div>'+
-    '<p class="muted" style="font-size:12.5px">Then tell them to open HaviGo, choose <b>Create account</b> with exactly this email (do not tick the manager box) and pick a password. From then on the same email and password works on any device.</p></div>';
-}
-async function staffAddGo(){
-  const email=emailKey(gv('stEmail')), name=gv('stName').trim(), role=gv('stRole');
-  if(!email){ toast('Enter the email'); return; }
-  try{ STAFF=await rpc('havigo_member_set',{p_business:CL.biz,p_email:email,p_role:role,p_name:name||null});
-    if(role==='waiter'&&!S.waiters.some(w=>w.email&&emailKey(w.email)===email)){ S.waiters.push({id:uid(),name:name||email.split('@')[0],pin:'',email}); save(); }
-    toast('Added'); render(); }catch(e){ toast(friendlyErr(e)); }
-}
-async function staffRoleGo(email,role){ try{ STAFF=await rpc('havigo_member_set',{p_business:CL.biz,p_email:email,p_role:role,p_name:null}); toast('Role updated'); }catch(e){ toast(friendlyErr(e)); } render(); }
-async function staffRemoveGo(email){ if(!confirm('Remove '+email+'? They will no longer be able to sign in.')) return; try{ STAFF=await rpc('havigo_member_remove',{p_business:CL.biz,p_email:email}); toast('Removed'); }catch(e){ toast(friendlyErr(e)); } render(); }
 
 Object.assign(ACT,{
   acct:()=>acctModal(), syncNowBtn:()=>{ closeModal(); syncNow(true); }, signOut:()=>signOutNow(false),
   gateMode:d=>{ gateMode=d.m; gateMsg=''; showGate(!!(signedIn()||localStorage.getItem('havigo.local')==='1')); },
   gateIn:()=>gateGo('in'), gateUp:()=>gateGo('up'), gateForgot:()=>gateGo('forgot'),
   gateLocal:()=>{ try{ localStorage.setItem('havigo.local','1'); }catch(e){} hideGate(); },
-  staffAdd:()=>staffAddGo(), staffRemove:d=>staffRemoveGo(d.email)
+  lockNow:()=>lockNow(), lockPick:d=>{ lockSel=d.id; lockMsg=''; showLock(); }, lockBack:()=>{ lockSel=''; lockMsg=''; showLock(); }, lockEnter:()=>lockEnter()
 });
-document.addEventListener('change',e=>{ const el=e.target; if(el.matches&&el.matches('select[data-act=staffRole]')){ if(!isMgr()) return; staffRoleGo(el.dataset.email,el.value); } });
-document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.closest&&e.target.closest('#authGate')){ const b=document.querySelector('#authGate .primary'); if(b) b.click(); } });
-{ const f=ACT.setupTab; ACT.setupTab=function(d){ const r=f(d); if(d.id==='staff') loadStaff(); return r; }; }
+document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.closest){ const g=e.target.closest('#authGate,#lockGate'); if(g){ const b=g.querySelector('.primary'); if(b) b.click(); } } });
 
 /* ---------- styles + start-up ---------- */
-(function(){ const st=document.createElement('style'); st.textContent='#authGate{position:fixed;inset:0;z-index:100000;background:linear-gradient(160deg,#0f3b2e,#1e5a46);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}#authGate .gbox{background:var(--panel,#fffdf7);border-radius:16px;padding:22px;max-width:400px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)}#authGate .gbrand{font-size:26px;font-weight:800;color:#0f3b2e;margin-bottom:10px}#authGate .gbrand small{display:block;font-size:12px;font-weight:500;color:#777}#authGate label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#777;margin:10px 0 3px}#authGate input[type=email],#authGate input[type=password],#authGate input:not([type]){width:100%;box-sizing:border-box}#authGate .gtabs{display:flex;gap:6px;margin-bottom:6px}#authGate .gtabs button{flex:1}#authGate .gtabs button.on{background:#0f3b2e;color:#fff}#authGate .gbtn{width:100%;margin-top:12px}#authGate .gmsg{background:#fff4d6;border:1px solid #e3c766;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13.5px}#authGate .gcheck label{text-transform:none;letter-spacing:0;font-size:13.5px;color:#222;margin-top:12px}button.acct{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:20px;padding:5px 12px;font-size:13px;white-space:nowrap}'; document.head.appendChild(st); })();
+(function(){ const st=document.createElement('style'); st.textContent='#authGate{position:fixed;inset:0;z-index:100000;background:linear-gradient(160deg,#0f3b2e,#1e5a46);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}#authGate .gbox{background:var(--panel,#fffdf7);border-radius:16px;padding:22px;max-width:400px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)}#authGate .gbrand{font-size:26px;font-weight:800;color:#0f3b2e;margin-bottom:10px}#authGate .gbrand small{display:block;font-size:12px;font-weight:500;color:#777}#authGate label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#777;margin:10px 0 3px}#authGate input[type=email],#authGate input[type=password],#authGate input:not([type]){width:100%;box-sizing:border-box}#authGate .gtabs{display:flex;gap:6px;margin-bottom:6px}#authGate .gtabs button{flex:1}#authGate .gtabs button.on{background:#0f3b2e;color:#fff}#authGate .gbtn{width:100%;margin-top:12px}#authGate .gmsg{background:#fff4d6;border:1px solid #e3c766;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13.5px}#authGate .gcheck label{text-transform:none;letter-spacing:0;font-size:13.5px;color:#222;margin-top:12px}#lockGate{position:fixed;inset:0;z-index:100001;background:linear-gradient(160deg,#0f3b2e,#1e5a46);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}#lockGate .gbox{background:var(--panel,#fffdf7);border-radius:16px;padding:22px;max-width:440px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)}#lockGate .gbrand{font-size:26px;font-weight:800;color:#0f3b2e;margin-bottom:6px}#lockGate .gbrand small{display:block;font-size:12px;font-weight:500;color:#777}#lockGate label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#777;margin:10px 0 3px}.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ltile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px;border-radius:12px;background:#fff;border:1px solid #d8d2bd;text-align:center}.ltile:disabled{opacity:.45}.ltile .lav{width:44px;height:44px;border-radius:50%;background:#0f3b2e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}.ltile small{color:#777;font-size:11.5px;line-height:1.2}button.acct{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:20px;padding:5px 12px;font-size:13px;white-space:nowrap}'; document.head.appendChild(st); })();
 applyRoleGuards();
 setInterval(()=>{ if(signedIn()&&document.visibilityState==='visible') syncNow(); flushRender(); },20000);
 setInterval(flushRender,3000);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&signedIn()) syncNow(); });
 window.addEventListener('online',()=>{ if(signedIn()) syncNow(); });
-if(!HG_ACCOUNTS){}
-else if(signedIn()){ linkMyWaiter(); setTimeout(()=>syncNow(),600); }
+/* auto-lock when nobody touches the screen */
+['pointerdown','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{ lastAct=Date.now(); },true));
+setInterval(()=>{ if(!signedIn()) return; const u=curUser(); if(!u){ if(!document.getElementById('lockGate')) showLock(); return; }
+  const m=lockMinutes(); if(m>0&&Date.now()-lastAct>m*60000) lockNow(); else if(WHO&&Date.now()-(WHO.ts||0)>15000){ WHO.ts=lastAct; LS.set('havigo.who',WHO); } },5000);
+if(signedIn()){ const m=lockMinutes(); if(WHO&&m>0&&Date.now()-(WHO.ts||0)>m*60000){ WHO=null; LS.del('havigo.who'); }
+  if(curUser()) S.waiter=curUser().id; setTimeout(()=>syncNow(),600); if(!curUser()) showLock(); }
 else if(!HG_ACCOUNTS){}
 else if(AUTH.email&&!AUTH.access&&CL.biz){ gateMsg='Please sign in again.'; showGate(); }
-else if(localStorage.getItem('havigo.local')!=='1'&&!CL.biz){ gateMode='in'; showGate(); }
+else { gateMode='in'; showGate(); }
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); window.__installEvt=e; });
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && location.hostname!=='localhost'){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 render();
