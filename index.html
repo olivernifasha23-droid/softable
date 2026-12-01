@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-01.6">
+<meta name="sb-build" content="havigo-2026-12-01.7">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -1407,7 +1407,7 @@ function plPanelHtml(){
     '<tr'+cl('pl_exp')+'><td>Less: Expenses</td><td class="num">− '+fmt(p.exp)+'</td></tr>'+
     '<tr'+cl('pl_loan')+'><td>Less: Loans <span class="muted">(loans &amp; transfers given + repayments paid)</span></td><td class="num">− '+fmt(p.loans)+'</td></tr>'+
     '<tr style="border-top:2px solid var(--ink);background:'+c+'1a"><td style="color:'+c+'"><b style="font-size:17px">BALANCE — '+plWord(p.balance)+'</b></td><td class="num" style="color:'+c+';font-size:24px"><b>'+(p.balance<0?'− ':'')+fmt(Math.abs(p.balance))+'</b></td></tr></tbody></table>'+
-    '<p class="muted" style="margin:6px 0 0;font-size:12.5px">Green = profit, red = loss, for the dates chosen above.'+(p.drawings?' Owner drawings of '+fmt(p.drawings)+' are not deducted.':'')+'</p></div>';
+    '<p class="muted" style="margin:6px 0 0;font-size:12.5px">Green = profit, red = loss, for the dates chosen above.'+(function(){ const u=unpaidLoans(repTo); return (u.owedTot?' Loans unpaid — owed to you: <b>'+fmt(u.owedTot)+'</b>.':'')+(u.oweTot?' You owe: <b>'+fmt(u.oweTot)+'</b>.':''); })()+(p.drawings?' Owner drawings of '+fmt(p.drawings)+' are not deducted.':'')+'</p></div>';
 }
 function repAnalytics(){
   const os=repOrders(); const a={orders:os.length,sales:0,vat:0,disc:0,meth:{},byW:{},byI:{}};
@@ -1418,41 +1418,44 @@ function repAnalytics(){
   return a;
 }
 const rptPeriod = ()=> repFrom===repTo ? fdl(repFrom) : fdl(repFrom)+' to '+fdl(repTo);
+function unpaidLoans(asOf){
+  const owed=[], owe=[];
+  S.loans.forEach(l=>{ if(l.void||l.date>asOf) return; const paid=l.repayments.filter(r=>r.date<=asOf).reduce((a,r)=>a+r.amount,0), bal=l.amount-paid; if(bal<=0.5) return;
+    const row={who:l.dir==='lent'?l.to:l.from,ref:loanNo(l),date:l.date,why:l.purpose||'',amount:l.amount,paid,bal};
+    (l.dir==='lent'?owed:owe).push(row); });
+  const byDate=(a,b)=>a.date<b.date?-1:1; owed.sort(byDate); owe.sort(byDate);
+  return {owed,owe,owedTot:owed.reduce((a,r)=>a+r.bal,0),oweTot:owe.reduce((a,r)=>a+r.bal,0)};
+}
 function reportDocHtml(){
-  const st=S.settings, p=plSummary(repFrom,repTo), a=repAnalytics(), c=plColor(p.balance), R=(k,v,b)=>'<tr><td>'+k+'</td><td class="num">'+(b?'<b>'+v+'</b>':v)+'</td></tr>';
+  const st=S.settings, p=plSummary(repFrom,repTo), a=repAnalytics(), c=plColor(p.balance), u=unpaidLoans(repTo);
+  const R=(k,v,b)=>'<tr><td>'+k+'</td><td class="num">'+(b?'<b>'+v+'</b>':v)+'</td></tr>', money=n=>fmt(n);
   const head='<div class="lh"><div class="lhname">'+esc(st.name)+'</div><div class="lhsub">'+[st.tin?'TIN: '+esc(st.tin):'',esc(st.address||''),st.phone?'Tel: '+esc(st.phone):'',esc(st.email||'')].filter(Boolean).join(' &nbsp;·&nbsp; ')+'</div></div><div class="lhline"></div>';
-  const verdict='<b style="color:'+c+'">'+plWord(p.balance).toLowerCase()+' of '+fmt(Math.abs(p.balance))+' RWF</b>';
-  const catRows=Object.entries(p.byCat).sort((x,y)=>y[1]-x[1]).map(([k,v])=>R(esc(k),fmt(v))).join('')||'<tr><td class="muted">No expenses in this period.</td><td></td></tr>';
-  const loanRows=p.lm.map(m=>'<tr><td>'+fd(m.date)+' · '+esc(m.who)+' <span class="muted">('+esc(m.src)+')</span></td><td class="num">'+fmt(m.amt)+'</td></tr>').join('')||'<tr><td class="muted">No loans or transfers in this period.</td><td></td></tr>';
+  let n=0; const sec=(title,body)=>body?'<h4>'+(++n)+'. '+title+'</h4>'+body:'';
+  const tab=rows=>rows.length?'<table class="rt"><tbody>'+rows.join('')+'</tbody></table>':'';
+  const only=(pairs)=>pairs.filter(x=>x[1]).map(x=>R(x[0],x[2]||money(x[1])));          // drop zero rows
   const PMN={cash:'Cash / Bank',momo:'Mobile Money',debt:'On credit (Debt / Loan)',room:'Charged to guest room'};
-  const tbl=(o,cols)=>'<table class="rt"><thead><tr>'+cols.map((x,i)=>'<th'+(i?' class="num"':'')+'>'+x+'</th>').join('')+'</tr></thead><tbody>'+(Object.keys(o).length?Object.entries(o).sort((x,y)=>y[1].s-x[1].s).slice(0,10).map(([k,v])=>'<tr><td>'+esc(k)+'</td><td class="num">'+(v.n!=null?v.n:v.q)+'</td><td class="num">'+fmt(v.s)+'</td></tr>').join(''):'<tr><td colspan="3" class="muted">No sales.</td></tr>')+'</tbody></table>';
-  return '<div class="rptdoc">'+head+
-    '<div class="rdate">'+fdl(today())+'</div>'+
-    (st.reportTo?'<p><b>To:</b> '+esc(st.reportTo).replace(/\n/g,'<br>')+'</p>':'')+
-    '<p><b>Subject: Business report — '+rptPeriod()+'</b></p>'+
-    '<p>Dear '+(st.reportTo?'Sir / Madam':'Sir / Madam')+',</p>'+
-    '<p>Please find attached the business report of <b>'+esc(st.name)+'</b> for the period '+rptPeriod()+'.</p>'+
-    '<p>During this period the business earned total revenue of <b>'+fmt(p.rev)+' RWF</b> (bar '+fmt(p.d.Bar)+', kitchen '+fmt(p.d.Kitchen)+', rooms '+fmt(p.d.Rooms)+'). After deducting expenses of <b>'+fmt(p.exp)+' RWF</b> and loans of <b>'+fmt(p.loans)+' RWF</b>, the balance for the period is a '+verdict+'.</p>'+
-    (st.reportNote?'<p>'+esc(st.reportNote).replace(/\n/g,'<br>')+'</p>':'')+
-    '<p>The detailed figures are on the following page.</p><p>Yours faithfully,</p>'+
-    '<div class="sig"><div class="sigline"></div><b>'+esc(st.reportBy||'')+'</b><div>'+esc(st.reportRole||'Manager')+'</div><div>'+esc(st.name)+'</div></div>'+
-    '<div class="pgb"></div>'+head+
-    '<h3 class="rh">Report: '+rptPeriod()+'</h3>'+
-    '<h4>1. Profit &amp; loss position</h4><table class="rt"><tbody>'+R('Total revenue',fmt(p.rev),1)+R('Less: Expenses','− '+fmt(p.exp))+R('Less: Loans','− '+fmt(p.loans))+
-      '<tr class="bal" style="color:'+c+';border-top:2px solid #000"><td><b>BALANCE — '+plWord(p.balance)+'</b></td><td class="num"><b>'+(p.balance<0?'− ':'')+fmt(Math.abs(p.balance))+' RWF</b></td></tr></tbody></table>'+
-    '<h4>2. Revenue by source</h4><table class="rt"><tbody>'+R('Bar',fmt(p.d.Bar))+R('Kitchen',fmt(p.d.Kitchen))+R('Rooms (nights + extras)',fmt(p.d.Rooms))+R('Total',fmt(p.rev),1)+'</tbody></table>'+
-    '<h4>3. Expenses by category</h4><table class="rt"><tbody>'+catRows+R('Total expenses',fmt(p.exp),1)+'</tbody></table>'+
-    '<h4>4. Loans and transfers paid out</h4><table class="rt"><tbody>'+loanRows+R('Total loans',fmt(p.loans),1)+'</tbody></table>'+
-    '<h4>5. Restaurant &amp; bar</h4><table class="rt"><tbody>'+R('Orders',a.orders)+R('Sales',fmt(a.sales))+R('Average order',fmt(a.orders?a.sales/a.orders:0))+R('VAT in sales',fmt(a.vat))+R('Discounts given',fmt(a.disc))+'</tbody></table>'+
-    '<h4>Sales by payment method</h4><table class="rt"><tbody>'+['momo','cash','debt','room'].map(m=>R(PMN[m],fmt(a.meth[m]||0))).join('')+'</tbody></table>'+
-    '<h4>Sales by waiter</h4>'+tbl(a.byW,['Waiter','Orders','Sales'])+'<h4>Best sellers</h4>'+tbl(a.byI,['Item','Qty','Sales'])+
-    '<h4>6. Accommodation</h4><table class="rt"><tbody>'+R('Room revenue',fmt(a.roomRev))+R('Nights sold',a.nights)+R('Extras (laundry…)',fmt(a.extraRev))+R('Arrivals',a.arrivals)+'</tbody></table>'+
-    (p.drawings?'<p class="muted">Owner drawings in this period: '+fmt(p.drawings)+' RWF (not deducted above).</p>':'')+
+  const tbl=(o,cols)=>{ const es=Object.entries(o).filter(([k,v])=>(v.s||0)>0).sort((x,y)=>y[1].s-x[1].s).slice(0,10); return es.length?'<table class="rt"><thead><tr>'+cols.map((x,i)=>'<th'+(i?' class="num"':'')+'>'+x+'</th>').join('')+'</tr></thead><tbody>'+es.map(([k,v])=>'<tr><td>'+esc(k)+'</td><td class="num">'+(v.n!=null?v.n:v.q)+'</td><td class="num">'+money(v.s)+'</td></tr>').join('')+'</tbody></table>':''; };
+  // 1. profit & loss — only the lines that have an amount
+  const any=p.rev||p.exp||p.loans;
+  const plRows=any?only([['Total revenue',p.rev],['Less: Expenses',p.exp,'− '+money(p.exp)],['Less: Loans',p.loans,'− '+money(p.loans)]]).map((r,i)=>i===0&&p.rev?r.replace('<td>Total revenue</td>','<td><b>Total revenue</b></td>'):r).concat(['<tr class="bal" style="color:'+c+';border-top:2px solid #000"><td><b>BALANCE — '+plWord(p.balance)+'</b></td><td class="num"><b>'+(p.balance<0?'− ':'')+money(Math.abs(p.balance))+' RWF</b></td></tr>']):[];
+  const srcRows=only([['Bar',p.d.Bar],['Kitchen',p.d.Kitchen],['Rooms (nights + extras)',p.d.Rooms]]); if(srcRows.length>1) srcRows.push(R('Total',money(p.rev),1));
+  const catEntries=Object.entries(p.byCat).filter(([k,v])=>v>0).sort((x,y)=>y[1]-x[1]); const catRows=catEntries.map(([k,v])=>R(esc(k),money(v))); if(catRows.length>1) catRows.push(R('Total expenses',money(p.exp),1));
+  const loanRows=p.lm.filter(m=>m.amt>0).map(m=>'<tr><td>'+fd(m.date)+' · '+esc(m.who)+' <span class="muted">('+esc(m.src)+')</span></td><td class="num">'+money(m.amt)+'</td></tr>'); if(loanRows.length>1) loanRows.push(R('Total loans paid out',money(p.loans),1));
+  const unp=(rows,tot,label)=>{ if(!rows.length) return ''; return '<h5>'+label+'</h5><table class="rt"><tbody>'+rows.map(r=>'<tr><td>'+esc(r.who)+' <span class="muted">· '+esc(r.ref)+' · '+fd(r.date)+(r.why?' · '+esc(r.why):'')+(r.paid>0?' · repaid '+money(r.paid)+' of '+money(r.amount):'')+'</span></td><td class="num">'+money(r.bal)+'</td></tr>').join('')+(rows.length>1?R('Total',money(tot),1):'')+'</tbody></table>'; };
+  const unpaidBody=unp(u.owed,u.owedTot,'Owed to the business (customers and others who have not paid)')+unp(u.owe,u.oweTot,'Owed by the business (loans received and supplier credit)');
+  const resRows=only([['Orders',a.orders],['Sales',a.sales],['Average order',a.orders?a.sales/a.orders:0],['VAT in sales',a.vat],['Discounts given',a.disc]]).map(r=>r); 
+  const pmRows=only(['momo','cash','debt','room'].map(m=>[PMN[m],a.meth[m]||0]));
+  const restBody=a.orders>0||a.sales>0?tab(resRows)+(pmRows.length?'<h5>Sales by payment method</h5>'+tab(pmRows):'')+(tbl(a.byW,['Waiter','Orders','Sales'])?'<h5>Sales by waiter</h5>'+tbl(a.byW,['Waiter','Orders','Sales']):'')+(tbl(a.byI,['Item','Qty','Sales'])?'<h5>Best sellers</h5>'+tbl(a.byI,['Item','Qty','Sales']):''):'';
+  const accRows=only([['Room revenue',a.roomRev],['Nights sold',a.nights,String(a.nights)],['Extras (laundry…)',a.extraRev],['Arrivals',a.arrivals,String(a.arrivals)]]);
+  const body=sec('Profit &amp; loss position',tab(plRows))+sec('Revenue by source',tab(srcRows))+sec('Expenses by category',tab(catRows))+sec('Loans and transfers paid out',tab(loanRows))+sec('Loans unpaid at '+fd(repTo),unpaidBody)+sec('Restaurant &amp; bar',restBody)+sec('Accommodation',tab(accRows));
+  return '<div class="rptdoc">'+head+'<h3 class="rh">Report: '+rptPeriod()+'</h3>'+(body||'<p class="muted">Nothing was recorded in this period.</p>')+
+    (p.drawings?'<p class="muted">Owner drawings in this period: '+money(p.drawings)+' RWF (not deducted above).</p>':'')+
+    (st.reportBy?'<div class="sig"><div class="sigline"></div><b>'+esc(st.reportBy)+'</b><div>'+esc(st.reportRole||'Manager')+'</div></div>':'')+
     '<div class="rfoot">Generated by HaviGo · '+fdl(today())+'</div></div>';
 }
 function reportModal(){
   const st=S.settings, f=(id,l,v,ph,w)=>'<div><label>'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" placeholder="'+ph+'" style="width:'+w+'"></div>';
-  modal('<div class="no-print"><h2 style="margin-top:0">Print / save the report as PDF</h2><div class="row">'+f('rptTo','Addressed to','Name of the owner / board / bank…',st.reportTo,'240px').replace('placeholder="Name of the owner / board / bank…"','placeholder="Owner / Board / Bank"')+f('rptBy','Signed by (name)',st.reportBy,'Your name','190px')+f('rptRole','Title',st.reportRole||'Manager','Manager','130px')+'</div><div style="margin:8px 0"><label>Extra note in the letter (optional)</label><input id="rptNote" value="'+esc(st.reportNote||'')+'" style="width:100%" placeholder="e.g. Kitchen equipment was repaired this month."></div></div>'+
+  modal('<div class="no-print"><h2 style="margin-top:0">Print / save the report as PDF</h2><div class="row">'+f('rptBy','Signed by (name, optional)',st.reportBy,'Your name','230px')+f('rptRole','Title',st.reportRole||'Manager','Manager','150px')+'</div></div>'+
     '<div id="rptDoc">'+reportDocHtml()+'</div>'+
     '<div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="printReport">🖨 Print / Save as PDF</button></div>');
 }
@@ -1463,9 +1466,9 @@ function printReport(){
 }
 function lastMonthRange(){ const d=new Date(); const a=new Date(d.getFullYear(),d.getMonth()-1,1), b=new Date(d.getFullYear(),d.getMonth(),0); return [dkey(a.getTime()),dkey(b.getTime())]; }
 Object.assign(ACT,{ reportModal, printReport, repLastMonth:()=>{ const r=lastMonthRange(); repFrom=r[0]; repTo=r[1]; render(); } });
-document.addEventListener('input',e=>{ const m={rptTo:'reportTo',rptBy:'reportBy',rptRole:'reportRole',rptNote:'reportNote'}[e.target.id]; if(!m) return; S.settings[m]=e.target.value; save(); const d=document.getElementById('rptDoc'); if(d) d.innerHTML=reportDocHtml(); });
-(function(){ const st=document.createElement('style'); st.textContent='.modal:has(.rptdoc){max-width:860px}.rptdoc{font-size:14px;line-height:1.55;color:#111;background:#fff;padding:18px 22px;border:1px solid var(--rule);border-radius:8px}.rptdoc .lhname{font-size:24px;font-weight:800;letter-spacing:.02em}.rptdoc .lhsub{font-size:12.5px;color:#444;margin-top:2px}.rptdoc .lhline{border-top:3px solid #0f3b2e;margin:8px 0 14px}.rptdoc .rdate{text-align:right;margin-bottom:10px}.rptdoc .sig{margin-top:34px;width:260px}.rptdoc .sigline{border-top:1px solid #000;margin-bottom:4px;height:34px}.rptdoc .pgb{border-top:1px dashed #bbb;margin:26px 0}.rptdoc h4{margin:16px 0 4px;font-size:14px;border-bottom:1px solid #999;padding-bottom:2px}.rptdoc .rh{margin:0 0 6px;font-size:17px}.rptdoc table.rt{width:100%;border-collapse:collapse}.rptdoc table.rt td,.rptdoc table.rt th{padding:3px 4px;border-bottom:1px solid #e4e4e4;text-align:left}.rptdoc table.rt .num{text-align:right}.rptdoc .rfoot{margin-top:18px;font-size:11px;color:#777;text-align:center}'+
- '@media print{.rptdoc{border:0;padding:0;font-size:11pt}.rptdoc .pgb{page-break-after:always;border:0;margin:0;height:0}.rptdoc table.rt tr,.rptdoc h4{page-break-inside:avoid}.rptdoc h4{page-break-after:avoid}.rptdoc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'; document.head.appendChild(st); })();
+document.addEventListener('input',e=>{ const m={rptBy:'reportBy',rptRole:'reportRole'}[e.target.id]; if(!m) return; S.settings[m]=e.target.value; save(); const d=document.getElementById('rptDoc'); if(d) d.innerHTML=reportDocHtml(); });
+(function(){ const st=document.createElement('style'); st.textContent='.modal:has(.rptdoc){max-width:860px}.rptdoc{font-size:14px;line-height:1.55;color:#111;background:#fff;padding:18px 22px;border:1px solid var(--rule);border-radius:8px}.rptdoc .lhname{font-size:24px;font-weight:800;letter-spacing:.02em}.rptdoc .lhsub{font-size:12.5px;color:#444;margin-top:2px}.rptdoc .lhline{border-top:3px solid #0f3b2e;margin:8px 0 14px}.rptdoc .rdate{text-align:right;margin-bottom:10px}.rptdoc .sig{margin-top:34px;width:260px}.rptdoc .sigline{border-top:1px solid #000;margin-bottom:4px;height:34px}.rptdoc .pgb{border-top:1px dashed #bbb;margin:26px 0}.rptdoc h5{margin:10px 0 2px;font-size:12.5px;color:#444}.rptdoc .muted{color:#777;font-size:12px}.rptdoc h4{margin:16px 0 4px;font-size:14px;border-bottom:1px solid #999;padding-bottom:2px}.rptdoc .rh{margin:0 0 6px;font-size:17px}.rptdoc table.rt{width:100%;border-collapse:collapse}.rptdoc table.rt td,.rptdoc table.rt th{padding:3px 4px;border-bottom:1px solid #e4e4e4;text-align:left}.rptdoc table.rt .num{text-align:right}.rptdoc .rfoot{margin-top:18px;font-size:11px;color:#777;text-align:center}'+
+ '@media print{.rptdoc{border:0;padding:0;font-size:11pt}.rptdoc .pgb{page-break-after:always;border:0;margin:0;height:0}.rptdoc table.rt tr,.rptdoc h4{page-break-inside:avoid}.rptdoc h4,.rptdoc h5{page-break-after:avoid}.rptdoc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'; document.head.appendChild(st); })();
 
 /* ================= Guest room: out-of-service card → put back in service / delete the room ================= */
 function roomStaysBlocking(rid){ return S.hotel.stays.filter(s=>s.roomId===rid&&(s.status!=='cancelled'||s.payments.length)); }
