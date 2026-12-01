@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-01.12">
+<meta name="sb-build" content="havigo-2026-12-01.14">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -455,7 +455,7 @@ function receiptModal(oid){ const o=order(oid); if(!o) return; modal('<div class
 
 /* ================= views ================= */
 function renderTop(){
-  const tabs0=[['front','Front desk'],['floor','Restaurant'],['kitchen','Kitchen, Bar & Rooms'],['expenses','Expenses'],['debts','Debts & Loans'],['reports','Reports'],['setup','Setup']]; const tabs=tabs0.filter(t=>isMgr()?true:t[0]===waiterTab());
+  const tabs0=[['front','Front desk'],['floor','Restaurant'],['kitchen','Kitchen, Bar & Rooms'],['expenses','Expenses'],['debts','Debts & Loans'],['reports','Reports'],['setup','Setup']]; const tabs=isMgr()?tabs0:(waiterTab()==='daily'?[['kitchen','Daily takings']]:waiterTab()==='kitchen'?[['kitchen','Live orders (kitchen & bar)']]:tabs0.filter(t=>t[0]===waiterTab()));
   const readyCount = S.orders.filter(o=>o.status==='open').reduce((n,o)=>n+o.lines.filter(l=>l.status==='sent'||l.status==='preparing').length,0);
   document.getElementById('top').innerHTML=
     '<div class="brand">HaviGo<small>Eat. Stay. Explore.</small></div>'+
@@ -1077,7 +1077,7 @@ function viewExpenses(){
   let h='<h2>Expenses & owner money</h2><div class="panel row" style="margin-bottom:12px"><div><label>From</label><input type="date" id="expFrom" value="'+expFrom+'"></div><div><label>To</label><input type="date" id="expTo" value="'+expTo+'"></div><button data-act="expMonth">This month</button><button data-act="expToday">Today</button><span style="flex:1"></span><button class="primary" data-act="addExp" data-t="expense">+ Expense</button><button data-act="addExp" data-t="drawing">+ Owner drawing</button><button data-act="addExp" data-t="contribution">+ Owner contribution</button></div>'+
     '<div class="kpis"><div class="kpi"><div class="l">Expenses</div><div class="v">'+fmt(tot('expense'))+'</div></div><div class="kpi"><div class="l">Owner drawings (out)</div><div class="v">'+fmt(tot('drawing'))+'</div></div><div class="kpi"><div class="l">Owner contributions (in)</div><div class="v">'+fmt(tot('contribution'))+'</div></div></div>'+
     '<div class="tabs">'+[['all','All'],['expense','Expenses'],['drawing','Owner drawing'],['contribution','Owner contribution']].map(([k,n])=>'<button data-act="expTab" data-id="'+k+'" class="'+(expTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
-  const row=e=>'<tr><td>'+fd(e.date)+'</td><td>'+esc(e.desc)+(e.category&&e.type==='expense'?'<br><span class="muted" style="font-size:12px">'+esc(e.category)+'</span>':'')+'</td><td>'+esc(PM[e.method]||e.method)+(e.ref?'<br><span class="muted" style="font-size:12px">'+esc(e.ref)+'</span>':'')+'</td><td class="num" style="color:'+(expIn(e)?'var(--green)':'inherit')+'">'+(expIn(e)?'+':'')+fmt(e.amount)+'</td><td style="white-space:nowrap"><button class="sm" data-act="expReceipt" data-id="'+e.id+'" title="Receipt / voucher">🧾 Receipt</button> <button class="sm" data-act="editExp" data-id="'+e.id+'">✎</button> <button class="sm danger" data-act="delExp" data-id="'+e.id+'">✕</button></td></tr>';
+  const row=e=>'<tr><td>'+fd(e.date)+'</td><td>'+esc(e.desc)+(e.items&&e.items.length>1?' <span class="muted" style="font-size:12px">('+e.items.length+' items)</span>':'')+(e.category&&e.type==='expense'?'<br><span class="muted" style="font-size:12px">'+esc(e.category)+'</span>':'')+'</td><td>'+esc(PM[e.method]||e.method)+(e.ref?'<br><span class="muted" style="font-size:12px">'+esc(e.ref)+'</span>':'')+'</td><td class="num" style="color:'+(expIn(e)?'var(--green)':'inherit')+'">'+(expIn(e)?'+':'')+fmt(e.amount)+'</td><td style="white-space:nowrap"><button class="sm" data-act="expReceipt" data-id="'+e.id+'" title="Receipt / voucher">🧾 Receipt</button> <button class="sm" data-act="editExp" data-id="'+e.id+'">✎</button> <button class="sm danger" data-act="delExp" data-id="'+e.id+'">✕</button></td></tr>';
   if(expTab==='drawing'||expTab==='contribution'){
     ['momo','bank','cheque','cash'].forEach(m=>{ const rs=list.filter(e=>e.method===m); if(!rs.length&&m==='cash') return;
       h+='<div class="panel" style="margin-bottom:12px"><h3 style="margin-top:0">'+PM[m]+' <span class="muted" style="font-weight:400">— '+fmt(rs.reduce((s,e)=>s+e.amount,0))+'</span></h3><table><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th class="num">Amount</th><th></th></tr></thead><tbody>'+(rs.map(row).join('')||'<tr><td colspan="5" class="muted">Nothing.</td></tr>')+'</tbody></table></div>'; });
@@ -1105,29 +1105,48 @@ function expReceiptHtml(e){
   const how = e.method==='debt' ? rrow('Payment','On credit — owed to '+esc(who||'supplier')) : rrow('Method',esc(PM[e.method]||e.method));
   const sig = ty==='expense'?sigBlock('Paid by','Received by'):ty==='drawing'?sigBlock('Approved by','Owner signature'):sigBlock('Received by','Owner signature');
   return '<div class="receipt"><div class="big-title">'+title+'</div>'+bizHeader()+'<hr>'+rrow('No.',expNo(e))+rrow('Date',fdl(e.date))+'<hr>'+parties+'<hr>'+
-    rrow('AMOUNT (RWF)',fmt(e.amount))+'<div style="margin:4px 0;font-size:12px"><i>'+amountWords(e.amount)+' Rwandan Francs only</i></div>'+
+    (e.items&&e.items.length?'<div style="margin:4px 0"><b>ITEMS</b></div>'+e.items.map((i,k)=>'<div class="r"><span>'+(k+1)+'. '+esc(i.desc)+'</span><span>'+fmt(i.amount)+'</span></div>').join('')+'<hr>'+rrow('GRAND TOTAL (RWF)',fmt(e.amount)):rrow('AMOUNT (RWF)',fmt(e.amount)))+'<div style="margin:4px 0;font-size:12px"><i>'+amountWords(e.amount)+' Rwandan Francs only</i></div>'+
     '<div style="margin:6px 0"><b>NATURE</b><br>'+esc({expense:'Business expense'+(e.category?' — '+e.category:''),drawing:'Owner drawing — money taken out of the business by the owner / lent to the owner',contribution:'Owner contribution — money put into the business by the owner'}[ty])+'</div>'+
-    rrow('Description',esc(e.desc||'—'))+how+(e.ref?rrow('Reference',esc(e.ref)):'')+
+    (e.descAuto?'':rrow('Description',esc(e.desc||'—')))+how+(e.ref?rrow('Reference',esc(e.ref)):'')+
     sig+'</div>';
 }
 function expReceiptModal(id){ const e=S.expenses.find(x=>x.id===id); if(!e) return; modal('<div class="no-print"><h2>'+({expense:'Payment voucher',drawing:'Owner drawing receipt',contribution:'Owner contribution receipt'})[e.type]+'</h2></div>'+expReceiptHtml(e)+'<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
+/* ---- several items on one expense receipt ---- */
+function exItemRow(i){ return '<div class="row exi" style="margin-bottom:5px;flex-wrap:nowrap;align-items:center"><input class="exi-d" placeholder="Item description" value="'+esc(i&&i.desc||'')+'" style="flex:1;min-width:0"><input class="exi-a" type="number" min="0" placeholder="Amount" value="'+(i&&i.amount?i.amount:'')+'" style="width:130px"><button class="sm danger" data-act="exItemDel" title="Remove this item">✕</button></div>'; }
+function exItemsBlock(e){
+  const items=(e&&e.items&&e.items.length)?e.items:[null,null];
+  return '<div class="panel" style="margin-top:10px;background:#faf6e8"><label style="margin-top:0">Items on this receipt <span class="muted" style="text-transform:none;letter-spacing:0">(optional — type each item and its amount, then add the next one)</span></label><div id="exItems">'+items.map(exItemRow).join('')+'</div>'+
+    '<div class="row" style="justify-content:space-between;margin-top:6px;align-items:center"><button class="sm" data-act="exItemAdd">+ Add item</button><span>GRAND TOTAL: <b id="exItemsTot" style="font-size:18px">0</b> RWF</span></div></div>';
+}
+function exItemsRead(){ return [...document.querySelectorAll('#exItems .exi')].map(r=>({desc:r.querySelector('.exi-d').value.trim(),amount:Math.round(Number(r.querySelector('.exi-a').value)||0)})).filter(i=>i.desc||i.amount); }
+function exItemsSync(){
+  const box=document.getElementById('exItems'); if(!box) return; const its=exItemsRead(), tot=its.reduce((a,i)=>a+i.amount,0), a=document.getElementById('exAmt'), t=document.getElementById('exItemsTot');
+  if(t) t.textContent=fmt(tot); if(a){ if(tot>0){ a.value=tot; a.readOnly=true; a.title='Total of the items below'; a.style.background='#eee9d6'; } else { a.readOnly=false; a.title=''; a.style.background=''; } }
+}
+document.addEventListener('input',e=>{ if(e.target.matches&&e.target.matches('.exi-a,.exi-d')) exItemsSync(); });
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-act=exItemDel]'); if(!b) return; const row=b.closest('.exi'), box=document.getElementById('exItems'); if(box&&box.querySelectorAll('.exi').length>1) row.remove(); else row.querySelectorAll('input').forEach(i=>{ i.value=''; }); exItemsSync(); });
 function expModal(type,id){
   const e=id?S.expenses.find(x=>x.id===id):null; type=e?e.type:type;
   const meths=type==='expense'?['momo','bank','cheque','cash','debt']:['momo','bank','cheque','cash'];
   modal('<h2>'+(e?'Edit ':'New ')+EXP_TYPES[type].toLowerCase()+'</h2><div class="row"><div><label>Date</label><input id="exDate" type="date" value="'+(e?e.date:today())+'"></div><div><label>Amount (RWF)</label><input id="exAmt" type="number" min="0" value="'+(e?e.amount:'')+'" style="width:150px"></div><div><label>Method</label><select id="exMeth">'+meths.map(m=>'<option value="'+m+'" '+(e&&e.method===m?'selected':'')+'>'+(m==='debt'?'Debt / Loan (bought on credit)':PM[m])+'</option>').join('')+'</select></div></div>'+
+    (type==='expense'?exItemsBlock(e):'')+
     (type==='expense'?'<div class="row" style="margin-top:8px"><div style="flex:1;min-width:200px"><label>Category</label><input id="exCat" list="expCats" style="width:100%" value="'+esc(e?e.category:'')+'"></div></div><datalist id="expCats">'+EXP_CATS.map(c=>'<option value="'+c+'">').join('')+'</datalist>':'')+
     '<div style="margin-top:8px"><label>Description</label><input id="exDesc" style="width:100%" value="'+esc(e?e.desc:'')+'" list="exDescList" placeholder="'+(type==='drawing'?'Owner took money for…':type==='contribution'?'Owner added capital for…':'What was it for?')+'"><datalist id="exDescList">'+(type==='drawing'?['Money lent to the boss','Owner personal use','Owner salary / allowance','Owner took cash']:type==='contribution'?['Payroll paid by the owner','Capital injection','Supplier paid by the owner','Owner covered expenses']:['Payroll','Supplies','Rent','Fuel','Repairs']).map(x=>'<option value="'+x+'">').join('')+'</datalist></div>'+
     '<div style="margin-top:8px"><label>'+(type==='drawing'?'Withdrawn by (owner name)':type==='contribution'?'Contributed by (owner name)':'Paid to (supplier / person)')+'</label><input id="exWho" style="width:100%" value="'+esc(e?(e.who||''):(type==='expense'?'':(S.settings.ownerName||'')))+'" placeholder="Name printed on the receipt"></div>'+
     '<div class="row" style="margin-top:8px"><div style="flex:1"><label>Reference (cheque no, transaction ID)</label><input id="exRef" style="width:100%" value="'+esc(e?e.ref:'')+'"></div><div id="exSupBox" style="flex:1;display:none"><label>Supplier (who is owed)</label><input id="exSup" style="width:100%" list="partyList"></div></div><datalist id="partyList">'+S.loans.map(l=>l.dir==='borrowed'?l.from:'').filter(Boolean).map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
     '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="saveExp" data-t="'+type+'" data-id="'+(e?e.id:'')+'">Save &amp; show receipt</button></div>');
+  exItemsSync();
 }
 function saveExp(type,id){
-  const amt=Math.round(Number(gv('exAmt'))||0), desc=gv('exDesc').trim(), meth=gv('exMeth');
+  const items=type==='expense'?exItemsRead():[];
+  if(items.some(i=>!i.desc)){ toast('Type the description of each item'); return; } if(items.some(i=>i.amount<=0)){ toast('Type the amount of "'+items.find(i=>i.amount<=0).desc+'"'); return; }
+  const amt=items.length?items.reduce((a,i)=>a+i.amount,0):Math.round(Number(gv('exAmt'))||0), typed=gv('exDesc').trim(), desc=typed||items.map(i=>i.desc).join(', '), meth=gv('exMeth'), descAuto=!typed&&items.length>0;
   if(amt<=0){ toast('Enter the amount'); return; } if(!desc){ toast('Enter a description'); return; }
   let sup=''; if(meth==='debt'){ sup=gv('exSup').trim(); if(!sup){ toast('Enter the supplier you owe'); return; } }
   let e=id?S.expenses.find(x=>x.id===id):null;
   if(!e){ e={id:uid(),no:++S.counters.exp,type}; S.expenses.push(e); }
-  Object.assign(e,{date:gv('exDate')||today(),amount:amt,method:meth,desc,ref:gv('exRef').trim(),who:(gv('exWho')||'').trim()||(meth==='debt'?sup:''),category:type==='expense'?gv('exCat').trim():''});
+  Object.assign(e,{date:gv('exDate')||today(),amount:amt,method:meth,desc,ref:gv('exRef').trim(),who:(gv('exWho')||'').trim()||(meth==='debt'?sup:''),category:type==='expense'?gv('exCat').trim():'',items:items.length?items:undefined,descAuto:descAuto||undefined});
+  if(!items.length){ delete e.items; delete e.descAuto; }
   if(type!=='expense'&&e.who) S.settings.ownerName=e.who;
   if(meth==='debt'&&!e.loanId){ const l=createLoan({kind:'loan',dir:'borrowed',from:sup,to:myName(),amount:amt,date:e.date,due:'',purpose:desc,method:'none'}); e.loanId=l.id; toast('Saved — a debt to '+sup+' was added to Debts & Loans'); }
   save(); closeModal(); render(); if(!id) expReceiptModal(e.id);
@@ -1174,7 +1193,7 @@ Object.assign(ACT,{
   repayModal:d=>repayModal(d.id), saveRepay:d=>saveRepay(d.id), rpFull:d=>{ document.getElementById('rpAmt').value=loanBal(loan(d.id)); }, repayReceipt:d=>repayReceiptModal(d.id,d.r),
   repayDel:d=>{ needMgr(()=>{ const l=loan(d.id); if(!confirm('Delete this repayment?')) return; l.repayments=l.repayments.filter(r=>r.id!==d.r); save(); loanOpenModal(d.id); render(); }); },
   loanVoid:d=>{ needMgr(()=>{ const l=loan(d.id); if(!confirm('Cancel '+loanNo(l)+'?')) return; l.void=true; save(); closeModal(); render(); }); },
-  expReceipt:d=>expReceiptModal(d.id), expTab:d=>{ expTab=d.id; render(); }, expMonth:()=>{ expFrom=today().slice(0,8)+'01'; expTo=today(); render(); }, expToday:()=>{ expFrom=expTo=today(); render(); },
+  expReceipt:d=>expReceiptModal(d.id), exItemAdd:()=>{ const b=document.getElementById('exItems'); if(!b) return; b.insertAdjacentHTML('beforeend',exItemRow(null)); const r=b.querySelectorAll('.exi-d'); r[r.length-1].focus(); }, exItemDel:(d)=>{}, expTab:d=>{ expTab=d.id; render(); }, expMonth:()=>{ expFrom=today().slice(0,8)+'01'; expTo=today(); render(); }, expToday:()=>{ expFrom=expTo=today(); render(); },
   addCompany:()=>{ S.companies.push({id:uid(),name:'New company',tin:'',address:'',phone:'',email:'',contact:''}); save(); render(); },
   delCompany:d=>{ if(S.loans.some(l=>l.partyId===d.id&&!l.void)){ toast('This company has transfers/loans recorded — keep it'); return; } S.companies=S.companies.filter(c=>c.id!==d.id); save(); render(); },
   addExp:d=>expModal(d.t), editExp:d=>expModal(null,d.id), saveExp:d=>saveExp(d.t,d.id), delExp:d=>delExp(d.id)
@@ -1620,7 +1639,7 @@ function dtRowHtml(r){
 }
 function dailyFormHtml(){
   const saved=dtOf(dailyDate), e=(dtDraft?dtDraft:(saved||{})), rows=dtDraft?dtDraft.loans:dtRowsOf(e), v=k=>e[k]?e[k]:'', inp=(id,k,l)=>'<div><label>'+l+'</label><input id="'+id+'" class="dtin" type="number" min="0" inputmode="numeric" value="'+v(k)+'" placeholder="0" style="width:170px"></div>';
-  const eNow=Object.assign({},e,{loans:rows}), list=daily().slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,62);
+  const eNow=Object.assign({},e,{loans:rows}), list=daily().filter(x=>isMgr()||x.date>=addDays(today(),-2)).sort((a,b)=>a.date<b.date?1:-1).slice(0,62);
   const T=k=>list.reduce((a,x)=>a+(x[k]||0),0), TL=list.reduce((a,x)=>a+dtLoanSum(x),0);
   return '<div class="panel" style="max-width:760px">'+(dtSaved?'<div style="background:#e3f4ea;border:1px solid '+PL_GREEN+';border-radius:8px;padding:10px 12px;margin-bottom:10px"><b style="color:'+PL_GREEN+'">✓ Saved for '+fdl(dtSaved.date)+'</b> — sales '+fmt(dtSaved.grand)+' RWF are now in the Reports. <button class="sm primary" data-act="dailyToReports" data-date="'+dtSaved.date+'">📊 See it in Reports</button></div>':'')+'<h3 style="margin-top:0">Daily takings — type what was taken in the day</h3>'+
     '<div class="row"><div><label>Date</label><input id="dtDate" type="date" value="'+dailyDate+'" max="'+addDays(today(),1)+'"></div><div class="muted" style="align-self:end;padding-bottom:8px">'+(saved?(dtDraft&&dtDraft.fromDate!==dailyDate?'<b style="color:'+PL_RED+'">⚠ This date already has an entry — saving will replace it with what you typed.</b>':'✎ This date already has an entry — you are editing it.'):'New entry for this date.')+'</div></div>'+
@@ -1634,10 +1653,10 @@ function dailyFormHtml(){
     '<div class="row" style="margin-top:8px;justify-content:space-between;border-top:2px solid var(--ink);padding-top:6px"><b>TOTAL (received + on loan)</b><b id="dtTotal" style="font-size:20px">'+fmt(dtPaid(eNow))+'</b></div>'+
     '<div id="dtDiff" style="margin-top:6px">'+dtDiffHtml(dtGrand(e),dtPaid(eNow))+'</div>'+
     '<div style="margin-top:10px"><label>Note (optional)</label><input id="dtNote" value="'+esc(e.note||'')+'" style="width:100%" placeholder="e.g. wedding party in the hall"></div>'+
-    '<div class="acts" style="justify-content:flex-start;flex-wrap:wrap"><button class="primary" data-act="dailySave">'+(saved?'Save changes':'Save this day')+'</button>'+(saved?'<button class="danger" data-act="dailyDel" data-id="'+saved.id+'">✕ Delete this day</button>':'')+'<button data-act="dailyClear">Clear</button></div>'+
+    '<div class="acts" style="justify-content:flex-start;flex-wrap:wrap"><button class="primary" data-act="dailySave">'+(saved?'Save changes':'Save this day')+'</button>'+(saved&&isMgr()?'<button class="danger" data-act="dailyDel" data-id="'+saved.id+'">✕ Delete this day</button>':'')+'<button data-act="dailyClear">Clear</button></div>'+
     '<p class="muted" style="font-size:12.5px;margin:6px 0 0">These amounts are added to the Reports (revenue, cash book, profit &amp; loss) together with any orders recorded in HaviGo. If a sale was already recorded as an order, do not type it here again.</p></div>'+
     '<h3>Entries already recorded</h3><div class="panel" style="overflow-x:auto"><table><thead><tr><th>Date</th><th class="num">Bar</th><th class="num">Kitchen</th><th class="num">Rooms</th><th class="num">Grand total</th><th class="num">Momo</th><th class="num">Cash</th><th class="num">POS</th><th class="num">Cheque/Bank</th><th class="num">Loan</th><th class="num">Total</th><th></th></tr></thead><tbody>'+
-    (list.map(x=>'<tr><td>'+fdl(x.date)+(x.note?'<br><span class="muted" style="font-size:12px">'+esc(x.note)+'</span>':'')+'</td><td class="num">'+fmt(x.bar||0)+'</td><td class="num">'+fmt(x.kitchen||0)+'</td><td class="num">'+fmt(x.rooms||0)+'</td><td class="num"><b>'+fmt(dtGrand(x))+'</b></td><td class="num">'+fmt(x.momo||0)+'</td><td class="num">'+fmt(x.cash||0)+'</td><td class="num">'+fmt(x.pos||0)+'</td><td class="num">'+fmt(x.bank||0)+'</td><td class="num">'+fmt(dtLoanSum(x))+(dtLoanLabel(x)?'<br><span class="muted" style="font-size:12px">'+dtLoanLabel(x)+'</span>':'')+'</td><td class="num"><b>'+fmt(dtPaid(x))+'</b></td><td style="white-space:nowrap"><button class="sm" data-act="dailyEdit" data-date="'+x.date+'">✎ Edit</button> <button class="sm danger" data-act="dailyDel" data-id="'+x.id+'">✕ Delete</button></td></tr>').join('')||'<tr><td colspan="12" class="muted">Nothing typed yet.</td></tr>')+
+    (list.map(x=>'<tr><td>'+fdl(x.date)+(x.note?'<br><span class="muted" style="font-size:12px">'+esc(x.note)+'</span>':'')+'</td><td class="num">'+fmt(x.bar||0)+'</td><td class="num">'+fmt(x.kitchen||0)+'</td><td class="num">'+fmt(x.rooms||0)+'</td><td class="num"><b>'+fmt(dtGrand(x))+'</b></td><td class="num">'+fmt(x.momo||0)+'</td><td class="num">'+fmt(x.cash||0)+'</td><td class="num">'+fmt(x.pos||0)+'</td><td class="num">'+fmt(x.bank||0)+'</td><td class="num">'+fmt(dtLoanSum(x))+(dtLoanLabel(x)?'<br><span class="muted" style="font-size:12px">'+dtLoanLabel(x)+'</span>':'')+'</td><td class="num"><b>'+fmt(dtPaid(x))+'</b></td><td style="white-space:nowrap">'+(isMgr()?'<button class="sm" data-act="dailyEdit" data-date="'+x.date+'">✎ Edit</button> <button class="sm danger" data-act="dailyDel" data-id="'+x.id+'">✕ Delete</button>':'')+'</td></tr>').join('')||'<tr><td colspan="12" class="muted">Nothing typed yet.</td></tr>')+
     (list.length?'<tr style="border-top:2px solid var(--ink)"><td><b>Total ('+list.length+' day(s))</b></td><td class="num"><b>'+fmt(T('bar'))+'</b></td><td class="num"><b>'+fmt(T('kitchen'))+'</b></td><td class="num"><b>'+fmt(T('rooms'))+'</b></td><td class="num"><b>'+fmt(T('bar')+T('kitchen')+T('rooms'))+'</b></td><td class="num"><b>'+fmt(T('momo'))+'</b></td><td class="num"><b>'+fmt(T('cash'))+'</b></td><td class="num"><b>'+fmt(T('pos'))+'</b></td><td class="num"><b>'+fmt(T('bank'))+'</b></td><td class="num"><b>'+fmt(TL)+'</b></td><td class="num"><b>'+fmt(T('momo')+T('cash')+T('pos')+T('bank')+TL)+'</b></td><td></td></tr>':'')+'</tbody></table></div>';
 }
 function dtDiffHtml(g,p){ if(!g&&!p) return ''; if(g===p) return '<span style="color:'+PL_GREEN+'">✓ Sales and amounts received agree.</span>'; return '<span style="color:'+PL_RED+'">⚠ Difference of '+fmt(Math.abs(g-p))+' — '+(p<g?'less received than sold':'more received than sold')+'. You can still save.</span>'; }
@@ -1658,6 +1677,7 @@ function dtApplyLoans(x,rows,date){
 }
 function dailySaveGo(){
   const date=gv('dtDate'); if(!date){ toast('Choose the date'); return; }
+  if(!isMgr()&&dtOf(date)){ toast('This day is already recorded — only the manager can change it'); return; }
   const rows=dtReadRows().filter(r=>r.name||r.amount);
   if(rows.some(r=>r.amount>0&&!r.name)){ toast('Type the name of each person who owes — the loan must be assigned to someone'); return; }
   if(rows.some(r=>r.name&&!r.amount)){ toast('Type the amount for '+rows.find(r=>r.name&&!r.amount).name+' (or remove the row)'); return; }
@@ -1678,7 +1698,7 @@ function drillDailySection(field){
   return '<h3>Typed daily takings</h3>'+drillTable(['Date','Note','#Amount'],ex.map(e=>({c:[fd(e.date),esc(e.note||''),fmt(val(e))],a:'<button class="sm" data-act="drillEditDaily" data-id="'+e.id+'">✎ Edit</button> <button class="sm danger" data-act="drillDo" data-do="delDaily" data-id="'+e.id+'">✕ Delete</button>'})),['',ex.length+' day(s)',fmt(ex.reduce((a,e)=>a+val(e),0))],'');
 }
 { const vk=viewKitchen; viewKitchen=function(){
-  if(!isMgr()) return vk();   // a waiter sees the live kitchen & bar orders only; daily takings are the manager's
+  if(!isMgr()) return waiterTab()==='daily'?dailyFormHtml():vk();   // a waiter sees EITHER the live orders OR the daily takings, as the manager chose
   return '<div class="row" style="margin-bottom:12px"><div class="tabs" style="margin:0"><button data-act="kTab" data-id="daily" class="'+(kTab==='daily'?'on':'')+'">Daily takings</button><button data-act="kTab" data-id="live" class="'+(kTab==='live'?'on':'')+'">Live orders (kitchen &amp; bar)</button></div></div>'+(kTab==='daily'?dailyFormHtml():vk());
 }; }
 Object.assign(ACT,{
@@ -1713,8 +1733,9 @@ let syncBusy=false, syncAgain=false, syncTimer=null, syncState='idle', syncErr='
 const signedIn = ()=> !!(AUTH.access && CL.biz);
 /* One shared email login. Inside the app each person unlocks with his own PIN: the manager sees everything,
    a waiter sees only the one tab the manager gave him. */
-const TAB_NAMES={front:'Front desk',floor:'Restaurant',kitchen:'Kitchen, Bar & Rooms (live orders)',expenses:'Expenses (purchases)',debts:'Debts & Loans (view)',reports:'Reports'};
-const TAB_VIEWS={front:['front','stay'],floor:['floor','order'],kitchen:['kitchen'],expenses:['expenses'],debts:['debts'],reports:['reports']};
+const TAB_NAMES={front:'Front desk',floor:'Restaurant',kitchen:'Live orders (kitchen & bar)',daily:'Daily takings',expenses:'Expenses (purchases)',debts:'Debts & Loans (view)',reports:'Reports'};
+const TAB_VIEWS={front:['front','stay'],floor:['floor','order'],kitchen:['kitchen'],daily:['kitchen'],expenses:['expenses'],debts:['debts'],reports:['reports']};
+const tabView = t=> (TAB_VIEWS[t]||[t])[0];
 let WHO = LS.get('havigo.who') || null;          // {id, ts} who unlocked this device
 let lastAct = Date.now(), lockSel='', lockMsg='', failN=0, failUntil=0;
 const curUser = ()=> (WHO&&S&&S.waiters&&S.waiters.find(w=>w.id===WHO.id))||null;
@@ -1838,17 +1859,17 @@ function removedFromBusiness(){ toast('You were removed from this business'); si
 
 /* ---------- roles ---------- */
 const MGR_ONLY=['reopenOrder','removeOrder','drillDo','voidCharge','editCharge','saveCharge','editPay','savePay','delPay','editGuest','saveGuest','deleteStay','restoreStay','undoCheckOut','cancelStay','loanVoid','repayDel','delExp','editExp','delCompany','addCompany','resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','addLoan','saveLoan','repayModal','saveRepay','extend','doExtend','roomChange','doRoomChange',
-  'addCat','delCat','addGuestRoom','addGuestRooms','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','recvStock','drillEditDaily','drillEditExp','dailySave','dailyDel','dailyEdit','dailyClear','dtRowAdd','dtRowDel','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
+  'addCat','delCat','addGuestRoom','addGuestRooms','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','recvStock','drillEditDaily','drillEditExp','dailyDel','dailyEdit','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
 function applyRoleGuards(){
   MGR_ONLY.forEach(n=>{ if(!ACT[n]||ACT[n].__guard) return; const f=ACT[n]; const g=function(d){ if(!isMgr()){ toast('Only the manager can do this'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
   ['addExp'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ if(!isMgr()&&d.t&&d.t!=='expense'){ toast('Only the manager can record owner drawings or contributions'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
   const se=ACT.saveExp; if(se&&!se.__guard){ const g=function(d){ if(!isMgr()&&(d.id||d.t!=='expense')){ toast('Only the manager can change a recorded entry'); return; } return se(d); }; g.__guard=true; ACT.saveExp=g; }
   /* a waiter can only open the one tab he was given */
-  const nv=ACT.nav; if(nv&&!nv.__guard){ const g=function(d){ if(signedIn()&&!isMgr()){ if(d.v===waiterTab()){ cancelOrderIfEmpty(); view=d.v; curOrder=null; render(); } else toast('You can only use '+TAB_NAMES[waiterTab()]); return; } return nv(d); }; g.__guard=true; ACT.nav=g; }
+  const nv=ACT.nav; if(nv&&!nv.__guard){ const g=function(d){ if(signedIn()&&!isMgr()){ if(d.v===tabView(waiterTab())){ cancelOrderIfEmpty(); view=d.v; curOrder=null; render(); } else toast('You can only use '+TAB_NAMES[waiterTab()]); return; } return nv(d); }; g.__guard=true; ACT.nav=g; }
   /* a waiter's new orders carry his own name */
   ['openTable','newTake'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ const r=f(d); const u=curUser(); if(signedIn()&&u&&!u.manager&&curOrder){ const o=order(curOrder); if(o&&!o.waiterId){ o.waiterId=u.id; save(); render(); } } return r; }; g.__guard=true; ACT[n]=g; });
 }
-function guardView(){ if(!signedIn()||isMgr()) return; const t=waiterTab(); if(!(TAB_VIEWS[t]||[t]).includes(view)){ view=t; curOrder=null; } }
+function guardView(){ if(!signedIn()||isMgr()) return; const t=waiterTab(); if(!(TAB_VIEWS[t]||[t]).includes(view)){ view=tabView(t); curOrder=null; } }
 const _needMgr = needMgr;
 needMgr = function(then){ if(signedIn()&&isMgr()){ then(); return; } _needMgr(then); };
 const _render = render;
@@ -1895,7 +1916,7 @@ function showLock(){
 function hideLock(){ const g=document.getElementById('lockGate'); if(g) g.remove(); }
 function unlockAs(id){
   WHO={id,ts:Date.now()}; LS.set('havigo.who',WHO); S.waiter=id; lockSel=''; lockMsg=''; failN=0; lastAct=Date.now(); hideLock();
-  if(!isMgr()){ view=waiterTab(); curOrder=null; }
+  if(!isMgr()){ view=tabView(waiterTab()); curOrder=null; }
   render(); toast('Welcome, '+((waiter(id)||{}).name||''));
 }
 function lockEnter(){
