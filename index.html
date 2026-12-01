@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-01.8">
+<meta name="sb-build" content="havigo-2026-12-01.9">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -1395,7 +1395,8 @@ function plSummary(from,to){
   exps.forEach(e=>{ const c=(e.category||'').trim()||'Other'; byCat[c]=(byCat[c]||0)+e.amount; });
   const exp=exps.reduce((a,e)=>a+e.amount,0), lm=loanOutMoves(from,to), loans=lm.reduce((a,m)=>a+m.amt,0);
   const drawings=S.expenses.filter(e=>e.type==='drawing'&&e.date>=from&&e.date<=to).reduce((a,e)=>a+e.amount,0);
-  return {d,rev,exps,byCat,exp,lm,loans,drawings,balance:rev-exp-loans};
+  const contrib=S.expenses.filter(e=>e.type==='contribution'&&e.date>=from&&e.date<=to).reduce((a,e)=>a+e.amount,0);
+  return {d,rev,exps,byCat,exp,lm,loans,drawings,contrib,balance:rev-exp-loans,remain:rev-exp-loans-drawings+contrib};
 }
 const plColor = b=> b<0?PL_RED:(b>0?PL_GREEN:'#555');
 const plWord = b=> b<0?'LOSS':(b>0?'PROFIT':'BREAK-EVEN');
@@ -1463,7 +1464,9 @@ function reportDocHtml(){
   add('Revenue Breakdown','chart',parts.length?'<table class="rt2t"><thead><tr><th>Revenue Source</th><th class="num">Amount (RWF)</th><th class="num">Share</th></tr></thead><tbody>'+parts.map(x=>'<tr><td>'+x.n+'</td><td class="num">'+money(x.v)+'</td><td class="num">'+pct(x.v,p.rev)+'</td></tr>').join('')+'<tr class="rtot"><td>Total Revenue</td><td class="num">'+money(p.rev)+'</td><td class="num">100%</td></tr></tbody></table><div class="pie">'+rptPie(parts)+'<div class="leg">'+parts.map(x=>'<div><i style="background:'+x.c+'"></i>'+x.n+'</div>').join('')+'</div></div>':'');
   add('Outstanding Customers (Receivables)','people',u.owed.length?'<table class="rt2t"><thead><tr><th>Customer</th><th>Date</th><th class="num">Amount (RWF)</th></tr></thead><tbody>'+u.owed.map(r=>'<tr><td>'+esc(r.who)+'</td><td>'+fd(r.date)+' '+r.date.slice(0,4)+'</td><td class="num">'+money(r.bal)+'</td></tr>').join('')+'<tr class="rtot"><td colspan="2">Total Outstanding</td><td class="num">'+money(u.owedTot)+'</td></tr></tbody></table><div class="note">'+u.owed.length+' customer'+(u.owed.length>1?'s':'')+' owe'+(u.owed.length>1?'':'s')+' us a total of <b>'+money(u.owedTot)+' RWF</b>. Please follow up for timely payment.</div>':'');
   const dr=S.expenses.filter(e=>e.type==='drawing'&&e.date>=repFrom&&e.date<=repTo).sort((x,y)=>x.date<y.date?-1:1);
-  add('Owner Drawings','user',dr.length?'<table class="rt2t"><thead><tr><th>Description</th><th class="num">Amount (RWF)</th></tr></thead><tbody>'+dr.map(e=>'<tr><td>'+esc(e.desc||'Owner withdrawal')+' <span class="muted">· '+fd(e.date)+'</span></td><td class="num">'+money(e.amount)+'</td></tr>').join('')+(dr.length>1?'<tr class="rtot"><td>Total</td><td class="num">'+money(p.drawings)+'</td></tr>':'')+'</tbody></table><div class="note">Owner drawings are not business expenses and do not reduce profit.</div>':'');
+  add('Owner Drawings','user',dr.length?'<table class="rt2t"><thead><tr><th>Description</th><th class="num">Amount (RWF)</th></tr></thead><tbody>'+dr.map(e=>'<tr><td>'+esc(e.desc||'Owner withdrawal')+' <span class="muted">· '+fd(e.date)+'</span></td><td class="num">'+money(e.amount)+'</td></tr>').join('')+(dr.length>1?'<tr class="rtot"><td>Total</td><td class="num">'+money(p.drawings)+'</td></tr>':'')+'</tbody></table><div class="note">Owner drawings are not business expenses and do not reduce profit, but they reduce the balance remaining.</div>':'');
+  const co=S.expenses.filter(e=>e.type==='contribution'&&e.date>=repFrom&&e.date<=repTo).sort((x,y)=>x.date<y.date?-1:1);
+  add('Owner Contributions','wallet',co.length?'<table class="rt2t"><thead><tr><th>Description</th><th class="num">Amount (RWF)</th></tr></thead><tbody>'+co.map(e=>'<tr><td>'+esc(e.desc||'Owner contribution')+' <span class="muted">· '+fd(e.date)+'</span></td><td class="num">'+money(e.amount)+'</td></tr>').join('')+(co.length>1?'<tr class="rtot"><td>Total</td><td class="num">'+money(p.contrib)+'</td></tr>':'')+'</tbody></table><div class="note">Money the owner put into the business. It is not revenue and is added to the balance remaining.</div>':'');
   add('Amounts We Owe (Payables)','hand',u.owe.length?'<table class="rt2t"><thead><tr><th>Description</th><th class="num">Amount (RWF)</th></tr></thead><tbody>'+u.owe.map(r=>'<tr><td>'+esc(r.who)+(r.why?' <span class="muted">· '+esc(r.why)+'</span>':'')+'</td><td class="num">'+money(r.bal)+'</td></tr>').join('')+(u.owe.length>1?'<tr class="rtot"><td>Total</td><td class="num">'+money(u.oweTot)+'</td></tr>':'')+'</tbody></table><div class="note">Please ensure all supplier bills and obligations are recorded and settled.</div>':'');
   const catE=Object.entries(p.byCat).filter(([k,v])=>v>0).sort((x,y)=>y[1]-x[1]), lm=p.lm.filter(m=>m.amt>0);
   add('Expenses and Loans Paid Out','coins',(catE.length||lm.length)?'<table class="rt2t"><thead><tr><th>Description</th><th class="num">Amount (RWF)</th></tr></thead><tbody>'+catE.map(([k,v])=>'<tr><td>Expenses — '+esc(k)+'</td><td class="num">'+money(v)+'</td></tr>').join('')+lm.map(m=>'<tr><td>'+esc(m.who)+' <span class="muted">· '+esc(m.src)+' · '+fd(m.date)+'</span></td><td class="num">'+money(m.amt)+'</td></tr>').join('')+'<tr class="rtot"><td>Total paid out</td><td class="num">'+money(p.exp+p.loans)+'</td></tr></tbody></table>':'');
@@ -1472,6 +1475,12 @@ function reportDocHtml(){
   let rows=''; const full=secs.findIndex(x=>x.title==='Expenses and Loans Paid Out'); const normal=num.filter((_,i)=>i!==full);
   for(let i=0;i<normal.length;i+=2) rows+='<div class="rrow'+(normal.length-i===1?' one':'')+'">'+normal.slice(i,i+2).join('')+'</div>';
   if(full>-1) rows+='<div class="rrow one">'+num[full]+'</div>';
+  const rc=p.remain<0?PL_RED:'#5a4300';
+  const ybox=(p.rev||p.exp||p.loans||p.drawings||p.contrib)?'<div class="ybox"><div class="yh">BALANCE REMAINING <span>after owner drawings &amp; contributions</span></div><div class="yb"><table class="yt"><tbody>'+
+    '<tr><td>'+(net<0?'Loss':'Profit')+' for the period <span class="muted">(revenue − expenses − loans)</span></td><td class="num" style="color:'+balC+'">'+(net<0?'− ':'')+money(Math.abs(net))+'</td></tr>'+
+    (p.drawings?'<tr><td>Less: Owner drawings</td><td class="num">− '+money(p.drawings)+'</td></tr>':'')+
+    (p.contrib?'<tr><td>Add: Owner contributions</td><td class="num">+ '+money(p.contrib)+'</td></tr>':'')+
+    '</tbody></table><div class="yv" style="color:'+rc+'">'+(p.remain<0?'− ':'')+money(Math.abs(p.remain))+' <small>RWF</small></div></div></div>':'';
   // key insights
   const top=parts.slice().sort((x,y)=>y.v-x.v)[0], good=[], act=[];
   if(p.rev) good.push('Total revenue for this period is <b>'+money(p.rev)+' RWF</b>.');
@@ -1481,6 +1490,8 @@ function reportDocHtml(){
   if(p.rev||p.exp||p.loans) good.push('The period closed with a '+plWord(net).toLowerCase()+(net?' of <b style="color:'+balC+'">'+money(Math.abs(net))+' RWF</b>':'')+'.');
   if(u.owedTot) good.push('Outstanding receivables amount to <b>'+money(u.owedTot)+' RWF</b>.');
   if(p.drawings) good.push('Owner drawings during this period: <b>'+money(p.drawings)+' RWF</b>.');
+  if(p.contrib) good.push('Owner contributions during this period: <b>'+money(p.contrib)+' RWF</b>.');
+  if(p.drawings||p.contrib) good.push('Balance remaining after drawings and contributions: <b>'+money(p.remain)+' RWF</b>.');
   if(u.owedTot) act.push('Follow up customers who owe us ('+money(u.owedTot)+' RWF).');
   if(u.oweTot) act.push('Settle the amounts we owe ('+money(u.oweTot)+' RWF).');
   if(net<0) act.push('Review expenses and loans — the period ended in a loss.');
@@ -1488,7 +1499,7 @@ function reportDocHtml(){
   const ins=good.length?'<div class="rsec"><div class="rsh">'+rptIcon('bulb','rgba(255,255,255,.2)')+'<b>'+(secs.length+1)+'. Key Insights &amp; Actions</b></div><div class="rsb ins"><ul class="ok">'+good.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+(act.length?'<ul class="go">'+act.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'')+'</div></div>':'';
   const foot='<div class="rfoot2"><span>Prepared on: <b>'+fdl(today())+'</b></span><span>Prepared by: <b>'+esc(st.reportBy||'Management')+(st.reportBy&&st.reportRole?', '+esc(st.reportRole):'')+'</b></span><span>Approved by: <u>&nbsp;'.concat('&nbsp;'.repeat(26),'</u></span></div>');
   const wave='<svg class="wave" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 22 C160 4 300 40 470 20 C610 4 720 8 800 0 L800 40 L0 40 Z" fill="#5fae4c" opacity=".55"/><path d="M0 30 C180 14 320 42 500 28 C640 18 740 20 800 12 L800 40 L0 40 Z" fill="'+RPT_GREEN+'"/></svg>';
-  return '<div class="rptdoc">'+head+(kpis.length?kpiHtml+rows+ins:'<p class="muted" style="text-align:center;margin:30px 0">Nothing was recorded in this period.</p>')+foot+wave+'</div>';
+  return '<div class="rptdoc">'+head+(kpis.length?kpiHtml+ybox+rows+ins:'<p class="muted" style="text-align:center;margin:30px 0">Nothing was recorded in this period.</p>')+foot+wave+'</div>';
 }
 function reportModal(){
   const st=S.settings, f=(id,l,v,ph,w)=>'<div><label>'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" placeholder="'+ph+'" style="width:'+w+'"></div>';
@@ -1519,7 +1530,8 @@ document.addEventListener('input',e=>{ const m={rptBy:'reportBy',rptRole:'report
 '.rptdoc .pie{display:flex;gap:18px;align-items:center;justify-content:center;padding:10px}.rptdoc .leg div{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:12.5px}.rptdoc .leg i{width:12px;height:12px;border-radius:50%;display:inline-block}'+
 '.rptdoc .ins{display:grid;grid-template-columns:1fr 1fr;gap:6px 26px;padding:10px 14px}.rptdoc ul{list-style:none;margin:0;padding:0}.rptdoc li{margin:5px 0 5px 22px;position:relative}.rptdoc ul.ok li:before{content:"✓";position:absolute;left:-22px;top:0;width:16px;height:16px;border-radius:50%;background:#1e7a46;color:#fff;font-size:11px;text-align:center;line-height:16px}.rptdoc ul.go li:before{content:"→";position:absolute;left:-22px;top:0;width:16px;height:16px;border-radius:50%;background:#12462f;color:#fff;font-size:11px;text-align:center;line-height:16px}'+
 '.rptdoc .rfoot2{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid #bbb;padding-top:8px;margin-top:6px;font-size:12px}.rptdoc .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:34px}'+
-'@media print{.rptdoc{border:0;border-radius:0;padding:0 0 34px;font-size:10.5px;min-height:272mm}.rptdoc .rt2t th,.rptdoc .rt2t td{padding:4px 8px}.rptdoc .k4v{font-size:22px}.rptdoc .rname{font-size:21px}.rptdoc .note{margin:6px;padding:6px 8px;font-size:11px}.rptdoc .rrow,.rptdoc .kpis4{margin-bottom:9px}.rptdoc li{margin:3px 0 3px 22px}.rptdoc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.rptdoc .rsec,.rptdoc .k4{break-inside:avoid}.rptdoc .wave{position:fixed;bottom:0}}'; document.head.appendChild(st); })();
+'.rptdoc .ybox{border:2.5px solid #e0a800;border-radius:10px;background:#fff3b0;margin-bottom:12px;overflow:hidden;break-inside:avoid;box-shadow:0 2px 6px rgba(224,168,0,.35)}.rptdoc .yh{background:#f5c400;color:#3d2e00;font-weight:800;font-size:15px;letter-spacing:.04em;padding:7px 12px}.rptdoc .yh span{font-weight:600;font-size:11.5px;letter-spacing:0;margin-left:8px}.rptdoc .yb{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 14px}.rptdoc .yt{flex:1;border-collapse:collapse}.rptdoc .yt td{padding:3px 0}.rptdoc .yt .num{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;padding-left:18px}.rptdoc .yv{font-size:30px;font-weight:900;white-space:nowrap;border-left:2px solid #e0a800;padding-left:18px;font-variant-numeric:tabular-nums}.rptdoc .yv small{font-size:15px}'+
+'@media print{.rptdoc .yv{font-size:25px}.rptdoc{border:0;border-radius:0;padding:0 0 34px;font-size:10.5px;min-height:272mm}.rptdoc .rt2t th,.rptdoc .rt2t td{padding:4px 8px}.rptdoc .k4v{font-size:22px}.rptdoc .rname{font-size:21px}.rptdoc .note{margin:6px;padding:6px 8px;font-size:11px}.rptdoc .rrow,.rptdoc .kpis4{margin-bottom:9px}.rptdoc li{margin:3px 0 3px 22px}.rptdoc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.rptdoc .rsec,.rptdoc .k4{break-inside:avoid}.rptdoc .wave{position:fixed;bottom:0}}'; document.head.appendChild(st); })();
 
 /* ================= Guest room: out-of-service card → put back in service / delete the room ================= */
 function roomStaysBlocking(rid){ return S.hotel.stays.filter(s=>s.roomId===rid&&(s.status!=='cancelled'||s.payments.length)); }
