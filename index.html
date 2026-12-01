@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-01.7">
+<meta name="sb-build" content="havigo-2026-12-01.8">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -1426,49 +1426,100 @@ function unpaidLoans(asOf){
   const byDate=(a,b)=>a.date<b.date?-1:1; owed.sort(byDate); owe.sort(byDate);
   return {owed,owe,owedTot:owed.reduce((a,r)=>a+r.bal,0),oweTot:owe.reduce((a,r)=>a+r.bal,0)};
 }
+const RPT_GREEN='#12462f', RPT_COL={Bar:'#1b6b3a',Kitchen:'#ea8a1f',Rooms:'#1f7ad6'};
+function rptIcon(kind,bg){
+  const g={chart:'<rect x="5" y="14" width="4" height="7" fill="#fff"/><rect x="11" y="9" width="4" height="12" fill="#fff"/><rect x="17" y="4" width="4" height="17" fill="#fff"/>',
+    coins:'<ellipse cx="12" cy="8" rx="7" ry="3" fill="#fff"/><path d="M5 8v4c0 1.7 3.1 3 7 3s7-1.3 7-3V8c0 1.7-3.1 3-7 3S5 9.700 5 8z" fill="#fff"/><path d="M5 13v3c0 1.700 3.100 3 7 3s7-1.300 7-3v-3c0 1.700-3.100 3-7 3s-7-1.300-7-3z" fill="#fff"/>',
+    people:'<circle cx="12" cy="8" r="3.500" fill="#fff"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6z" fill="#fff"/><circle cx="5" cy="10" r="2.200" fill="#fff"/><circle cx="19" cy="10" r="2.200" fill="#fff"/>',
+    wallet:'<rect x="3" y="6" width="18" height="13" rx="2.500" fill="#fff"/><rect x="14" y="10.500" width="7" height="4" rx="1.500" fill="'+bg+'"/>',
+    hand:'<path d="M3 12l5-4 4 2 4-2 5 3-5 5-4 1-4-1z" fill="#fff"/>',
+    user:'<circle cx="12" cy="7.500" r="4" fill="#fff"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7z" fill="#fff"/>',
+    bulb:'<circle cx="12" cy="10" r="6" fill="#fff"/><rect x="9" y="17" width="6" height="3" rx="1" fill="#fff"/>'}[kind]||'';
+  return '<span class="ic" style="background:'+bg+'"><svg viewBox="0 0 24 24" width="22" height="22">'+g+'</svg></span>';
+}
+function rptPie(parts){
+  const tot=parts.reduce((a,x)=>a+x.v,0); if(!tot) return ''; const cx=90, cy=90, r=84; let a0=-Math.PI/2, out='';
+  if(parts.length===1) out='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="'+parts[0].c+'"/><text x="'+cx+'" y="'+(cy+6)+'" text-anchor="middle" fill="#fff" font-size="17" font-weight="700">100%</text>';
+  else parts.forEach(x=>{ const a1=a0+2*Math.PI*x.v/tot, big=(a1-a0)>Math.PI?1:0, X=a=>(cx+r*Math.cos(a)).toFixed(2), Y=a=>(cy+r*Math.sin(a)).toFixed(2), m=(a0+a1)/2;
+    out+='<path d="M'+cx+' '+cy+' L'+X(a0)+' '+Y(a0)+' A'+r+' '+r+' 0 '+big+' 1 '+X(a1)+' '+Y(a1)+' Z" fill="'+x.c+'" stroke="#fff" stroke-width="1"/>';
+    if(x.v/tot>=0.08) out+='<text x="'+(cx+r*0.6*Math.cos(m)).toFixed(1)+'" y="'+(cy+r*0.6*Math.sin(m)+6).toFixed(1)+'" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">'+(x.v/tot*100).toFixed(1)+'%</text>'; a0=a1; });
+  return '<svg viewBox="0 0 180 180" width="118" height="118">'+out+'</svg>';
+}
 function reportDocHtml(){
-  const st=S.settings, p=plSummary(repFrom,repTo), a=repAnalytics(), c=plColor(p.balance), u=unpaidLoans(repTo);
-  const R=(k,v,b)=>'<tr><td>'+k+'</td><td class="num">'+(b?'<b>'+v+'</b>':v)+'</td></tr>', money=n=>fmt(n);
-  const head='<div class="lh"><div class="lhname">'+esc(st.name)+'</div><div class="lhsub">'+[st.tin?'TIN: '+esc(st.tin):'',esc(st.address||''),st.phone?'Tel: '+esc(st.phone):'',esc(st.email||'')].filter(Boolean).join(' &nbsp;·&nbsp; ')+'</div></div><div class="lhline"></div>';
-  let n=0; const sec=(title,body)=>body?'<h4>'+(++n)+'. '+title+'</h4>'+body:'';
-  const tab=rows=>rows.length?'<table class="rt"><tbody>'+rows.join('')+'</tbody></table>':'';
-  const only=(pairs)=>pairs.filter(x=>x[1]).map(x=>R(x[0],x[2]||money(x[1])));          // drop zero rows
-  const PMN={cash:'Cash / Bank',momo:'Mobile Money',debt:'On credit (Debt / Loan)',room:'Charged to guest room'};
-  const tbl=(o,cols)=>{ const es=Object.entries(o).filter(([k,v])=>(v.s||0)>0).sort((x,y)=>y[1].s-x[1].s).slice(0,10); return es.length?'<table class="rt"><thead><tr>'+cols.map((x,i)=>'<th'+(i?' class="num"':'')+'>'+x+'</th>').join('')+'</tr></thead><tbody>'+es.map(([k,v])=>'<tr><td>'+esc(k)+'</td><td class="num">'+(v.n!=null?v.n:v.q)+'</td><td class="num">'+money(v.s)+'</td></tr>').join('')+'</tbody></table>':''; };
-  // 1. profit & loss — only the lines that have an amount
-  const any=p.rev||p.exp||p.loans;
-  const plRows=any?only([['Total revenue',p.rev],['Less: Expenses',p.exp,'− '+money(p.exp)],['Less: Loans',p.loans,'− '+money(p.loans)]]).map((r,i)=>i===0&&p.rev?r.replace('<td>Total revenue</td>','<td><b>Total revenue</b></td>'):r).concat(['<tr class="bal" style="color:'+c+';border-top:2px solid #000"><td><b>BALANCE — '+plWord(p.balance)+'</b></td><td class="num"><b>'+(p.balance<0?'− ':'')+money(Math.abs(p.balance))+' RWF</b></td></tr>']):[];
-  const srcRows=only([['Bar',p.d.Bar],['Kitchen',p.d.Kitchen],['Rooms (nights + extras)',p.d.Rooms]]); if(srcRows.length>1) srcRows.push(R('Total',money(p.rev),1));
-  const catEntries=Object.entries(p.byCat).filter(([k,v])=>v>0).sort((x,y)=>y[1]-x[1]); const catRows=catEntries.map(([k,v])=>R(esc(k),money(v))); if(catRows.length>1) catRows.push(R('Total expenses',money(p.exp),1));
-  const loanRows=p.lm.filter(m=>m.amt>0).map(m=>'<tr><td>'+fd(m.date)+' · '+esc(m.who)+' <span class="muted">('+esc(m.src)+')</span></td><td class="num">'+money(m.amt)+'</td></tr>'); if(loanRows.length>1) loanRows.push(R('Total loans paid out',money(p.loans),1));
-  const unp=(rows,tot,label)=>{ if(!rows.length) return ''; return '<h5>'+label+'</h5><table class="rt"><tbody>'+rows.map(r=>'<tr><td>'+esc(r.who)+' <span class="muted">· '+esc(r.ref)+' · '+fd(r.date)+(r.why?' · '+esc(r.why):'')+(r.paid>0?' · repaid '+money(r.paid)+' of '+money(r.amount):'')+'</span></td><td class="num">'+money(r.bal)+'</td></tr>').join('')+(rows.length>1?R('Total',money(tot),1):'')+'</tbody></table>'; };
-  const unpaidBody=unp(u.owed,u.owedTot,'Owed to the business (customers and others who have not paid)')+unp(u.owe,u.oweTot,'Owed by the business (loans received and supplier credit)');
-  const resRows=only([['Orders',a.orders],['Sales',a.sales],['Average order',a.orders?a.sales/a.orders:0],['VAT in sales',a.vat],['Discounts given',a.disc]]).map(r=>r); 
-  const pmRows=only(['momo','cash','debt','room'].map(m=>[PMN[m],a.meth[m]||0]));
-  const restBody=a.orders>0||a.sales>0?tab(resRows)+(pmRows.length?'<h5>Sales by payment method</h5>'+tab(pmRows):'')+(tbl(a.byW,['Waiter','Orders','Sales'])?'<h5>Sales by waiter</h5>'+tbl(a.byW,['Waiter','Orders','Sales']):'')+(tbl(a.byI,['Item','Qty','Sales'])?'<h5>Best sellers</h5>'+tbl(a.byI,['Item','Qty','Sales']):''):'';
-  const accRows=only([['Room revenue',a.roomRev],['Nights sold',a.nights,String(a.nights)],['Extras (laundry…)',a.extraRev],['Arrivals',a.arrivals,String(a.arrivals)]]);
-  const body=sec('Profit &amp; loss position',tab(plRows))+sec('Revenue by source',tab(srcRows))+sec('Expenses by category',tab(catRows))+sec('Loans and transfers paid out',tab(loanRows))+sec('Loans unpaid at '+fd(repTo),unpaidBody)+sec('Restaurant &amp; bar',restBody)+sec('Accommodation',tab(accRows));
-  return '<div class="rptdoc">'+head+'<h3 class="rh">Report: '+rptPeriod()+'</h3>'+(body||'<p class="muted">Nothing was recorded in this period.</p>')+
-    (p.drawings?'<p class="muted">Owner drawings in this period: '+money(p.drawings)+' RWF (not deducted above).</p>':'')+
-    (st.reportBy?'<div class="sig"><div class="sigline"></div><b>'+esc(st.reportBy)+'</b><div>'+esc(st.reportRole||'Manager')+'</div></div>':'')+
-    '<div class="rfoot">Generated by HaviGo · '+fdl(today())+'</div></div>';
+  const st=S.settings, p=plSummary(repFrom,repTo), a=repAnalytics(), u=unpaidLoans(repTo), money=n=>fmt(n), pct=(x,t)=>t?(x/t*100).toFixed(1)+'%':'';
+  const initials=(st.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+  const logo=st.logo?'<img class="logo" src="'+st.logo+'" alt="">':'<span class="logo mono">'+esc(initials)+'</span>';
+  const head='<div class="rh1"><div class="rbrand">'+logo+'<div><div class="rname">'+esc(st.name)+'</div>'+(st.tagline?'<div class="rtag">'+esc(st.tagline)+'</div>':'')+'<div class="rcontact">'+[st.tin?'TIN: '+esc(st.tin):'',esc(st.address||''),st.phone?'Tel: '+esc(st.phone):'',esc(st.email||'')].filter(Boolean).join(' · ')+'</div></div></div>'+
+    '<div class="rtitle">'+rptIcon('chart','rgba(255,255,255,.18)')+'<div><div class="rt1">Management Report</div><div class="rt2">Reporting Period: '+(repFrom===repTo?fd(repFrom)+' '+repFrom.slice(0,4):fd(repFrom)+(repFrom.slice(0,4)!==repTo.slice(0,4)?' '+repFrom.slice(0,4):'')+' – '+fd(repTo)+' '+repTo.slice(0,4))+'</div></div></div></div><div class="rline"></div>';
+  const balC=plColor(p.balance), net=p.balance;
+  const kpis=[]; if(p.rev) kpis.push(['Total Revenue',p.rev,'coins','#1e7a46','#e4f3e6','#12462f']);
+  if(p.rev||p.exp||p.loans) kpis.push([net<0?'Net Loss (Period)':'Net Profit (Period)',Math.abs(net),'chart',net<0?PL_RED:'#1e7a46',net<0?'#fbe6e3':'#e4f3e6',net<0?PL_RED:'#12462f']);
+  if(u.owedTot) kpis.push(['Total Outstanding (Receivables)',u.owedTot,'people','#8a4b1f','#fdeedd','#7a3f12']);
+  if(p.drawings) kpis.push(['Owner Drawings (During Period)',p.drawings,'wallet','#17408f','#e4eefc','#17408f']);
+  const kpiHtml=kpis.length?'<div class="kpis4" style="grid-template-columns:repeat('+kpis.length+',1fr)">'+kpis.map(k=>'<div class="k4" style="background:'+k[4]+'"><div class="k4h">'+rptIcon(k[2],k[3])+'<b>'+k[0]+'</b></div><div class="k4v" style="color:'+k[5]+'">'+money(k[1])+'</div><div class="k4u" style="color:'+k[5]+'">RWF</div></div>').join('')+'</div>':'';
+  // numbered sections, only those with something to show
+  const secs=[]; const add=(title,icon,body)=>{ if(body) secs.push({title,icon,body}); };
+  const parts=[['Bar',p.d.Bar],['Kitchen',p.d.Kitchen],['Rooms & Extras',p.d.Rooms]].map((x,i)=>({n:x[0],v:x[1],c:[RPT_COL.Bar,RPT_COL.Kitchen,RPT_COL.Rooms][i]})).filter(x=>x.v>0);
+  add('Revenue Breakdown','chart',parts.length?'<table class="rt2t"><thead><tr><th>Revenue Source</th><th class="num">Amount (RWF)</th><th class="num">Share</th></tr></thead><tbody>'+parts.map(x=>'<tr><td>'+x.n+'</td><td class="num">'+money(x.v)+'</td><td class="num">'+pct(x.v,p.rev)+'</td></tr>').join('')+'<tr class="rtot"><td>Total Revenue</td><td class="num">'+money(p.rev)+'</td><td class="num">100%</td></tr></tbody></table><div class="pie">'+rptPie(parts)+'<div class="leg">'+parts.map(x=>'<div><i style="background:'+x.c+'"></i>'+x.n+'</div>').join('')+'</div></div>':'');
+  add('Outstanding Customers (Receivables)','people',u.owed.length?'<table class="rt2t"><thead><tr><th>Customer</th><th>Date</th><th class="num">Amount (RWF)</th></tr></thead><tbody>'+u.owed.map(r=>'<tr><td>'+esc(r.who)+'</td><td>'+fd(r.date)+' '+r.date.slice(0,4)+'</td><td class="num">'+money(r.bal)+'</td></tr>').join('')+'<tr class="rtot"><td colspan="2">Total Outstanding</td><td class="num">'+money(u.owedTot)+'</td></tr></tbody></table><div class="note">'+u.owed.length+' customer'+(u.owed.length>1?'s':'')+' owe'+(u.owed.length>1?'':'s')+' us a total of <b>'+money(u.owedTot)+' RWF</b>. Please follow up for timely payment.</div>':'');
+  const dr=S.expenses.filter(e=>e.type==='drawing'&&e.date>=repFrom&&e.date<=repTo).sort((x,y)=>x.date<y.date?-1:1);
+  add('Owner Drawings','user',dr.length?'<table class="rt2t"><thead><tr><th>Description</th><th class="num">Amount (RWF)</th></tr></thead><tbody>'+dr.map(e=>'<tr><td>'+esc(e.desc||'Owner withdrawal')+' <span class="muted">· '+fd(e.date)+'</span></td><td class="num">'+money(e.amount)+'</td></tr>').join('')+(dr.length>1?'<tr class="rtot"><td>Total</td><td class="num">'+money(p.drawings)+'</td></tr>':'')+'</tbody></table><div class="note">Owner drawings are not business expenses and do not reduce profit.</div>':'');
+  add('Amounts We Owe (Payables)','hand',u.owe.length?'<table class="rt2t"><thead><tr><th>Description</th><th class="num">Amount (RWF)</th></tr></thead><tbody>'+u.owe.map(r=>'<tr><td>'+esc(r.who)+(r.why?' <span class="muted">· '+esc(r.why)+'</span>':'')+'</td><td class="num">'+money(r.bal)+'</td></tr>').join('')+(u.owe.length>1?'<tr class="rtot"><td>Total</td><td class="num">'+money(u.oweTot)+'</td></tr>':'')+'</tbody></table><div class="note">Please ensure all supplier bills and obligations are recorded and settled.</div>':'');
+  const catE=Object.entries(p.byCat).filter(([k,v])=>v>0).sort((x,y)=>y[1]-x[1]), lm=p.lm.filter(m=>m.amt>0);
+  add('Expenses and Loans Paid Out','coins',(catE.length||lm.length)?'<table class="rt2t"><thead><tr><th>Description</th><th class="num">Amount (RWF)</th></tr></thead><tbody>'+catE.map(([k,v])=>'<tr><td>Expenses — '+esc(k)+'</td><td class="num">'+money(v)+'</td></tr>').join('')+lm.map(m=>'<tr><td>'+esc(m.who)+' <span class="muted">· '+esc(m.src)+' · '+fd(m.date)+'</span></td><td class="num">'+money(m.amt)+'</td></tr>').join('')+'<tr class="rtot"><td>Total paid out</td><td class="num">'+money(p.exp+p.loans)+'</td></tr></tbody></table>':'');
+  const num=secs.map((x,i)=>'<div class="rsec"><div class="rsh">'+rptIcon(x.icon,'rgba(255,255,255,.2)')+'<b>'+(i+1)+'. '+x.title+'</b></div><div class="rsb">'+x.body+'</div></div>');
+  // the expenses block spans the full width; the others go two per row
+  let rows=''; const full=secs.findIndex(x=>x.title==='Expenses and Loans Paid Out'); const normal=num.filter((_,i)=>i!==full);
+  for(let i=0;i<normal.length;i+=2) rows+='<div class="rrow'+(normal.length-i===1?' one':'')+'">'+normal.slice(i,i+2).join('')+'</div>';
+  if(full>-1) rows+='<div class="rrow one">'+num[full]+'</div>';
+  // key insights
+  const top=parts.slice().sort((x,y)=>y.v-x.v)[0], good=[], act=[];
+  if(p.rev) good.push('Total revenue for this period is <b>'+money(p.rev)+' RWF</b>.');
+  if(top&&parts.length>1) good.push(top.n+' contributes <b>'+pct(top.v,p.rev)+'</b> of total revenue.');
+  if(p.exp) good.push('Expenses paid: <b>'+money(p.exp)+' RWF</b>.');
+  if(p.loans) good.push('Loans and transfers paid out: <b>'+money(p.loans)+' RWF</b>.');
+  if(p.rev||p.exp||p.loans) good.push('The period closed with a '+plWord(net).toLowerCase()+(net?' of <b style="color:'+balC+'">'+money(Math.abs(net))+' RWF</b>':'')+'.');
+  if(u.owedTot) good.push('Outstanding receivables amount to <b>'+money(u.owedTot)+' RWF</b>.');
+  if(p.drawings) good.push('Owner drawings during this period: <b>'+money(p.drawings)+' RWF</b>.');
+  if(u.owedTot) act.push('Follow up customers who owe us ('+money(u.owedTot)+' RWF).');
+  if(u.oweTot) act.push('Settle the amounts we owe ('+money(u.oweTot)+' RWF).');
+  if(net<0) act.push('Review expenses and loans — the period ended in a loss.');
+  if(p.rev||p.exp) act.push('Continue monitoring revenue sources and expenses.');
+  const ins=good.length?'<div class="rsec"><div class="rsh">'+rptIcon('bulb','rgba(255,255,255,.2)')+'<b>'+(secs.length+1)+'. Key Insights &amp; Actions</b></div><div class="rsb ins"><ul class="ok">'+good.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+(act.length?'<ul class="go">'+act.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'')+'</div></div>':'';
+  const foot='<div class="rfoot2"><span>Prepared on: <b>'+fdl(today())+'</b></span><span>Prepared by: <b>'+esc(st.reportBy||'Management')+(st.reportBy&&st.reportRole?', '+esc(st.reportRole):'')+'</b></span><span>Approved by: <u>&nbsp;'.concat('&nbsp;'.repeat(26),'</u></span></div>');
+  const wave='<svg class="wave" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 22 C160 4 300 40 470 20 C610 4 720 8 800 0 L800 40 L0 40 Z" fill="#5fae4c" opacity=".55"/><path d="M0 30 C180 14 320 42 500 28 C640 18 740 20 800 12 L800 40 L0 40 Z" fill="'+RPT_GREEN+'"/></svg>';
+  return '<div class="rptdoc">'+head+(kpis.length?kpiHtml+rows+ins:'<p class="muted" style="text-align:center;margin:30px 0">Nothing was recorded in this period.</p>')+foot+wave+'</div>';
 }
 function reportModal(){
   const st=S.settings, f=(id,l,v,ph,w)=>'<div><label>'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" placeholder="'+ph+'" style="width:'+w+'"></div>';
-  modal('<div class="no-print"><h2 style="margin-top:0">Print / save the report as PDF</h2><div class="row">'+f('rptBy','Signed by (name, optional)',st.reportBy,'Your name','230px')+f('rptRole','Title',st.reportRole||'Manager','Manager','150px')+'</div></div>'+
+  modal('<div class="no-print"><h2 style="margin-top:0">Print / save the report as PDF</h2><div class="row">'+f('rptTag','Tagline under the name',st.tagline,'Restaurant • Bar • Accommodation','260px')+f('rptBy','Prepared by (name)',st.reportBy,'Your name','190px')+f('rptRole','Title',st.reportRole,'Manager','120px')+
+    '<div><label>Logo (optional)</label><input type="file" id="rptLogo" accept="image/*" style="max-width:190px"></div>'+(st.logo?'<button class="sm" data-act="rptLogoDel" style="align-self:end">✕ Remove logo</button>':'')+'</div></div>'+
     '<div id="rptDoc">'+reportDocHtml()+'</div>'+
     '<div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="printReport">🖨 Print / Save as PDF</button></div>');
 }
 function printReport(){
   document.body.classList.remove('print-a4','print-roll'); document.body.classList.add('print-a4');
   let s=document.getElementById('pgStyle'); if(!s){ s=document.createElement('style'); s.id='pgStyle'; document.head.appendChild(s); }
-  s.textContent='@page{size:A4 portrait;margin:14mm}'; window.print();
+  s.textContent='@page{size:A4 portrait;margin:8mm}'; window.print();
 }
 function lastMonthRange(){ const d=new Date(); const a=new Date(d.getFullYear(),d.getMonth()-1,1), b=new Date(d.getFullYear(),d.getMonth(),0); return [dkey(a.getTime()),dkey(b.getTime())]; }
 Object.assign(ACT,{ reportModal, printReport, repLastMonth:()=>{ const r=lastMonthRange(); repFrom=r[0]; repTo=r[1]; render(); } });
-document.addEventListener('input',e=>{ const m={rptBy:'reportBy',rptRole:'reportRole'}[e.target.id]; if(!m) return; S.settings[m]=e.target.value; save(); const d=document.getElementById('rptDoc'); if(d) d.innerHTML=reportDocHtml(); });
-(function(){ const st=document.createElement('style'); st.textContent='.modal:has(.rptdoc){max-width:860px}.rptdoc{font-size:14px;line-height:1.55;color:#111;background:#fff;padding:18px 22px;border:1px solid var(--rule);border-radius:8px}.rptdoc .lhname{font-size:24px;font-weight:800;letter-spacing:.02em}.rptdoc .lhsub{font-size:12.5px;color:#444;margin-top:2px}.rptdoc .lhline{border-top:3px solid #0f3b2e;margin:8px 0 14px}.rptdoc .rdate{text-align:right;margin-bottom:10px}.rptdoc .sig{margin-top:34px;width:260px}.rptdoc .sigline{border-top:1px solid #000;margin-bottom:4px;height:34px}.rptdoc .pgb{border-top:1px dashed #bbb;margin:26px 0}.rptdoc h5{margin:10px 0 2px;font-size:12.5px;color:#444}.rptdoc .muted{color:#777;font-size:12px}.rptdoc h4{margin:16px 0 4px;font-size:14px;border-bottom:1px solid #999;padding-bottom:2px}.rptdoc .rh{margin:0 0 6px;font-size:17px}.rptdoc table.rt{width:100%;border-collapse:collapse}.rptdoc table.rt td,.rptdoc table.rt th{padding:3px 4px;border-bottom:1px solid #e4e4e4;text-align:left}.rptdoc table.rt .num{text-align:right}.rptdoc .rfoot{margin-top:18px;font-size:11px;color:#777;text-align:center}'+
- '@media print{.rptdoc{border:0;padding:0;font-size:11pt}.rptdoc .pgb{page-break-after:always;border:0;margin:0;height:0}.rptdoc table.rt tr,.rptdoc h4{page-break-inside:avoid}.rptdoc h4,.rptdoc h5{page-break-after:avoid}.rptdoc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'; document.head.appendChild(st); })();
+document.addEventListener('input',e=>{ const m={rptBy:'reportBy',rptRole:'reportRole',rptTag:'tagline'}[e.target.id]; if(!m) return; S.settings[m]=e.target.value; save(); const d=document.getElementById('rptDoc'); if(d) d.innerHTML=reportDocHtml(); });
+(function(){ const st=document.createElement('style'); st.textContent=
+'.modal:has(.rptdoc){max-width:900px}.rptdoc{position:relative;font-size:13px;line-height:1.4;color:#111;background:#fff;padding:16px 18px 56px;border:1px solid var(--rule);border-radius:8px;overflow:hidden;font-family:inherit}'+
+'.rptdoc .rh1{display:flex;gap:14px;align-items:center;justify-content:space-between}.rptdoc .rbrand{display:flex;gap:12px;align-items:center;flex:1;min-width:0}.rptdoc .logo{height:62px;max-width:120px;object-fit:contain}.rptdoc .logo.mono{display:flex;align-items:center;justify-content:center;width:62px;border-radius:12px;background:'+RPT_GREEN+';color:#fff;font-weight:800;font-size:24px}'+
+'.rptdoc .rname{font-size:24px;font-weight:800;color:#12462f;letter-spacing:.01em;line-height:1.1}.rptdoc .rtag{font-style:italic;color:#1e7a46;font-size:13px}.rptdoc .rcontact{font-size:11px;color:#555;margin-top:2px}'+
+'.rptdoc .rtitle{display:flex;gap:10px;align-items:center;background:#12462f;color:#fff;border-radius:10px;padding:10px 16px}.rptdoc .rt1{font-size:19px;font-weight:800}.rptdoc .rt2{font-size:11.5px;font-style:italic;font-weight:600;opacity:.95}.rptdoc .rline{border-top:2.5px solid #12462f;margin:10px 0 12px}'+
+'.rptdoc .ic{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;flex:none}'+
+'.rptdoc .kpis4{display:grid;gap:10px;margin-bottom:12px}.rptdoc .k4{border-radius:10px;padding:10px 12px;text-align:center;border:1px solid rgba(0,0,0,.07)}.rptdoc .k4h{display:flex;gap:8px;align-items:center;justify-content:center;font-size:12.5px;line-height:1.15;text-align:left}.rptdoc .k4v{font-size:26px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}.rptdoc .k4u{font-size:15px;font-weight:700}'+
+'.rptdoc .rrow{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}.rptdoc .rrow.one{grid-template-columns:1fr}.rptdoc .rsec{border:1px solid #d8e0d4;border-radius:8px;overflow:hidden;background:#fff;break-inside:avoid}'+
+'.rptdoc .rsh{display:flex;gap:8px;align-items:center;background:#12462f;color:#fff;padding:7px 10px;font-size:15px}.rptdoc .rsh .ic{width:28px;height:28px}.rptdoc .rsh .ic svg{width:18px;height:18px}.rptdoc .rsb{padding:0}'+
+'.rptdoc .rt2t{width:100%;border-collapse:collapse}.rptdoc .rt2t th{background:#e7f1e0;text-align:left;padding:6px 9px;font-size:12.5px;border-bottom:1px solid #c9d6c2}.rptdoc .rt2t td{padding:6px 9px;border-bottom:1px solid #e6e6e6}.rptdoc .rt2t .num{text-align:right;font-variant-numeric:tabular-nums}.rptdoc .rt2t tr.rtot td{background:#e7f1e0;font-weight:800}.rptdoc .muted{color:#777;font-size:11px}'+
+'.rptdoc .note{background:#e4f3e6;margin:8px;border-radius:8px;padding:8px 10px;font-size:12.5px}'+
+'.rptdoc .pie{display:flex;gap:18px;align-items:center;justify-content:center;padding:10px}.rptdoc .leg div{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:12.5px}.rptdoc .leg i{width:12px;height:12px;border-radius:50%;display:inline-block}'+
+'.rptdoc .ins{display:grid;grid-template-columns:1fr 1fr;gap:6px 26px;padding:10px 14px}.rptdoc ul{list-style:none;margin:0;padding:0}.rptdoc li{margin:5px 0 5px 22px;position:relative}.rptdoc ul.ok li:before{content:"✓";position:absolute;left:-22px;top:0;width:16px;height:16px;border-radius:50%;background:#1e7a46;color:#fff;font-size:11px;text-align:center;line-height:16px}.rptdoc ul.go li:before{content:"→";position:absolute;left:-22px;top:0;width:16px;height:16px;border-radius:50%;background:#12462f;color:#fff;font-size:11px;text-align:center;line-height:16px}'+
+'.rptdoc .rfoot2{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid #bbb;padding-top:8px;margin-top:6px;font-size:12px}.rptdoc .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:34px}'+
+'@media print{.rptdoc{border:0;border-radius:0;padding:0 0 34px;font-size:10.5px;min-height:272mm}.rptdoc .rt2t th,.rptdoc .rt2t td{padding:4px 8px}.rptdoc .k4v{font-size:22px}.rptdoc .rname{font-size:21px}.rptdoc .note{margin:6px;padding:6px 8px;font-size:11px}.rptdoc .rrow,.rptdoc .kpis4{margin-bottom:9px}.rptdoc li{margin:3px 0 3px 22px}.rptdoc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.rptdoc .rsec,.rptdoc .k4{break-inside:avoid}.rptdoc .wave{position:fixed;bottom:0}}'; document.head.appendChild(st); })();
 
 /* ================= Guest room: out-of-service card → put back in service / delete the room ================= */
 function roomStaysBlocking(rid){ return S.hotel.stays.filter(s=>s.roomId===rid&&(s.status!=='cancelled'||s.payments.length)); }
@@ -1578,6 +1629,9 @@ Object.assign(ACT,{
 });
 document.addEventListener('input',e=>{ const t=e.target; if(t.classList&&t.classList.contains('dtin')||t.id==='dtNote'){ dtTake(); dtRefresh(); } });
 document.addEventListener('change',e=>{ if(e.target.id==='dtDate'){ if(document.getElementById('dtBar')&&dtDraft) dtTake(); const keep=dtDraft; dailyDate=e.target.value||today(); dtDraft=keep; dtSaved=null; render(); } });
+
+document.addEventListener('change',e=>{ if(e.target.id!=='rptLogo') return; const f=e.target.files[0]; if(!f) return; const fr=new FileReader(); fr.onload=()=>{ const im=new Image(); im.onload=()=>{ const k=Math.min(1,320/Math.max(im.width,im.height)), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); S.settings.logo=c.toDataURL('image/png'); save(); reportModal(); }; im.src=fr.result; }; fr.readAsDataURL(f); });
+Object.assign(ACT,{ rptLogoDel:()=>{ S.settings.logo=''; save(); reportModal(); } });
 
 /* ================= Accounts, roles and shared data (Supabase) ================= */
 const HG_SUPA = (function(){ try{ const o=JSON.parse(localStorage.getItem('havigo.supa')||'null'); if(o&&o.url&&o.key) return o; }catch(e){} return {url:'https://bajgcymbxzigkqrzasxu.supabase.co',key:'sb_publishable_vnblBBBvSpc-S05jVDgJOQ_gyfT3wkG'}; })();
