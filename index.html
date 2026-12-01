@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-01.4">
+<meta name="sb-build" content="havigo-2026-12-01.5">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -673,7 +673,7 @@ window.addEventListener('storage',e=>{
   S=load(); const after=S.orders.reduce((n,o)=>n+o.lines.filter(l=>l.status==='sent').length,0);
   if(after>before && view==='kitchen') beep(); if(!modalOpen()) render();
 });
-setInterval(()=>{ const c=document.getElementById('clock'); if(c) c.textContent=tm(Date.now()); if(!modalOpen() && (view==='floor'||view==='kitchen')) render(); },30000);
+setInterval(()=>{ const c=document.getElementById('clock'); if(c) c.textContent=tm(Date.now()); if(!modalOpen() && (view==='floor'||(view==='kitchen'&&kTab!=='daily'))) render(); },30000);
 
 /* ================= HOTEL: guest rooms, bookings, folios ================= */
 const hroom = id=> S.hotel.rooms.find(r=>r.id===id);
@@ -1489,24 +1489,24 @@ Object.assign(ACT,{
 
 /* ================= Kitchen, Bar & Rooms: the manager types the daily takings ================= */
 const daily = ()=> S.daily || (S.daily=[]);
-let kTab='daily', dailyDate=today();
+let kTab='daily', dailyDate=today(), dtDraft=null, dtSaved=null;
 const dtNum = id=> Math.max(0,Math.round(Number(gv(id))||0));
 const dtOf = d=> daily().find(e=>e.date===d);
 const dtGrand = e=> (e.bar||0)+(e.kitchen||0)+(e.rooms||0);
 const dtPaid = e=> (e.momo||0)+(e.cash||0)+(e.bank||0)+(e.loan||0);
 function dailyFormHtml(){
-  const e=dtOf(dailyDate)||{}, v=k=>e[k]?e[k]:'', inp=(id,k,l,ph)=>'<div><label>'+l+'</label><input id="'+id+'" class="dtin" type="number" min="0" inputmode="numeric" value="'+v(k)+'" placeholder="0" style="width:170px"></div>';
+  const saved=dtOf(dailyDate), e=(dtDraft?dtDraft:(saved||{})), v=k=>e[k]?e[k]:'', inp=(id,k,l,ph)=>'<div><label>'+l+'</label><input id="'+id+'" class="dtin" type="number" min="0" inputmode="numeric" value="'+v(k)+'" placeholder="0" style="width:170px"></div>';
   const list=daily().slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,62);
   const T=k=>list.reduce((a,x)=>a+(x[k]||0),0);
-  return '<div class="panel" style="max-width:760px"><h3 style="margin-top:0">Daily takings — type what was taken in the day</h3>'+
-    '<div class="row"><div><label>Date</label><input id="dtDate" type="date" value="'+dailyDate+'" max="'+addDays(today(),1)+'"></div><div class="muted" style="align-self:end;padding-bottom:8px">'+(dtOf(dailyDate)?'✎ This date already has an entry — you are editing it.':'New entry for this date.')+'</div></div>'+
+  return '<div class="panel" style="max-width:760px">'+(dtSaved?'<div style="background:#e3f4ea;border:1px solid '+PL_GREEN+';border-radius:8px;padding:10px 12px;margin-bottom:10px"><b style="color:'+PL_GREEN+'">✓ Saved for '+fdl(dtSaved.date)+'</b> — sales '+fmt(dtSaved.grand)+' RWF are now in the Reports. <button class="sm primary" data-act="dailyToReports" data-date="'+dtSaved.date+'">📊 See it in Reports</button></div>':'')+'<h3 style="margin-top:0">Daily takings — type what was taken in the day</h3>'+
+    '<div class="row"><div><label>Date</label><input id="dtDate" type="date" value="'+dailyDate+'" max="'+addDays(today(),1)+'"></div><div class="muted" style="align-self:end;padding-bottom:8px">'+(saved?(dtDraft&&dtDraft.fromDate!==dailyDate?'<b style="color:'+PL_RED+'">⚠ This date already has an entry — saving will replace it with what you typed.</b>':'✎ This date already has an entry — you are editing it.'):'New entry for this date.')+'</div></div>'+
     '<h4 style="margin:14px 0 4px">Sales</h4><div class="row">'+inp('dtBar','bar','Amount from Bar')+inp('dtKit','kitchen','Amount from Kitchen')+inp('dtRoom','rooms','Amount from Rooms')+'</div>'+
     '<div class="row" style="margin-top:8px;justify-content:space-between;border-top:2px solid var(--ink);padding-top:6px"><b>GRAND TOTAL (sales)</b><b id="dtGrand" style="font-size:20px">'+fmt(dtGrand(e))+'</b></div>'+
     '<h4 style="margin:14px 0 4px">How it was received</h4><div class="row">'+inp('dtMomo','momo','Amount in Mobile Money')+inp('dtCash','cash','Amount in Cash')+inp('dtBank','bank','Amount in Cheque / Bank')+inp('dtLoan','loan','Amount on loan (with loaners)')+'</div>'+
     '<div class="row" style="margin-top:8px;justify-content:space-between;border-top:2px solid var(--ink);padding-top:6px"><b>TOTAL (received + on loan)</b><b id="dtTotal" style="font-size:20px">'+fmt(dtPaid(e))+'</b></div>'+
     '<div id="dtDiff" style="margin-top:6px">'+dtDiffHtml(dtGrand(e),dtPaid(e))+'</div>'+
     '<div style="margin-top:10px"><label>Note (optional)</label><input id="dtNote" value="'+esc(e.note||'')+'" style="width:100%" placeholder="e.g. wedding party in the hall"></div>'+
-    '<div class="acts" style="justify-content:flex-start;flex-wrap:wrap"><button class="primary" data-act="dailySave">'+(dtOf(dailyDate)?'Save changes':'Save this day')+'</button>'+(dtOf(dailyDate)?'<button class="danger" data-act="dailyDel" data-id="'+dtOf(dailyDate).id+'">✕ Delete this day</button>':'')+'<button data-act="dailyClear">Clear</button></div>'+
+    '<div class="acts" style="justify-content:flex-start;flex-wrap:wrap"><button class="primary" data-act="dailySave">'+(saved?'Save changes':'Save this day')+'</button>'+(saved?'<button class="danger" data-act="dailyDel" data-id="'+saved.id+'">✕ Delete this day</button>':'')+'<button data-act="dailyClear">Clear</button></div>'+
     '<p class="muted" style="font-size:12.5px;margin:6px 0 0">These amounts are added to the Reports (revenue, cash book, profit &amp; loss) together with any orders recorded in HaviGo. If a sale was already recorded as an order, do not type it here again.</p></div>'+
     '<h3>Entries already recorded</h3><div class="panel" style="overflow-x:auto"><table><thead><tr><th>Date</th><th class="num">Bar</th><th class="num">Kitchen</th><th class="num">Rooms</th><th class="num">Grand total</th><th class="num">Momo</th><th class="num">Cash</th><th class="num">Cheque/Bank</th><th class="num">Loan</th><th class="num">Total</th><th></th></tr></thead><tbody>'+
     (list.map(x=>'<tr><td>'+fdl(x.date)+(x.note?'<br><span class="muted" style="font-size:12px">'+esc(x.note)+'</span>':'')+'</td><td class="num">'+fmt(x.bar||0)+'</td><td class="num">'+fmt(x.kitchen||0)+'</td><td class="num">'+fmt(x.rooms||0)+'</td><td class="num"><b>'+fmt(dtGrand(x))+'</b></td><td class="num">'+fmt(x.momo||0)+'</td><td class="num">'+fmt(x.cash||0)+'</td><td class="num">'+fmt(x.bank||0)+'</td><td class="num">'+fmt(x.loan||0)+'</td><td class="num"><b>'+fmt(dtPaid(x))+'</b></td><td style="white-space:nowrap"><button class="sm" data-act="dailyEdit" data-date="'+x.date+'">✎ Edit</button> <button class="sm danger" data-act="dailyDel" data-id="'+x.id+'">✕ Delete</button></td></tr>').join('')||'<tr><td colspan="11" class="muted">Nothing typed yet.</td></tr>')+
@@ -1519,7 +1519,7 @@ function dailySaveGo(){
   const e={bar:dtNum('dtBar'),kitchen:dtNum('dtKit'),rooms:dtNum('dtRoom'),momo:dtNum('dtMomo'),cash:dtNum('dtCash'),bank:dtNum('dtBank'),loan:dtNum('dtLoan'),note:gv('dtNote').trim()};
   if(dtGrand(e)===0&&dtPaid(e)===0){ toast('Type at least one amount'); return; }
   let x=dtOf(date); if(x) Object.assign(x,e); else daily().push(Object.assign({id:uid(),date},e));
-  dailyDate=date; save(); render(); toast('Saved for '+fdl(date));
+  dailyDate=date; dtDraft=null; dtSaved={date,grand:dtGrand(e)}; save(); render(); toast('Saved for '+fdl(date));
 }
 function delDailyGo(id){ const x=daily().find(e=>e.id===id); if(!x) return; needMgr(()=>{ if(!confirm('Delete the daily takings of '+fdl(x.date)+'?')) return; S.daily=daily().filter(e=>e.id!==id); save(); render(); toast('Deleted'); }); }
 function drillDailySection(field){
@@ -1531,12 +1531,14 @@ function drillDailySection(field){
   return '<div class="row" style="margin-bottom:12px"><div class="tabs" style="margin:0"><button data-act="kTab" data-id="daily" class="'+(kTab==='daily'?'on':'')+'">Daily takings</button><button data-act="kTab" data-id="live" class="'+(kTab==='live'?'on':'')+'">Live orders (kitchen &amp; bar)</button></div></div>'+(kTab==='daily'?dailyFormHtml():vk());
 }; }
 Object.assign(ACT,{
-  kTab:d=>{ kTab=d.id; render(); }, dailySave:()=>dailySaveGo(), dailyDel:d=>delDailyGo(d.id), dailyClear:()=>{ const x=dtOf(dailyDate); if(x){ dailyDate=today(); } render(); document.querySelectorAll('.dtin').forEach(i=>{ i.value=''; }); const n=document.getElementById('dtNote'); if(n) n.value=''; dtRefresh(); },
-  dailyEdit:d=>{ dailyDate=d.date; render(); window.scrollTo(0,0); },
-  drillEditDaily:d=>{ const x=daily().find(e=>e.id===d.id); if(!x) return; closeModal(); dailyDate=x.date; kTab='daily'; view='kitchen'; render(); window.scrollTo(0,0); }
+  kTab:d=>{ kTab=d.id; render(); }, dailySave:()=>dailySaveGo(), dailyDel:d=>delDailyGo(d.id), dailyClear:()=>{ dtDraft=null; dtSaved=null; render(); document.querySelectorAll('.dtin').forEach(i=>{ i.value=''; }); const n=document.getElementById('dtNote'); if(n) n.value=''; dtRefresh(); },
+  dailyToReports:d=>{ repFrom=repTo=d.date; view='reports'; render(); window.scrollTo(0,0); },
+  dailyEdit:d=>{ dailyDate=d.date; dtDraft=null; dtSaved=null; render(); window.scrollTo(0,0); },
+  drillEditDaily:d=>{ const x=daily().find(e=>e.id===d.id); if(!x) return; closeModal(); dailyDate=x.date; dtDraft=null; dtSaved=null; kTab='daily'; view='kitchen'; render(); window.scrollTo(0,0); }
 });
-document.addEventListener('input',e=>{ if(e.target.classList&&e.target.classList.contains('dtin')) dtRefresh(); });
-document.addEventListener('change',e=>{ if(e.target.id==='dtDate'){ dailyDate=e.target.value||today(); render(); } });
+function dtTake(){ dtDraft={fromDate:dailyDate,bar:dtNum('dtBar'),kitchen:dtNum('dtKit'),rooms:dtNum('dtRoom'),momo:dtNum('dtMomo'),cash:dtNum('dtCash'),bank:dtNum('dtBank'),loan:dtNum('dtLoan'),note:gv('dtNote')}; dtSaved=null; }
+document.addEventListener('input',e=>{ const t=e.target; if(t.classList&&t.classList.contains('dtin')||t.id==='dtNote'){ dtTake(); dtRefresh(); } });
+document.addEventListener('change',e=>{ if(e.target.id==='dtDate'){ if(document.getElementById('dtBar')&&(dtDraft)) dtTake(); const keep=dtDraft; dailyDate=e.target.value||today(); dtDraft=keep; dtSaved=null; render(); } });
 
 /* ================= Accounts, roles and shared data (Supabase) ================= */
 const HG_SUPA = (function(){ try{ const o=JSON.parse(localStorage.getItem('havigo.supa')||'null'); if(o&&o.url&&o.key) return o; }catch(e){} return {url:'https://bajgcymbxzigkqrzasxu.supabase.co',key:'sb_publishable_vnblBBBvSpc-S05jVDgJOQ_gyfT3wkG'}; })();
