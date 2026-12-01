@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-01.14">
+<meta name="sb-build" content="havigo-2026-12-01.20">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -49,6 +49,17 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--green)}
 #top nav{display:flex;gap:4px;flex:1;flex-wrap:wrap}
 #top nav button{background:transparent;border:0;color:#fff;opacity:.8;padding:8px 14px;border-radius:8px}
 #top nav button.on{background:rgba(255,255,255,.18);opacity:1;font-weight:600}
+@media (max-width:700px){
+#top{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px 8px;padding:8px 10px}
+#top .brand{grid-column:1;grid-row:1}
+#top #acctChip{grid-column:2;grid-row:1}
+#top #clock{grid-column:3;grid-row:1;font-size:13px;opacity:.85}
+#top nav{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px}
+#top nav button{display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;min-height:44px;padding:6px 8px;font-size:14px;line-height:1.2;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.07);opacity:1;border-radius:10px;white-space:normal}
+#top nav button.on{background:#fff;color:var(--green);border-color:#fff}
+#top nav button.on .chip{border-color:var(--green)!important;color:var(--green)!important}
+}
+.tabpick{display:flex;flex-wrap:wrap;gap:4px 12px}.tabpick label{display:flex;align-items:center;gap:5px;font-size:13px;text-transform:none;letter-spacing:0;color:var(--ink);white-space:nowrap;margin:0}.tabpick input{width:auto;margin:0}
 #top select{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.35)}
 #top select option{color:#000}
 #clock{font-variant-numeric:tabular-nums;opacity:.85}
@@ -391,7 +402,9 @@ function payAdd(){
   if(t2.due<=0){
     o.status='paid'; o.paidAt=Date.now(); o.billRequested=false; save();
     if(rec.change) toast('Change to give: '+fmt(rec.change)+' RWF');
-    view='floor'; curOrder=null; render(); receiptModal(o.id);
+    const nx=o.groupId?S.orders.find(x=>x.status==='open'&&x.groupId===o.groupId&&x!==o):null;
+    if(nx){ curOrder=nx.id; view='order'; } else { view='floor'; curOrder=null; }
+    render(); receiptModal(o.id);
   } else { save(); payModal(); toast('Payment added — '+fmt(t2.due)+' still to pay'); }
 }
 
@@ -431,7 +444,7 @@ function todayOrdersHtml(){
 function receiptHtml(o){
   const t=totals(o), st=S.settings, w=waiter(o.waiterId);
   return '<div class="receipt"><div class="big-title">RECEIPT</div>'+bizHeader()+'<hr>'+
-    '<div class="r"><span>Order #'+o.no+'</span><span>'+new Date(o.paidAt||o.createdAt).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+'</span></div>'+
+    '<div class="r"><span>Order #'+o.no+(o.billNo?' · Bill '+o.billNo+(o.payer?' ('+esc(o.payer)+')':''):'')+'</span><span>'+new Date(o.paidAt||o.createdAt).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+'</span></div>'+
     '<div>'+esc(orderLabel(o))+' · Waiter: '+esc(w?w.name:'—')+(o.guests?' · Guests: '+esc(o.guests):'')+'</div><hr>'+
     liveLines(o).map(l=>'<div class="r"><span>'+l.qty+' × '+esc(l.name)+'</span><span>'+fmt(l.qty*l.price)+'</span></div>'+(l.note?'<div style="padding-left:14px;font-size:11px">'+esc(l.note)+'</div>':'')).join('')+'<hr>'+
     '<div class="r"><span>Subtotal</span><span>'+fmt(t.sub)+'</span></div>'+
@@ -455,7 +468,8 @@ function receiptModal(oid){ const o=order(oid); if(!o) return; modal('<div class
 
 /* ================= views ================= */
 function renderTop(){
-  const tabs0=[['front','Front desk'],['floor','Restaurant'],['kitchen','Kitchen, Bar & Rooms'],['expenses','Expenses'],['debts','Debts & Loans'],['reports','Reports'],['setup','Setup']]; const tabs=isMgr()?tabs0:(waiterTab()==='daily'?[['kitchen','Daily takings']]:waiterTab()==='kitchen'?[['kitchen','Live orders (kitchen & bar)']]:tabs0.filter(t=>t[0]===waiterTab()));
+  const tabs0=[['front','Front desk'],['floor','Restaurant'],['kitchen','Kitchen, Bar & Rooms'],['expenses','Expenses'],['debts','Debts & Loans'],['reports','Reports'],['setup','Setup']]; const kName=()=>hasTab('daily')&&hasTab('kitchen')?'Daily takings & Live orders':hasTab('daily')?'Daily takings':'Live orders (kitchen & bar)';
+  const tabs=isMgr()?tabs0:myViews().map(v=>[v,v==='kitchen'?kName():(tabs0.find(t=>t[0]===v)||[v,v])[1]]).filter(t=>t[0]!=='stay'&&t[0]!=='order');
   const readyCount = S.orders.filter(o=>o.status==='open').reduce((n,o)=>n+o.lines.filter(l=>l.status==='sent'||l.status==='preparing').length,0);
   document.getElementById('top').innerHTML=
     '<div class="brand">HaviGo<small>Eat. Stay. Explore.</small></div>'+
@@ -472,8 +486,9 @@ function render(){
 /* ---- floor ---- */
 function tableState(t){
   const o=openOrderAt(t.id); if(!o) return {cls:'',o:null};
-  const ready=o.lines.some(l=>l.status==='ready');
-  return {cls: ready?'ready':(o.billRequested?'bill':'occ'), o, ready};
+  const os=S.orders.filter(x=>x.status==='open'&&x.tableId===t.id);
+  const ready=os.some(x=>x.lines.some(l=>l.status==='ready')), bill=os.some(x=>x.billRequested);
+  return {cls: ready?'ready':(bill?'bill':'occ'), o, ready, bill, os};
 }
 function viewFloor(){
   const rooms=S.rooms;
@@ -483,15 +498,15 @@ function viewFloor(){
   const take=open.filter(o=>!o.tableId);
   const byRoom = roomTab==='all' ? rooms : rooms.filter(r=>r.id===roomTab);
   let h='<div class="tabs"><button data-act="roomTab" data-id="all" class="'+(roomTab==='all'?'on':'')+'">All areas<span class="cnt">'+open.filter(o=>o.tableId).length+' open</span></button>'+
-    rooms.map(r=>'<button data-act="roomTab" data-id="'+r.id+'" class="'+(roomTab===r.id?'on':'')+'">'+esc(r.name)+'<span class="cnt">'+countRoom(r.id)+'/'+S.tables.filter(t=>t.roomId===r.id).length+'</span></button>').join('')+'</div>'+
+    rooms.map(r=>'<button data-act="roomTab" data-id="'+r.id+'" class="'+(roomTab===r.id?'on':'')+'">'+esc(r.name)+'<span class="cnt">'+countRoom(r.id)+'/'+S.tables.filter(t=>t.roomId===r.id).length+'</span></button>').join('')+'<button data-act="recallModal" style="margin-left:auto" title="Find an old bill by its order number">🧾 Recall bill by order number</button></div>'+
     '<div class="legend"><span><i style="background:var(--free)"></i>Free</span><span><i style="background:var(--occ)"></i>Open order</span><span><i style="background:var(--ready)"></i>Food/drinks ready to serve</span><span><i style="background:var(--bill)"></i>Bill requested</span></div>';
   byRoom.forEach(r=>{
     const ts=S.tables.filter(t=>t.roomId===r.id); if(!ts.length) return;
     h+='<h3>'+esc(r.name)+'</h3><div class="grid">'+ts.map(t=>{
-      const s=tableState(t), o=s.o, tt=o&&totals(o), w=o&&waiter(o.waiterId);
+      const s=tableState(t), o=s.o, tt=o&&{total:s.os.reduce((a,x)=>a+totals(x).total,0)}, w=o&&waiter(o.waiterId);
       return '<button class="tcard '+s.cls+'" data-act="openTable" data-id="'+t.id+'"><span class="nm">'+esc(t.name)+'</span><span class="seats">'+t.seats+' seats'+(o&&w?' · '+esc(w.name):'')+'</span>'+
-        (o?'<span class="amt">'+fmt(tt.total)+' RWF</span><span class="el">'+ago(o.createdAt)+'</span>':'<span class="el">Free</span>')+
-        (s.ready?'<span class="tag">READY</span>':(o&&o.billRequested?'<span class="tag b">BILL</span>':''))+'</button>';
+        (o?'<span class="amt">'+fmt(tt.total)+' RWF'+(s.os.length>1?' · '+s.os.length+' bills':'')+'</span><span class="el">'+ago(o.createdAt)+'</span>':'<span class="el">Free</span>')+
+        (s.ready?'<span class="tag">READY</span>':(o&&s.bill?'<span class="tag b">BILL</span>':''))+'</button>';
     }).join('')+'</div>';
   });
   if(!S.tables.length) h+='<div class="empty">No tables yet. Go to Setup → Dining areas & tables.</div>';
@@ -514,23 +529,33 @@ function viewOrder(){
     '<div class="items">'+its.map(i=>{ const c=cat(i.catId); const used=o.lines.filter(l=>l.itemId===i.id&&l.status==='new').reduce((s,l)=>s+l.qty,0); const left_=i.stock-used; const out=i.track&&left_<=0;
       return '<button class="ibtn" data-act="addItem" data-id="'+i.id+'" '+(out||o.status!=='open'?'disabled':'')+'><span class="st '+(c?c.station:'')+'" title="'+(c?c.station:'')+'"></span><b>'+esc(i.name)+'</b><span class="pr">'+fmt(i.price)+'</span>'+(i.track?'<span class="stock '+(left_<=5?'low':'')+'">'+(out?'Out of stock':left_+' left')+'</span>':'')+'</button>'; }).join('')+
     (its.length?'':'<div class="empty" style="grid-column:1/-1">No items found.</div>')+'</div></div>';
-  const lines=o.lines.length? o.lines.map(l=>{
-    const chip = l.status==='new'?'':'<span class="chip '+l.status+'">'+({sent:'sent to '+l.station.toLowerCase(),preparing:'preparing',ready:'READY',served:'served',void:'cancelled'})[l.status]+'</span>';
+  const stTxt=l=>({sent:'sent to '+l.station.toLowerCase(),preparing:'preparing',ready:'READY',served:'served',void:'cancelled'})[l.status]||'';
+  const ctlOf=l=>{ if(l.status==='new') return '<button class="sm" data-act="lineQty" data-id="'+l.id+'" data-d="-1">−</button><button class="sm" data-act="lineQty" data-id="'+l.id+'" data-d="1">+</button><button class="sm" data-act="lineNote" data-id="'+l.id+'">✎ Note</button><button class="sm danger" data-act="lineVoid" data-id="'+l.id+'">✕</button>';
+    if(l.status==='ready') return '<button class="sm primary" data-act="serveLine" data-id="'+l.id+'">Mark served</button><button class="sm danger" data-act="lineVoid" data-id="'+l.id+'">Cancel</button>';
+    if(l.status!=='void') return '<button class="sm danger" data-act="lineVoid" data-id="'+l.id+'">Cancel item</button>'; return ''; };
+  /* the same item (same price and note) is ONE row; its parts (new / sent / ready …) are listed under it */
+  const groups=[]; o.lines.forEach(l=>{ if(l.status==='void'){ groups.push({v:true,ls:[l]}); return; } const k=l.itemId+'|'+l.price+'|'+(l.note||''); let g=groups.find(x=>!x.v&&x.k===k); if(!g){ g={k,ls:[]}; groups.push(g); } g.ls.push(l); });
+  const lines=groups.length? groups.map(g=>{
+    const l=g.ls[0], qty=g.ls.reduce((a,x)=>a+x.qty,0), amt=g.ls.reduce((a,x)=>a+x.qty*x.price,0), one=g.ls.length===1;
+    const chips=one?(l.status==='new'?'':'<span class="chip '+l.status+'">'+stTxt(l)+'</span>'):g.ls.map(x=>'<span class="chip '+(x.status==='new'?'':x.status)+'">'+x.qty+' '+(x.status==='new'?'new':stTxt(x))+'</span>').join('');
     let ctl='';
-    if(l.status==='new') ctl='<button class="sm" data-act="lineQty" data-id="'+l.id+'" data-d="-1">−</button><button class="sm" data-act="lineQty" data-id="'+l.id+'" data-d="1">+</button><button class="sm" data-act="lineNote" data-id="'+l.id+'">✎ Note</button><button class="sm danger" data-act="lineVoid" data-id="'+l.id+'">✕</button>';
-    else if(l.status==='ready') ctl='<button class="sm primary" data-act="serveLine" data-id="'+l.id+'">Mark served</button><button class="sm danger" data-act="lineVoid" data-id="'+l.id+'">Cancel</button>';
-    else if(l.status!=='void') ctl='<button class="sm danger" data-act="lineVoid" data-id="'+l.id+'">Cancel item</button>';
-    return '<div class="line '+(l.status==='void'?'void':'')+'"><div class="q">'+l.qty+'×</div><div><div class="nm">'+esc(l.name)+chip+'</div>'+(l.note?'<div class="nt">“'+esc(l.note)+'”</div>':'')+(l.voidReason?'<div class="nt">'+esc(l.voidReason)+'</div>':'')+(o.status==='open'?'<div class="ctl">'+ctl+'</div>':'')+'</div><div class="num">'+fmt(l.qty*l.price)+'</div></div>';
+    if(o.status==='open'){
+      if(one){ ctl=ctlOf(l)+(l.status!=='new'&&l.status!=='void'?'<button class="sm" data-act="addItem" data-id="'+l.itemId+'" title="Add one more">+1</button>':''); }
+      else ctl=g.ls.map(x=>'<div class="ctl" style="margin:2px 0;align-items:center"><span class="muted" style="min-width:110px;font-size:12.5px">'+x.qty+'× '+(x.status==='new'?'new':stTxt(x))+'</span>'+ctlOf(x)+'</div>').join('')+(g.ls.some(x=>x.status==='new')?'':'<div class="ctl"><button class="sm" data-act="addItem" data-id="'+l.itemId+'">+1</button></div>');
+    }
+    return '<div class="line '+(l.status==='void'?'void':'')+'"><div class="q">'+qty+'×</div><div><div class="nm">'+esc(l.name)+chips+'</div>'+(l.note?'<div class="nt">“'+esc(l.note)+'”</div>':'')+(l.voidReason?'<div class="nt">'+esc(l.voidReason)+'</div>':'')+(o.status==='open'&&ctl?(one?'<div class="ctl">'+ctl+'</div>':ctl):'')+'</div><div class="num">'+fmt(amt)+'</div></div>';
   }).join('') : '<div class="empty">Tap items on the left to add them.</div>';
+  const bills=o.groupId?S.orders.filter(x=>x.status==='open'&&x.groupId===o.groupId).sort((x,y)=>(x.billNo||0)-(y.billNo||0)):[];
   const w=waiter(o.waiterId);
-  const right='<div class="panel" style="position:sticky;top:70px"><div class="row" style="justify-content:space-between;margin-bottom:8px"><div><h2 style="margin:0">'+esc(orderLabel(o))+'</h2><div class="muted">Order #'+o.no+' · '+esc(w?w.name:'')+' · opened '+tm(o.createdAt)+'</div></div><button data-act="back">← Floor</button></div>'+
+  const right='<div class="panel" style="position:sticky;top:70px"><div class="row" style="justify-content:space-between;margin-bottom:8px"><div><h2 style="margin:0">'+esc(orderLabel(o))+'</h2><div class="muted">Order #'+o.no+(o.billNo?' · <b>Bill '+o.billNo+(o.payer?' — '+esc(o.payer):'')+'</b>':'')+' · '+esc(w?w.name:'')+' · opened '+tm(o.createdAt)+'</div></div><button data-act="back">← Floor</button></div>'+
+    (bills.length>1?'<div class="row" style="margin-bottom:8px">'+bills.map(b=>'<button class="'+(b.id===o.id?'primary':'')+'" data-act="openOrder" data-id="'+b.id+'">Bill '+b.billNo+(b.payer?' · '+esc(b.payer):'')+' · '+fmt(totals(b).total)+'</button>').join('')+'</div>':'')+
     '<div class="row" style="margin-bottom:6px"><div><label>Waiter (assigned by the manager)</label><select id="orderWaiter" '+(isMgr()?'':'disabled ')+'style="min-width:150px;'+(o.waiterId?'':'border-color:#c0392b;')+'"><option value="">— choose —</option>'+S.waiters.map(x=>'<option value="'+x.id+'" '+(x.id===o.waiterId?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div><div><label>Guests</label><input id="guests" type="number" min="0" value="'+esc(o.guests)+'" style="width:80px"></div>'+
     '<button data-act="moveModal" '+(o.tableId?'':'disabled')+'>Move table</button><button data-act="toggleBill" class="'+(o.billRequested?'primary':'')+'">'+(o.billRequested?'Bill requested ✓':'Request bill')+'</button></div>'+
     (readyN?'<div class="row" style="margin:6px 0"><button class="primary" data-act="serveAll">'+readyN+' item(s) ready — mark all served</button></div>':'')+
     '<div>'+lines+'</div>'+
     '<div class="tot"><span>Subtotal</span><span>'+fmt(t.sub)+'</span>'+(t.disc?'<span>Discount</span><span>−'+fmt(t.disc)+'</span>':'')+(S.settings.vatIncl?'':'<span>VAT '+S.settings.vatPct+'%</span><span>'+fmt(t.vat)+'</span>')+'<span class="big">Total</span><span class="big">'+fmt(t.total)+' RWF</span>'+(S.settings.vatIncl?'<span class="muted">incl. VAT '+S.settings.vatPct+'%</span><span class="muted">'+fmt(t.vat)+'</span>':'')+(t.paid?'<span>Paid</span><span>'+fmt(t.paid)+'</span><span><b>Still to pay</b></span><span><b>'+fmt(t.due)+'</b></span>':'')+'</div>'+
     '<div class="row" style="margin-top:14px"><button class="primary" data-act="send" '+(fresh.length?'':'disabled')+' style="flex:1">Send '+(fresh.length?'to '+stationsNew.join(' & ')+' ('+fresh.length+')':'(nothing new)')+'</button></div>'+
-    '<div class="row" style="margin-top:8px"><button data-act="discountModal">Discount</button><button class="primary" data-act="payModal" style="flex:1" '+(liveLines(o).length?'':'disabled')+'>Pay '+fmt(t.due)+'</button></div>'+
+    '<div class="row" style="margin-top:8px"><button data-act="discountModal">Discount</button><button data-act="splitModal" '+(liveLines(o).length&&!o.payments.length&&o.status==='open'?'':'disabled')+'>✂ Split bill</button><button class="primary" data-act="payModal" style="flex:1" '+(liveLines(o).length?'':'disabled')+'>Pay '+fmt(t.due)+'</button></div>'+
     '<div class="row" style="margin-top:8px"><button class="ghost danger sm" data-act="cancelOrder">Cancel whole order</button></div></div>';
   return '<div class="order">'+left+right+'</div>';
 }
@@ -609,12 +634,12 @@ function viewSetup(){
       '<div class="panel"><h3 style="margin-top:0">Items & stock</h3><table><thead><tr><th>Item</th><th style="width:170px">Category</th><th style="width:110px">Price</th><th style="width:70px">Track stock</th><th style="width:100px">In stock</th><th style="width:150px"></th></tr></thead><tbody>'+
       S.items.map(i=>'<tr><td><input '+bind('item',i.id,'name')+' value="'+esc(i.name)+'"></td><td><select '+bind('item',i.id,'catId')+'>'+S.cats.map(c=>'<option value="'+c.id+'" '+(c.id===i.catId?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></td><td><input type="number" min="0" '+bind('item',i.id,'price','num')+' value="'+i.price+'"></td><td style="text-align:center"><input type="checkbox" '+bind('item',i.id,'track','bool')+' '+(i.track?'checked':'')+' style="width:auto"></td><td><input type="number" min="0" '+bind('item',i.id,'stock','num')+' value="'+i.stock+'" '+(i.track?'':'disabled')+'></td><td style="white-space:nowrap"><button class="sm" data-act="recvStock" data-id="'+i.id+'" '+(i.track?'':'disabled')+'>+ Receive</button> <button class="sm danger" data-act="delItem" data-id="'+i.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addItemRow">+ Add item</button></div></div>';
   } else if(setupTab==='waiters'){
-    const tabOpts=w=>'<option value="">— no access yet —</option>'+Object.keys(TAB_NAMES).map(k=>'<option value="'+k+'" '+(w.tab===k?'selected':'')+'>'+esc(TAB_NAMES[k])+'</option>').join('');
-    h+='<div class="panel"><p class="muted" style="margin-top:0">Everyone signs in with the same email and password, then chooses his name and types his PIN. The <b>manager</b> sees everything. Each <b>waiter</b> sees only the one tab you give him here, can record in it, and cannot change anything else.</p><table><thead><tr><th>Name</th><th style="width:250px">Tab he can use</th><th style="width:210px">PIN</th><th style="width:70px"></th></tr></thead><tbody>'+
+    const tabOpts=w=>'<div class="tabpick">'+Object.keys(TAB_NAMES).map(k=>'<label><input type="checkbox" data-act="wTabToggle" data-id="'+w.id+'" data-k="'+k+'" '+(wTabs(w).includes(k)?'checked':'')+'> '+esc(TAB_NAMES[k])+'</label>').join('')+(wTabs(w).length?'':'<span class="muted" style="font-size:12px">tick one or more tabs</span>')+'</div>';
+    h+='<div class="panel"><p class="muted" style="margin-top:0">Everyone signs in with the same email and password, then chooses his name and types his PIN. The <b>manager</b> sees everything. Each <b>waiter</b> sees only the tabs you tick for him here (one or several), can record in them, and cannot change anything else.</p><table><thead><tr><th>Name</th><th style="width:300px">Tabs he can use</th><th style="width:210px">PIN</th><th style="width:70px"></th></tr></thead><tbody>'+
       S.waiters.map(w=>w.manager?'<tr style="background:#f3efe2"><td><input '+bind('waiter',w.id,'name')+' value="'+esc(w.name)+'"> <span class="chip">manager</span></td><td class="muted">Everything</td><td style="white-space:nowrap">'+(S.settings.managerPin?'<b>●●●●</b> ':'<span class="muted">not set</span> ')+'<button class="sm" data-act="pinModal">'+(S.settings.managerPin?'Change':'Set')+' PIN</button></td><td></td></tr>'
-      :'<tr><td><input '+bind('waiter',w.id,'name')+' value="'+esc(w.name)+'"></td><td><select '+bind('waiter',w.id,'tab')+'>'+tabOpts(w)+'</select></td><td style="white-space:nowrap">'+(w.pin?'<b>'+esc(w.pin)+'</b> ':'<span class="muted">not set</span> ')+'<button class="sm" data-act="waiterPin" data-id="'+w.id+'">'+(w.pin?'Change':'Create')+' PIN</button></td><td><button class="sm danger" data-act="delWaiter" data-id="'+w.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addWaiter">+ Waiter</button></div>'+
+      :'<tr><td><input '+bind('waiter',w.id,'name')+' value="'+esc(w.name)+'"></td><td>'+tabOpts(w)+'</td><td style="white-space:nowrap">'+(w.pin?'<b>'+esc(w.pin)+'</b> ':'<span class="muted">not set</span> ')+'<button class="sm" data-act="waiterPin" data-id="'+w.id+'">'+(w.pin?'Change':'Create')+' PIN</button></td><td><button class="sm danger" data-act="delWaiter" data-id="'+w.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addWaiter">+ Waiter</button></div>'+
       '<div class="row" style="margin-top:14px"><div><label>Lock the app after (minutes without touching it, 0 = never)</label><input '+bind('setting','s','lockMin','num')+' type="number" min="0" value="'+(S.settings.lockMin===undefined?15:S.settings.lockMin)+'" style="width:100px"></div></div>'+
-      '<p class="muted" style="font-size:12.5px">A waiter cannot sign in until he has both a PIN and a tab. The PIN is shown here so you can tell it to him.</p></div>';
+      '<p class="muted" style="font-size:12.5px">A waiter cannot sign in until he has a PIN and at least one tab. The PIN is shown here so you can tell it to him.</p></div>';
   } else if(setupTab==='business'){
     const st=S.settings; const f=(k,l,t,w)=>'<div><label>'+l+'</label><input '+bind('setting','s',k,t||'str')+' value="'+esc(st[k])+'" style="width:'+(w||'260px')+'"></div>';
     h+='<div class="panel"><p class="muted" style="margin-top:0">These details are printed at the top of every receipt, bill, debt and loan receipt.</p><div class="row">'+f('name','Business name (real name)','str','300px')+f('tin','TIN number','str','180px')+f('phone','Phone')+'</div><div class="row" style="margin-top:12px">'+f('address','Address','str','380px')+f('email','Email','str','260px')+'</div><div class="row" style="margin-top:12px">'+f('vatPct','VAT %','num','90px')+f('tourismPct','Tourism levy % on room nights','num','110px')+
@@ -649,7 +674,8 @@ const ACT={
   addItemRow:()=>{ if(!S.cats.length){ toast('Add a category first'); return; } S.items.unshift({id:uid(),catId:S.cats[0].id,name:'New item',price:0,track:false,stock:0}); save(); render(); },
   delItem:d=>{ if(!confirm('Delete this item from the menu?')) return; S.items=S.items.filter(i=>i.id!==d.id); save(); render(); },
   recvStock:d=>{ const n=Number(prompt('Quantity received:','24')); if(n>0){ item(d.id).stock+=n; save(); render(); toast('Stock updated'); } },
-  addWaiter:()=>{ const n=prompt('Waiter name:'); if(n&&n.trim()){ S.waiters.push({id:uid(),name:n.trim(),pin:'',tab:''}); save(); render(); } },
+  addWaiter:()=>{ const n=prompt('Waiter name:'); if(n&&n.trim()){ S.waiters.push({id:uid(),name:n.trim(),pin:'',tab:'',tabs:[]}); save(); render(); } },
+  wTabToggle:d=>{ const w=S.waiters.find(x=>x.id===d.id); if(!w||w.manager) return; const a=wTabs(w), i=a.indexOf(d.k); if(i>=0) a.splice(i,1); else a.push(d.k); w.tabs=Object.keys(TAB_NAMES).filter(k=>a.includes(k)); w.tab=w.tabs[0]||''; save(); render(); },
   delWaiter:d=>{ if((waiter(d.id)||{}).manager){ toast('The manager cannot be removed'); return; } if(S.waiters.filter(w=>!w.manager).length<2){ toast('Keep at least one waiter'); return; } S.waiters=S.waiters.filter(w=>w.id!==d.id); if(S.waiter===d.id) S.waiter=S.waiters[0].id; save(); render(); },
   exportJson:()=>download('havigo_backup_'+dkey(Date.now())+'.json',JSON.stringify(S),'application/json'),
   resetDemo:()=>{ if(confirm('Replace EVERYTHING with fresh demo data?')){ S=seed(); save(); view='floor'; render(); } },
@@ -754,7 +780,7 @@ function viewFront(){
     if(q) list=list.filter(s=>(s.guest.name+' '+(s.guest.phone||'')+' '+(s.guest.company||'')+' '+((hroom(s.roomId)||{}).no||'')+' '+stayNo(s)).toLowerCase().includes(q));
     list.sort((a,b)=>a.checkIn.localeCompare(b.checkIn));
     h+='<div class="row" style="margin-bottom:8px"><div class="tabs" style="margin:0">'+[['upcoming','Upcoming'],['inhouse','In house'],['history','Past'],['all','All']].map(([k,n])=>'<button data-act="resFilter" data-id="'+k+'" class="'+(resFilter===k?'on':'')+'">'+n+'</button>').join('')+'</div><input id="resSearch" placeholder="Search guest, phone, room…" value="'+esc(resSearch)+'" style="min-width:240px"></div>'+
-     '<div class="panel"><table><thead><tr><th>Folio</th><th>Guest</th><th>Room</th><th>Check-in</th><th>Check-out</th><th>Nights</th><th>Status</th><th class="num">Balance</th><th></th></tr></thead><tbody>'+(list.map(s=>{ const f=folio(s); return '<tr data-act="openStay" data-id="'+s.id+'" style="cursor:pointer"><td>'+stayNo(s)+'</td><td><b>'+esc(s.guest.name)+'</b><br><span class="muted">'+esc(s.guest.phone||'')+'</span></td><td>'+esc((hroom(s.roomId)||{}).no||'?')+'</td><td>'+fd(s.checkIn)+'</td><td>'+fd(s.checkOut)+'</td><td>'+nightsBetween(s.checkIn,s.checkOut)+'</td><td>'+({booked:'Booked',in:'Checked in',out:'Checked out',cancelled:'Cancelled'})[s.status]+'</td><td class="num">'+fmt(f.due)+'</td><td style="white-space:nowrap">'+(s.status==='cancelled'?'<button class="sm" data-act="restoreStay" data-id="'+s.id+'">↺ Restore</button> ':'')+'<button class="sm danger" data-act="deleteStay" data-id="'+s.id+'">✕ Delete</button></td></tr>'; }).join('')||'<tr><td colspan="9" class="empty">Nothing here.</td></tr>')+'</tbody></table></div>';
+     '<div class="panel"><table><thead><tr><th>Folio</th><th>Guest</th><th>Room</th><th>Check-in</th><th>Check-out</th><th>Nights</th><th>Status</th><th class="num">Balance</th><th></th></tr></thead><tbody>'+(list.map(s=>{ const f=folio(s); return '<tr data-act="openStay" data-id="'+s.id+'" style="cursor:pointer"><td>'+stayNo(s)+'</td><td><b>'+esc(s.guest.name)+'</b><br><span class="muted">'+esc(s.guest.phone||'')+(s.guest.email?' · '+esc(s.guest.email):'')+'</span></td><td>'+esc((hroom(s.roomId)||{}).no||'?')+'</td><td>'+fd(s.checkIn)+'</td><td>'+fd(s.checkOut)+'</td><td>'+nightsBetween(s.checkIn,s.checkOut)+'</td><td>'+({booked:'Booked',in:'Checked in',out:'Checked out',cancelled:'Cancelled'})[s.status]+'</td><td class="num">'+fmt(f.due)+'</td><td style="white-space:nowrap">'+(s.status==='cancelled'?'<button class="sm" data-act="restoreStay" data-id="'+s.id+'">↺ Restore</button> ':'')+(s.status!=='cancelled'?'<button class="sm" data-act="resLetter" data-id="'+s.id+'" title="Reservation confirmation letter">📄 Letter</button> ':'')+'<button class="sm danger" data-act="deleteStay" data-id="'+s.id+'">✕ Delete</button></td></tr>'; }).join('')||'<tr><td colspan="9" class="empty">Nothing here.</td></tr>')+'</tbody></table></div>';
   } else {
     h+='<div class="panel"><table><thead><tr><th>Room</th><th>Type</th><th>Today</th><th>Housekeeping</th></tr></thead><tbody>'+states.map(x=>'<tr><td><b>'+esc(x.r.no)+'</b></td><td>'+esc(x.r.type)+'</td><td>'+({vacant:'Vacant',occupied:'Occupied — '+esc((x.inn||{guest:{}}).guest.name||''),arriving:'Arriving — '+esc((x.arr||{guest:{}}).guest.name||''),dirty:'Vacant',maint:'Out of service'})[x.st]+'</td><td><select data-e="hroom|'+x.r.id+'|hk|str"><option value="clean" '+(x.r.hk==='clean'?'selected':'')+'>Clean</option><option value="dirty" '+(x.r.hk==='dirty'?'selected':'')+'>Needs cleaning</option><option value="maint" '+(x.r.hk==='maint'?'selected':'')+'>Out of service</option></select></td></tr>').join('')+'</tbody></table></div>'+
      '<p class="muted">A room is marked "Needs cleaning" automatically when a guest checks out.</p>';
@@ -769,7 +795,7 @@ function bookingModal(pre){
   const rooms=freeRooms(ci,co);
   const rid=pre.roomId&&rooms.some(r=>r.id===pre.roomId)?pre.roomId:(rooms[0]||{}).id;
   const r0=hroom(rid);
-  modal('<h2>New booking</h2><div class="row"><div style="flex:2;min-width:200px"><label>Guest name</label><input id="bkName" style="width:100%" placeholder="Full name"></div><div style="flex:1;min-width:140px"><label>Phone</label><input id="bkPhone" style="width:100%"></div></div>'+
+  modal('<h2>New booking</h2><div class="row"><div style="flex:2;min-width:200px"><label>Guest name</label><input id="bkName" style="width:100%" placeholder="Full name"></div><div style="flex:1;min-width:140px"><label>Phone</label><input id="bkPhone" style="width:100%"></div><div style="flex:2;min-width:200px"><label>Email</label><input id="bkEmail" type="email" style="width:100%" placeholder="guest@example.com"></div></div>'+
    '<div class="row" style="margin-top:8px"><div style="flex:1;min-width:150px"><label>ID / passport no.</label><input id="bkId" style="width:100%"></div><div style="flex:1;min-width:150px"><label>Nationality</label><input id="bkNat" style="width:100%" value="Rwandan"></div><div style="flex:1;min-width:150px"><label>Company (optional)</label><input id="bkCo" style="width:100%"></div></div>'+
    '<div class="row" style="margin-top:8px"><div><label>Check-in</label><input type="date" id="bkIn" value="'+ci+'"></div><div><label>Check-out</label><input type="date" id="bkOut" value="'+co+'"></div><div><label>Adults</label><input type="number" id="bkAd" min="1" value="1" style="width:70px"></div><div><label>Children</label><input type="number" id="bkCh" min="0" value="0" style="width:70px"></div></div>'+
    '<div class="row" style="margin-top:8px"><div style="flex:1;min-width:220px"><label>Room</label><select id="bkRoom" style="width:100%">'+bkRoomOptions(rooms,rid)+'</select></div><div><label>Rate per night</label><input type="number" id="bkRate" min="0" value="'+(r0?r0.rate:0)+'" style="width:130px"></div></div>'+
@@ -791,7 +817,7 @@ function saveBooking(){
   const name=v('bkName'); if(!name){ toast('Enter the guest name'); return; }
   const ci=v('bkIn'), co=v('bkOut'), rid=v('bkRoom'); if(!ci||!co||co<=ci){ toast('Check-out must be after check-in'); return; }
   if(!rid||!roomFree(rid,ci,co)){ toast('That room is not free on these dates'); return; }
-  const s={id:uid(),no:++S.counters.stay,roomId:rid,guest:{name,phone:v('bkPhone'),idNo:v('bkId'),nationality:v('bkNat'),company:v('bkCo')},adults:Number(v('bkAd'))||1,children:Number(v('bkCh'))||0,
+  const s={id:uid(),no:++S.counters.stay,roomId:rid,guest:{name,phone:v('bkPhone'),email:v('bkEmail'),idNo:v('bkId'),nationality:v('bkNat'),company:v('bkCo')},adults:Number(v('bkAd'))||1,children:Number(v('bkCh'))||0,
     checkIn:ci,checkOut:co,rate:Math.round(Number(v('bkRate'))||0),status:'booked',notes:v('bkNote'),createdAt:Date.now(),charges:[],payments:[]};
   S.hotel.stays.push(s); save(); const now=document.getElementById('bkNow').checked; closeModal();
   stayId=s.id; view='stay'; if(now) doCheckIn(s.id); else { render(); toast('Booking saved — '+stayNo(s)); }
@@ -867,12 +893,12 @@ function viewStay(){
   const stTxt={booked:'Booked',in:'Checked in',out:'Checked out',cancelled:'Cancelled'}[s.status];
   const ch=s.charges.slice().sort((a,b)=>a.date.localeCompare(b.date)||0);
   return '<div class="order"><div class="panel"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">'+esc(s.guest.name)+'</h2><div class="muted">'+stayNo(s)+' · '+stTxt+'</div></div><button data-act="backFront">← Front desk</button></div>'+
-    '<table style="margin-top:10px"><tbody>'+[['Room',esc(r.no)+' — '+esc(r.type)],['Check-in',fdl(s.checkIn)],['Check-out',fdl(s.checkOut)],['Nights',n],['Rate / night',fmt(s.rate)+' RWF'],['Guests',s.adults+' adult(s)'+(s.children?', '+s.children+' child(ren)':'')],['Phone',esc(s.guest.phone||'—')],['ID / passport',esc(s.guest.idNo||'—')],['Nationality',esc(s.guest.nationality||'—')],['Company',esc(s.guest.company||'—')],['Notes',esc(s.notes||'—')]].map(([k,v])=>'<tr><td class="muted" style="width:130px">'+k+'</td><td>'+v+'</td></tr>').join('')+'</tbody></table>'+
+    '<table style="margin-top:10px"><tbody>'+[['Room',esc(r.no)+' — '+esc(r.type)],['Check-in',fdl(s.checkIn)],['Check-out',fdl(s.checkOut)],['Nights',n],['Rate / night',fmt(s.rate)+' RWF'],['Guests',s.adults+' adult(s)'+(s.children?', '+s.children+' child(ren)':'')],['Phone',esc(s.guest.phone||'—')],['Email',esc(s.guest.email||'—')],['Email',esc(s.guest.email||'—')],['ID / passport',esc(s.guest.idNo||'—')],['Nationality',esc(s.guest.nationality||'—')],['Company',esc(s.guest.company||'—')],['Notes',esc(s.notes||'—')]].map(([k,v])=>'<tr><td class="muted" style="width:130px">'+k+'</td><td>'+v+'</td></tr>').join('')+'</tbody></table>'+
     '<div class="row" style="margin-top:14px">'+
       (s.status==='booked'?'<button class="primary" data-act="checkIn" data-id="'+s.id+'">Check in</button><button data-act="extend" data-id="'+s.id+'">Change dates</button><button data-act="roomChange" data-id="'+s.id+'">Change room</button><button class="danger" data-act="cancelStay" data-id="'+s.id+'">Cancel booking</button>':'')+
       (s.status==='in'?'<button class="primary" data-act="checkOut" data-id="'+s.id+'">Check out</button><button data-act="extend" data-id="'+s.id+'">Extend / shorten</button><button data-act="roomChange" data-id="'+s.id+'">Change room</button>':'')+
       (s.status==='out'?'<button data-act="undoCheckOut" data-id="'+s.id+'">↺ Undo check-out</button>':'')+(s.status==='cancelled'?'<button class="primary" data-act="restoreStay" data-id="'+s.id+'">↺ Restore booking</button><span class="muted">Cancelled — its room charges are not counted in the reports.</span>':'')+'</div>'+
-    '<div class="row" style="margin-top:8px"><button data-act="editGuest" data-id="'+s.id+'">✎ Edit guest details</button><button class="danger" data-act="deleteStay" data-id="'+s.id+'">🗑 Delete this booking</button></div></div>'+
+    '<div class="row" style="margin-top:8px">'+(s.status!=='cancelled'?'<button class="primary" data-act="resLetter" data-id="'+s.id+'">📄 Reservation confirmation letter</button>':'')+'<button data-act="editGuest" data-id="'+s.id+'">✎ Edit guest details</button><button class="danger" data-act="deleteStay" data-id="'+s.id+'">🗑 Delete this booking</button></div></div>'+
     '<div class="panel" style="position:sticky;top:70px"><h2 style="margin-top:0">Guest bill (folio)</h2><div>'+(ch.map(c=>'<div class="line '+(c.void?'void':'')+'" style="grid-template-columns:62px 1fr auto"><div class="muted" style="font-size:12px">'+fd(c.date)+'</div><div class="nm">'+esc(c.desc)+(c.kind==='rest'?'<span class="chip">restaurant</span>':'')+(!c.void&&c.kind!=='rest'?' <button class="sm ghost" data-act="editCharge" data-id="'+s.id+'" data-c="'+c.id+'" title="Edit">✎</button> <button class="sm ghost" data-act="voidCharge" data-id="'+s.id+'" data-c="'+c.id+'" title="Remove">✕</button>':'')+'</div><div class="num">'+fmt(c.amount)+'</div></div>').join('')||'<div class="empty">No charges yet. Nights are added when the guest checks in.</div>')+'</div>'+
     '<div class="tot">'+(f.room?'<span>Room nights</span><span>'+fmt(f.room)+'</span>':'')+(f.extra?'<span>Extras</span><span>'+fmt(f.extra)+'</span>':'')+(S.settings.vatIncl?'':(f.vat?'<span>VAT '+S.settings.vatPct+'%</span><span>'+fmt(f.vat)+'</span>':''))+(f.rest?'<span>Restaurant & bar</span><span>'+fmt(f.rest)+'</span>':'')+(f.tour?'<span>Tourism levy '+S.settings.tourismPct+'%</span><span>'+fmt(f.tour)+'</span>':'')+
       '<span class="big">Total</span><span class="big">'+fmt(f.total)+' RWF</span>'+(S.settings.vatIncl&&f.vat?'<span class="muted">incl. VAT on room/extras</span><span class="muted">'+fmt(f.vat)+'</span>':'')+
@@ -1374,7 +1400,7 @@ function delPay(id,pid){
 }
 function editGuestModal(id){
   const s=stay(id); if(!s) return; const g=s.guest, v=x=>esc(x==null?'':x);
-  modal('<h2>Guest details — '+stayNo(s)+'</h2><div class="row"><div style="flex:2;min-width:220px"><label>Guest name</label><input id="egName" value="'+v(g.name)+'" style="width:100%"></div><div><label>Phone</label><input id="egPhone" value="'+v(g.phone)+'"></div></div>'+
+  modal('<h2>Guest details — '+stayNo(s)+'</h2><div class="row"><div style="flex:2;min-width:220px"><label>Guest name</label><input id="egName" value="'+v(g.name)+'" style="width:100%"></div><div><label>Phone</label><input id="egPhone" value="'+v(g.phone)+'"></div><div style="flex:2;min-width:220px"><label>Email</label><input id="egEmail" type="email" value="'+v(g.email)+'" style="width:100%"></div></div>'+
     '<div class="row" style="margin-top:8px"><div><label>ID / passport</label><input id="egId" value="'+v(g.idNo)+'"></div><div><label>Nationality</label><input id="egNat" value="'+v(g.nationality)+'"></div><div><label>Company</label><input id="egCo" value="'+v(g.company)+'"></div></div>'+
     '<div class="row" style="margin-top:8px"><div><label>Adults</label><input id="egAd" type="number" min="1" value="'+s.adults+'" style="width:80px"></div><div><label>Children</label><input id="egCh" type="number" min="0" value="'+(s.children||0)+'" style="width:80px"></div><div><label>Rate / night</label><input id="egRate" type="number" min="0" value="'+s.rate+'" style="width:140px"></div></div>'+
     '<div style="margin-top:8px"><label>Notes</label><input id="egNote" value="'+v(s.notes)+'" style="width:100%"></div>'+
@@ -1385,7 +1411,7 @@ function saveGuest(id){
   const s=stay(id); if(!s) return; const name=gv('egName').trim(); if(!name){ toast('Enter the guest name'); return; }
   const rate=Math.round(Number(gv('egRate'))||0);
   needMgr(()=>{
-    Object.assign(s.guest,{name,phone:gv('egPhone').trim(),idNo:gv('egId').trim(),nationality:gv('egNat').trim(),company:gv('egCo').trim()});
+    Object.assign(s.guest,{name,phone:gv('egPhone').trim(),email:gv('egEmail').trim(),idNo:gv('egId').trim(),nationality:gv('egNat').trim(),company:gv('egCo').trim()});
     s.adults=Math.max(1,Number(gv('egAd'))||1); s.children=Math.max(0,Number(gv('egCh'))||0); s.notes=gv('egNote').trim();
     if(rate>0&&rate!==s.rate){ if(confirm('Apply the new rate '+fmt(rate)+' to all room nights already on the bill?')) s.charges.forEach(c=>{ if(c.kind==='room'&&!c.void) c.amount=rate; }); s.rate=rate; }
     save(); closeModal(); render(); toast('Guest details saved');
@@ -1570,7 +1596,8 @@ function reportDocHtml(){
   const wave='<svg class="wave" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 22 C160 4 300 40 470 20 C610 4 720 8 800 0 L800 40 L0 40 Z" fill="#5fae4c" opacity=".55"/><path d="M0 30 C180 14 320 42 500 28 C640 18 740 20 800 12 L800 40 L0 40 Z" fill="'+RPT_GREEN+'"/></svg>';
   return '<div class="rptdoc">'+head+(kpis.length?kpiHtml+ybox+rows+ins:'<p class="muted" style="text-align:center;margin:30px 0">Nothing was recorded in this period.</p>')+foot+wave+'</div>';
 }
-function reportModal(){
+let logoBack=null;
+function reportModal(){ logoBack=null;
   const st=S.settings, f=(id,l,v,ph,w)=>'<div><label>'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" placeholder="'+ph+'" style="width:'+w+'"></div>';
   modal('<div class="no-print"><h2 style="margin-top:0">Print / save the report as PDF</h2><div class="row">'+f('rptTag','Tagline under the name',st.tagline,'Restaurant • Bar • Accommodation','260px')+f('rptBy','Prepared by (name)',st.reportBy,'Your name','190px')+f('rptRole','Title',st.reportRole,'Manager','120px')+
     '<div><label>Logo (optional)</label><input type="file" id="rptLogo" accept="image/*" style="max-width:190px"></div>'+(st.logo?'<button class="sm" data-act="rptLogoDel" style="align-self:end">✕ Remove logo</button>':'')+'</div></div>'+
@@ -1624,7 +1651,10 @@ Object.assign(ACT,{
 
 /* ================= Kitchen, Bar & Rooms: the manager types the daily takings ================= */
 const daily = ()=> S.daily || (S.daily=[]);
-let kTab='daily', dailyDate=today(), dtDraft=null, dtSaved=null;
+let kTab='daily', dailyDate=today(), dtDraft=null, dtSaved=null, dtLock=false, dtFresh=false;   // dtFresh: after a save the form comes back blank, ready for the next entry
+const dtByName = ()=>{ const u=curUser(); return u?u.name:(gv('dtBy')||'').trim(); };
+const dtWhen = ts=> new Date(ts).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const dtBadge = x=> x.by?'<br><span class="muted" style="font-size:12px">Saved by <b>'+esc(x.by)+'</b>'+(x.at?' · '+dtWhen(x.at):'')+'</span>'+(x.editedBy?'<br><span class="muted" style="font-size:12px">✎ changed by '+esc(x.editedBy)+(x.editedAt?' · '+dtWhen(x.editedAt):'')+'</span>':''):'<br><span class="muted" style="font-size:12px">Saved by —</span>';
 const dtNum = id=> Math.max(0,Math.round(Number(gv(id))||0));
 const dtOf = d=> daily().find(e=>e.date===d);
 const dtGrand = e=> (e.bar||0)+(e.kitchen||0)+(e.rooms||0);
@@ -1634,35 +1664,35 @@ const dtRowsOf = e=> (e.loans&&e.loans.length)?e.loans.map(r=>Object.assign({},r
 function dtLoanLabel(x){ return (x.loans||[]).filter(r=>r.amount>0).map(r=>esc(r.name)+': '+fmt(r.amount)).join(', '); }
 function dtRowHtml(r){
   const l=r.loanId&&loan(r.loanId), locked=!!(l&&!l.void&&l.repayments.length);
-  return '<div class="row dtl" data-rid="'+r.id+'" data-loan="'+esc(r.loanId||'')+'" style="margin-bottom:6px;align-items:end"><div><label>Person who owes</label><input class="dtin dtl-n" list="dtPeople" value="'+esc(r.name||'')+'" placeholder="Name" style="width:230px"'+(locked?' readonly':'')+'></div><div><label>Amount</label><input class="dtin dtl-a" type="number" min="0" inputmode="numeric" value="'+(r.amount||'')+'" placeholder="0" style="width:150px"></div>'+
-    (locked?'<span class="muted" style="padding-bottom:8px">already repaid '+fmt(loanPaid(l))+' — see Debts &amp; Loans</span>':'<button class="sm danger" data-act="dtRowDel" data-rid="'+r.id+'" style="margin-bottom:4px">✕</button>')+'</div>';
+  return '<div class="row dtl" data-rid="'+r.id+'" data-loan="'+esc(r.loanId||'')+'" style="margin-bottom:6px;align-items:end"><div><label>Person who owes</label><input class="dtin dtl-n" list="dtPeople" value="'+esc(r.name||'')+'" placeholder="Name" style="width:230px"'+(locked||dtLock?' readonly':'')+'></div><div><label>Amount</label><input class="dtin dtl-a" type="number" min="0" inputmode="numeric" value="'+(r.amount||'')+'" placeholder="0" style="width:150px"'+(dtLock?' readonly':'')+'></div>'+
+    (dtLock?'':locked?'<span class="muted" style="padding-bottom:8px">already repaid '+fmt(loanPaid(l))+' — see Debts &amp; Loans</span>':'<button class="sm danger" data-act="dtRowDel" data-rid="'+r.id+'" style="margin-bottom:4px">✕</button>')+'</div>';
 }
 function dailyFormHtml(){
-  const saved=dtOf(dailyDate), e=(dtDraft?dtDraft:(saved||{})), rows=dtDraft?dtDraft.loans:dtRowsOf(e), v=k=>e[k]?e[k]:'', inp=(id,k,l)=>'<div><label>'+l+'</label><input id="'+id+'" class="dtin" type="number" min="0" inputmode="numeric" value="'+v(k)+'" placeholder="0" style="width:170px"></div>';
+  const real=dtOf(dailyDate), saved=dtFresh?null:real, blocked=!!(dtFresh&&real); dtLock=!!(saved&&!isMgr()); const e=(dtLock?saved:(dtDraft?dtDraft:(saved||{}))), rows=(dtDraft&&!dtLock)?dtDraft.loans:dtRowsOf(e), v=k=>e[k]?e[k]:'', inp=(id,k,l)=>'<div><label>'+l+'</label><input id="'+id+'" class="dtin" type="number" min="0" inputmode="numeric" value="'+v(k)+'" placeholder="0" style="width:170px"'+(dtLock?' readonly':'')+'></div>';
   const eNow=Object.assign({},e,{loans:rows}), list=daily().filter(x=>isMgr()||x.date>=addDays(today(),-2)).sort((a,b)=>a.date<b.date?1:-1).slice(0,62);
   const T=k=>list.reduce((a,x)=>a+(x[k]||0),0), TL=list.reduce((a,x)=>a+dtLoanSum(x),0);
   return '<div class="panel" style="max-width:760px">'+(dtSaved?'<div style="background:#e3f4ea;border:1px solid '+PL_GREEN+';border-radius:8px;padding:10px 12px;margin-bottom:10px"><b style="color:'+PL_GREEN+'">✓ Saved for '+fdl(dtSaved.date)+'</b> — sales '+fmt(dtSaved.grand)+' RWF are now in the Reports. <button class="sm primary" data-act="dailyToReports" data-date="'+dtSaved.date+'">📊 See it in Reports</button></div>':'')+'<h3 style="margin-top:0">Daily takings — type what was taken in the day</h3>'+
-    '<div class="row"><div><label>Date</label><input id="dtDate" type="date" value="'+dailyDate+'" max="'+addDays(today(),1)+'"></div><div class="muted" style="align-self:end;padding-bottom:8px">'+(saved?(dtDraft&&dtDraft.fromDate!==dailyDate?'<b style="color:'+PL_RED+'">⚠ This date already has an entry — saving will replace it with what you typed.</b>':'✎ This date already has an entry — you are editing it.'):'New entry for this date.')+'</div></div>'+
-    '<h4 style="margin:14px 0 4px">Sales</h4><div class="row">'+inp('dtBar','bar','Amount from Bar')+inp('dtKit','kitchen','Amount from Kitchen')+inp('dtRoom','rooms','Amount from Rooms')+'</div>'+
+    '<div class="row"><div><label>Date</label><input id="dtDate" type="date" value="'+dailyDate+'" max="'+addDays(today(),1)+'"></div><div class="muted" style="align-self:end;padding-bottom:8px">'+(blocked&&dtSaved?'Form cleared — choose a date for the next entry.':blocked&&dtSaved?'Form cleared — choose a date for the next entry.':blocked?'<b style="color:'+PL_RED+'">⚠ This date is already recorded (saved'+(real.by?' by '+esc(real.by):'')+'). Choose another date'+(isMgr()?', or press Edit in the list below to change it':'')+'.</b>':dtLock?'<b style="color:'+PL_RED+'">🔒 Closed — saved'+(saved.by?' by '+esc(saved.by):'')+'. Only the manager can change it.</b>':saved?(dtDraft&&dtDraft.fromDate!==dailyDate?'<b style="color:'+PL_RED+'">⚠ This date already has an entry — saving will replace it with what you typed.</b>':'✎ This date already has an entry — you are editing it.'):'New entry for this date.')+'</div></div>'+
+    (curUser()?'<div class="muted" style="margin-top:6px">Saved by: <b>'+esc(curUser().name)+'</b> — recorded automatically from the PIN used to unlock this device.</div>':(dtLock?'':'<div class="row"><div><label>Saved by (type your name)</label><input id="dtBy" class="dtin" value="'+esc((dtDraft&&dtDraft.by!=null?dtDraft.by:((saved&&saved.by)||'')))+'" placeholder="Name of the person typing" style="width:260px"></div></div>'))+'<h4 style="margin:14px 0 4px">Sales</h4><div class="row">'+inp('dtBar','bar','Amount from Bar')+inp('dtKit','kitchen','Amount from Kitchen')+inp('dtRoom','rooms','Amount from Rooms')+'</div>'+
     '<div class="row" style="margin-top:8px;justify-content:space-between;border-top:2px solid var(--ink);padding-top:6px"><b>GRAND TOTAL (sales)</b><b id="dtGrand" style="font-size:20px">'+fmt(dtGrand(e))+'</b></div>'+
     '<h4 style="margin:14px 0 4px">How it was received</h4><div class="row">'+inp('dtMomo','momo','Amount in Mobile Money')+inp('dtCash','cash','Amount in Cash')+inp('dtPos','pos','Amount in POS (card)')+inp('dtBank','bank','Amount in Cheque / Bank')+'</div>'+
     '<h4 style="margin:14px 0 4px;color:'+PL_RED+'">Loan — who owes it</h4><div id="dtRows">'+rows.map(dtRowHtml).join('')+'</div>'+
     '<datalist id="dtPeople">'+S.customers.map(c=>'<option value="'+esc(c.name)+'">').join('')+'</datalist>'+
-    '<div class="row" style="align-items:center"><button class="sm" data-act="dtRowAdd">+ Add a person</button><span class="muted" style="font-size:12.5px">One or several people. Each one gets a debt in Debts &amp; Loans, with a receipt and repayments.</span></div>'+
+    (dtLock?'':'<div class="row" style="align-items:center"><button class="sm" data-act="dtRowAdd">+ Add a person</button><span class="muted" style="font-size:12.5px">One or several people. Each one gets a debt in Debts &amp; Loans, with a receipt and repayments.</span></div>')+
     '<div class="row" style="margin-top:6px;justify-content:space-between"><span>Amount on loan</span><b id="dtLoanTot">'+fmt(dtLoanSum(eNow))+'</b></div>'+
     '<div class="row" style="margin-top:8px;justify-content:space-between;border-top:2px solid var(--ink);padding-top:6px"><b>TOTAL (received + on loan)</b><b id="dtTotal" style="font-size:20px">'+fmt(dtPaid(eNow))+'</b></div>'+
     '<div id="dtDiff" style="margin-top:6px">'+dtDiffHtml(dtGrand(e),dtPaid(eNow))+'</div>'+
-    '<div style="margin-top:10px"><label>Note (optional)</label><input id="dtNote" value="'+esc(e.note||'')+'" style="width:100%" placeholder="e.g. wedding party in the hall"></div>'+
-    '<div class="acts" style="justify-content:flex-start;flex-wrap:wrap"><button class="primary" data-act="dailySave">'+(saved?'Save changes':'Save this day')+'</button>'+(saved&&isMgr()?'<button class="danger" data-act="dailyDel" data-id="'+saved.id+'">✕ Delete this day</button>':'')+'<button data-act="dailyClear">Clear</button></div>'+
+    '<div style="margin-top:10px"><label>Note (optional)</label><input id="dtNote" value="'+esc(e.note||'')+'" style="width:100%"'+(dtLock?' readonly':'')+' placeholder="e.g. wedding party in the hall"></div>'+
+    '<div class="acts" style="justify-content:flex-start;flex-wrap:wrap">'+(dtLock||blocked?'':'<button class="primary" data-act="dailySave">'+(saved?'Save changes':'Save this day')+'</button>')+(saved&&isMgr()?'<button class="danger" data-act="dailyDel" data-id="'+saved.id+'">✕ Delete this day</button>':'')+(dtLock?'':'<button data-act="dailyClear">Clear</button>')+'</div>'+
     '<p class="muted" style="font-size:12.5px;margin:6px 0 0">These amounts are added to the Reports (revenue, cash book, profit &amp; loss) together with any orders recorded in HaviGo. If a sale was already recorded as an order, do not type it here again.</p></div>'+
     '<h3>Entries already recorded</h3><div class="panel" style="overflow-x:auto"><table><thead><tr><th>Date</th><th class="num">Bar</th><th class="num">Kitchen</th><th class="num">Rooms</th><th class="num">Grand total</th><th class="num">Momo</th><th class="num">Cash</th><th class="num">POS</th><th class="num">Cheque/Bank</th><th class="num">Loan</th><th class="num">Total</th><th></th></tr></thead><tbody>'+
-    (list.map(x=>'<tr><td>'+fdl(x.date)+(x.note?'<br><span class="muted" style="font-size:12px">'+esc(x.note)+'</span>':'')+'</td><td class="num">'+fmt(x.bar||0)+'</td><td class="num">'+fmt(x.kitchen||0)+'</td><td class="num">'+fmt(x.rooms||0)+'</td><td class="num"><b>'+fmt(dtGrand(x))+'</b></td><td class="num">'+fmt(x.momo||0)+'</td><td class="num">'+fmt(x.cash||0)+'</td><td class="num">'+fmt(x.pos||0)+'</td><td class="num">'+fmt(x.bank||0)+'</td><td class="num">'+fmt(dtLoanSum(x))+(dtLoanLabel(x)?'<br><span class="muted" style="font-size:12px">'+dtLoanLabel(x)+'</span>':'')+'</td><td class="num"><b>'+fmt(dtPaid(x))+'</b></td><td style="white-space:nowrap">'+(isMgr()?'<button class="sm" data-act="dailyEdit" data-date="'+x.date+'">✎ Edit</button> <button class="sm danger" data-act="dailyDel" data-id="'+x.id+'">✕ Delete</button>':'')+'</td></tr>').join('')||'<tr><td colspan="12" class="muted">Nothing typed yet.</td></tr>')+
+    (list.map(x=>'<tr><td>'+fdl(x.date)+dtBadge(x)+(x.note?'<br><span class="muted" style="font-size:12px">'+esc(x.note)+'</span>':'')+'</td><td class="num">'+fmt(x.bar||0)+'</td><td class="num">'+fmt(x.kitchen||0)+'</td><td class="num">'+fmt(x.rooms||0)+'</td><td class="num"><b>'+fmt(dtGrand(x))+'</b></td><td class="num">'+fmt(x.momo||0)+'</td><td class="num">'+fmt(x.cash||0)+'</td><td class="num">'+fmt(x.pos||0)+'</td><td class="num">'+fmt(x.bank||0)+'</td><td class="num">'+fmt(dtLoanSum(x))+(dtLoanLabel(x)?'<br><span class="muted" style="font-size:12px">'+dtLoanLabel(x)+'</span>':'')+'</td><td class="num"><b>'+fmt(dtPaid(x))+'</b></td><td style="white-space:nowrap">'+(isMgr()?'<button class="sm" data-act="dailyEdit" data-date="'+x.date+'">✎ Edit</button> <button class="sm danger" data-act="dailyDel" data-id="'+x.id+'">✕ Delete</button>':'<span class="muted" title="Closed — only the manager can change it">🔒 Closed</span>')+'</td></tr>').join('')||'<tr><td colspan="12" class="muted">Nothing typed yet.</td></tr>')+
     (list.length?'<tr style="border-top:2px solid var(--ink)"><td><b>Total ('+list.length+' day(s))</b></td><td class="num"><b>'+fmt(T('bar'))+'</b></td><td class="num"><b>'+fmt(T('kitchen'))+'</b></td><td class="num"><b>'+fmt(T('rooms'))+'</b></td><td class="num"><b>'+fmt(T('bar')+T('kitchen')+T('rooms'))+'</b></td><td class="num"><b>'+fmt(T('momo'))+'</b></td><td class="num"><b>'+fmt(T('cash'))+'</b></td><td class="num"><b>'+fmt(T('pos'))+'</b></td><td class="num"><b>'+fmt(T('bank'))+'</b></td><td class="num"><b>'+fmt(TL)+'</b></td><td class="num"><b>'+fmt(T('momo')+T('cash')+T('pos')+T('bank')+TL)+'</b></td><td></td></tr>':'')+'</tbody></table></div>';
 }
 function dtDiffHtml(g,p){ if(!g&&!p) return ''; if(g===p) return '<span style="color:'+PL_GREEN+'">✓ Sales and amounts received agree.</span>'; return '<span style="color:'+PL_RED+'">⚠ Difference of '+fmt(Math.abs(g-p))+' — '+(p<g?'less received than sold':'more received than sold')+'. You can still save.</span>'; }
 function dtReadRows(){ return [...document.querySelectorAll('#dtRows .dtl')].map(el=>({id:el.dataset.rid,name:el.querySelector('.dtl-n').value.trim(),amount:Math.max(0,Math.round(Number(el.querySelector('.dtl-a').value)||0)),loanId:el.dataset.loan||''})); }
 function dtRefresh(){ const rows=dtReadRows(), ls=rows.reduce((a,r)=>a+r.amount,0), g=dtNum('dtBar')+dtNum('dtKit')+dtNum('dtRoom'), p=dtNum('dtMomo')+dtNum('dtCash')+dtNum('dtPos')+dtNum('dtBank')+ls; const a=document.getElementById('dtGrand'); if(!a) return; a.textContent=fmt(g); document.getElementById('dtLoanTot').textContent=fmt(ls); document.getElementById('dtTotal').textContent=fmt(p); document.getElementById('dtDiff').innerHTML=dtDiffHtml(g,p); }
-function dtTake(){ dtDraft={fromDate:dailyDate,bar:dtNum('dtBar'),kitchen:dtNum('dtKit'),rooms:dtNum('dtRoom'),momo:dtNum('dtMomo'),cash:dtNum('dtCash'),pos:dtNum('dtPos'),bank:dtNum('dtBank'),loans:dtReadRows(),note:gv('dtNote')}; dtSaved=null; }
+function dtTake(){ dtDraft={fromDate:dailyDate,bar:dtNum('dtBar'),kitchen:dtNum('dtKit'),rooms:dtNum('dtRoom'),momo:dtNum('dtMomo'),cash:dtNum('dtCash'),pos:dtNum('dtPos'),bank:dtNum('dtBank'),loans:dtReadRows(),note:gv('dtNote'),by:gv('dtBy')}; dtSaved=null; }
 function dtLoanCheck(x,rows){   // returns an error text if a row of an existing day cannot change
   for(const r of (x&&x.loans)||[]){ const l=r.loanId&&loan(r.loanId); if(!l||l.void||!l.repayments.length) continue; const k=rows.find(n=>n.id===r.id); if(!k||k.name!==r.name||k.amount<loanPaid(l)) return r.name+' already repaid '+fmt(loanPaid(l))+' — change it in Debts & Loans, not here.'; }
   return '';
@@ -1684,10 +1714,15 @@ function dailySaveGo(){
   const e={bar:dtNum('dtBar'),kitchen:dtNum('dtKit'),rooms:dtNum('dtRoom'),momo:dtNum('dtMomo'),cash:dtNum('dtCash'),pos:dtNum('dtPos'),bank:dtNum('dtBank'),note:gv('dtNote').trim()};
   const ls=rows.reduce((a,r)=>a+r.amount,0);
   if(dtGrand(e)===0&&ls+e.momo+e.cash+e.pos+e.bank===0){ toast('Type at least one amount'); return; }
+  if(dtFresh&&dtOf(date)){ toast('This date is already recorded — choose another date'+(isMgr()?' or press Edit in the list':'')); return; }
   const x=dtOf(date), err=dtLoanCheck(x,rows); if(err){ toast(err); return; }
+  const who=dtByName(); if(!who){ toast('Type the name of the person saving this day'); return; }
+  if(!curUser()) LS.set('havigo.dtby',who);
   const loans=dtApplyLoans(x,rows,date); Object.assign(e,{loans,loan:loans.reduce((a,r)=>a+r.amount,0)});
-  if(x) Object.assign(x,e); else daily().push(Object.assign({id:uid(),date},e));
-  dailyDate=date; dtDraft=null; dtSaved={date,grand:dtGrand(e)}; save(); render(); toast('Saved for '+fdl(date));
+  if(x){ Object.assign(x,e); if(!x.by){ x.by=who; x.byId=(curUser()||{}).id||''; x.at=Date.now(); } else if(x.by!==who||isMgr()){ x.editedBy=who; x.editedAt=Date.now(); } }
+  else daily().push(Object.assign({id:uid(),date,by:who,byId:(curUser()||{}).id||'',at:Date.now()},e));
+  dtSaved={date,grand:dtGrand(e)}; dtDraft=null; dtFresh=true; dailyDate=dtOf(today())?date:today();
+  save(); render(); window.scrollTo(0,0); toast('Saved for '+fdl(date)+' — the form is ready for a new entry');
 }
 function delDailyGo(id){ const x=daily().find(e=>e.id===id); if(!x) return;
   const blocked=(x.loans||[]).find(r=>{ const l=r.loanId&&loan(r.loanId); return l&&!l.void&&l.repayments.length; }); if(blocked){ toast(blocked.name+' already repaid part of this loan — cancel those repayments in Debts & Loans first'); return; }
@@ -1698,23 +1733,142 @@ function drillDailySection(field){
   return '<h3>Typed daily takings</h3>'+drillTable(['Date','Note','#Amount'],ex.map(e=>({c:[fd(e.date),esc(e.note||''),fmt(val(e))],a:'<button class="sm" data-act="drillEditDaily" data-id="'+e.id+'">✎ Edit</button> <button class="sm danger" data-act="drillDo" data-do="delDaily" data-id="'+e.id+'">✕ Delete</button>'})),['',ex.length+' day(s)',fmt(ex.reduce((a,e)=>a+val(e),0))],'');
 }
 { const vk=viewKitchen; viewKitchen=function(){
-  if(!isMgr()) return waiterTab()==='daily'?dailyFormHtml():vk();   // a waiter sees EITHER the live orders OR the daily takings, as the manager chose
+  if(!isMgr()&&!(hasTab('daily')&&hasTab('kitchen'))) return hasTab('daily')?dailyFormHtml():vk();   // one of the two: shown straight; both: the tab bar below
   return '<div class="row" style="margin-bottom:12px"><div class="tabs" style="margin:0"><button data-act="kTab" data-id="daily" class="'+(kTab==='daily'?'on':'')+'">Daily takings</button><button data-act="kTab" data-id="live" class="'+(kTab==='live'?'on':'')+'">Live orders (kitchen &amp; bar)</button></div></div>'+(kTab==='daily'?dailyFormHtml():vk());
 }; }
 Object.assign(ACT,{
   kTab:d=>{ kTab=d.id; render(); }, dailySave:()=>dailySaveGo(), dailyDel:d=>delDailyGo(d.id),
-  dailyClear:()=>{ dtDraft=null; dtSaved=null; render(); document.querySelectorAll('.dtin').forEach(i=>{ i.value=''; }); const n=document.getElementById('dtNote'); if(n) n.value=''; document.querySelectorAll('#dtRows .dtl').forEach(r=>r.remove()); dtRefresh(); },
+  dailyClear:()=>{ dtFresh=false; dtDraft=null; dtSaved=null; render(); document.querySelectorAll('.dtin').forEach(i=>{ i.value=''; }); const n=document.getElementById('dtNote'); if(n) n.value=''; document.querySelectorAll('#dtRows .dtl').forEach(r=>r.remove()); dtRefresh(); },
   dailyToReports:d=>{ repFrom=repTo=d.date; view='reports'; render(); window.scrollTo(0,0); },
   dtRowAdd:()=>{ dtTake(); dtDraft.loans.push({id:uid(),name:'',amount:0,loanId:''}); render(); const n=[...document.querySelectorAll('#dtRows .dtl-n')].pop(); if(n) n.focus(); },
   dtRowDel:d=>{ dtTake(); dtDraft.loans=dtDraft.loans.filter(r=>r.id!==d.rid); render(); },
-  dailyEdit:d=>{ dailyDate=d.date; dtDraft=null; dtSaved=null; render(); window.scrollTo(0,0); },
-  drillEditDaily:d=>{ const x=daily().find(e=>e.id===d.id); if(!x) return; closeModal(); dailyDate=x.date; dtDraft=null; dtSaved=null; kTab='daily'; view='kitchen'; render(); window.scrollTo(0,0); }
+  dailyEdit:d=>{ dtFresh=false; dailyDate=d.date; dtDraft=null; dtSaved=null; render(); window.scrollTo(0,0); },
+  drillEditDaily:d=>{ const x=daily().find(e=>e.id===d.id); if(!x) return; dtFresh=false; closeModal(); dailyDate=x.date; dtDraft=null; dtSaved=null; kTab='daily'; view='kitchen'; render(); window.scrollTo(0,0); }
 });
-document.addEventListener('input',e=>{ const t=e.target; if(t.classList&&t.classList.contains('dtin')||t.id==='dtNote'){ dtTake(); dtRefresh(); } });
-document.addEventListener('change',e=>{ if(e.target.id==='dtDate'){ if(document.getElementById('dtBar')&&dtDraft) dtTake(); const keep=dtDraft; dailyDate=e.target.value||today(); dtDraft=keep; dtSaved=null; render(); } });
+document.addEventListener('input',e=>{ const t=e.target; if(t.classList&&t.classList.contains('dtin')||t.id==='dtNote'||t.id==='dtBy'){ dtTake(); dtRefresh(); } });
+document.addEventListener('change',e=>{ if(e.target.id==='dtDate'){ if(document.getElementById('dtBar')&&dtDraft) dtTake(); const keep=dtDraft; dtFresh=false; dailyDate=e.target.value||today(); dtDraft=keep; dtSaved=null; render(); } });
 
-document.addEventListener('change',e=>{ if(e.target.id!=='rptLogo') return; const f=e.target.files[0]; if(!f) return; const fr=new FileReader(); fr.onload=()=>{ const im=new Image(); im.onload=()=>{ const k=Math.min(1,320/Math.max(im.width,im.height)), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); S.settings.logo=c.toDataURL('image/png'); save(); reportModal(); }; im.src=fr.result; }; fr.readAsDataURL(f); });
-Object.assign(ACT,{ rptLogoDel:()=>{ S.settings.logo=''; save(); reportModal(); } });
+document.addEventListener('change',e=>{ if(e.target.id!=='rptLogo') return; if(!isMgr()){ toast('Only the manager can change the logo'); return; } const f=e.target.files[0]; if(!f) return; const fr=new FileReader(); fr.onload=()=>{ const im=new Image(); im.onload=()=>{ const k=Math.min(1,320/Math.max(im.width,im.height)), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); S.settings.logo=c.toDataURL('image/png'); save(); (logoBack||reportModal)(); }; im.src=fr.result; }; fr.readAsDataURL(f); });
+Object.assign(ACT,{ rptLogoDel:()=>{ S.settings.logo=''; save(); (logoBack||reportModal)(); } });
+
+/* ================= Split a bill: each guest pays his own items ================= */
+let SPG=[];
+function splitModal(){
+  const o=order(curOrder); if(!o||o.status!=='open') return;
+  if(o.payments.length){ toast('This bill already has a payment — finish paying it first'); return; }
+  const ls=liveLines(o); if(!ls.length){ toast('Nothing to split'); return; }
+  SPG=[]; ls.forEach(l=>{ const k=l.itemId+'|'+l.price+'|'+(l.note||''); let g=SPG.find(x=>x.k===k); if(!g){ g={k,name:l.name,price:l.price,ids:[],qty:0}; SPG.push(g); } g.ids.push(l.id); g.qty+=l.qty; });
+  modal('<h2 style="margin-top:0">✂ Split bill — '+esc(orderLabel(o))+(o.billNo?' · Bill '+o.billNo:'')+'</h2><p class="muted" style="margin-top:0">Choose how many of each item go to a <b>new bill</b> (for one guest). The rest stays on this bill. Any bill can be split again.</p>'+
+    '<table><thead><tr><th>Item</th><th class="num">On this bill</th><th>Move to the new bill</th><th class="num">Amount</th></tr></thead><tbody>'+SPG.map((g,i)=>'<tr><td>'+esc(g.name)+'<div class="muted" style="font-size:12px">'+fmt(g.price)+' each</div></td><td class="num">'+g.qty+'</td><td style="white-space:nowrap"><button class="sm" data-act="spDec" data-i="'+i+'">−</button> <input class="spq" data-i="'+i+'" type="number" min="0" max="'+g.qty+'" value="0" style="width:64px;text-align:center"> <button class="sm" data-act="spInc" data-i="'+i+'">+</button> <button class="sm" data-act="spAll" data-i="'+i+'">All</button></td><td class="num" id="spAmt'+i+'">0</td></tr>').join('')+'</tbody></table>'+
+    '<div class="tot" style="margin-top:8px"><span>Goes to the new bill</span><b id="spMove">0</b><span>Stays on this bill</span><b id="spStay">'+fmt(SPG.reduce((a,g)=>a+g.qty*g.price,0))+'</b></div><p class="muted" style="font-size:12px;margin:2px 0 8px">Amounts are before VAT'+(S.settings.vatIncl?' (VAT is included in the prices)':'')+(o.discount?'. The discount stays on this bill':'')+'.</p>'+
+    '<div><label>Who pays the new bill? (optional — a name to recognise it)</label><input id="spName" style="width:100%" placeholder="e.g. Eric"></div>'+
+    '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="splitGo">Create new bill</button></div>');
+}
+function spInput(i){ return document.querySelector('.spq[data-i="'+i+'"]'); }
+function spRefresh(){
+  let mv=0, st=0; SPG.forEach((g,i)=>{ const el=spInput(i); let v=Math.max(0,Math.min(g.qty,Math.round(Number(el.value)||0))); if(String(v)!==el.value&&el.value!=='') el.value=v; mv+=v*g.price; st+=(g.qty-v)*g.price; const a=document.getElementById('spAmt'+i); if(a) a.textContent=fmt(v*g.price); });
+  const m=document.getElementById('spMove'), s=document.getElementById('spStay'); if(m) m.textContent=fmt(mv); if(s) s.textContent=fmt(st);
+}
+document.addEventListener('input',e=>{ if(e.target.classList&&e.target.classList.contains('spq')) spRefresh(); });
+function splitGo(){
+  const o=order(curOrder); if(!o||o.status!=='open') return;
+  const take=SPG.map((g,i)=>Math.max(0,Math.min(g.qty,Math.round(Number(spInput(i).value)||0))));
+  const moved=take.reduce((a,x)=>a+x,0), left=SPG.reduce((a,g,i)=>a+g.qty-take[i],0);
+  if(moved<=0){ toast('Choose at least one item to move'); return; }
+  if(left<=0){ toast('Leave at least one item on this bill (or just pay it)'); return; }
+  if(!o.groupId){ o.groupId=o.id; o.billNo=1; }
+  const n={id:uid(),no:++S.counters.order,tableId:o.tableId,waiterId:o.waiterId,guests:'',status:'open',createdAt:Date.now(),lines:[],payments:[],discount:null,billRequested:o.billRequested,groupId:o.groupId,splitFrom:o.id,payer:(document.getElementById('spName').value||'').trim()};
+  n.billNo=Math.max(0,...S.orders.filter(x=>x.groupId===o.groupId).map(x=>x.billNo||0))+1;
+  SPG.forEach((g,i)=>{ let rem=take[i]; g.ids.forEach(id=>{ if(rem<=0) return; const l=o.lines.find(x=>x.id===id); if(!l) return; const t=Math.min(rem,l.qty); rem-=t;
+    if(t===l.qty){ o.lines=o.lines.filter(x=>x!==l); n.lines.push(l); } else { l.qty-=t; n.lines.push(Object.assign({},l,{id:uid(),qty:t})); } }); });
+  S.orders.push(n); save(); closeModal(); curOrder=n.id; view='order'; render();
+  toast('New bill created — Bill '+n.billNo+(n.payer?' ('+n.payer+')':'')+'. Pay it, or split it again.');
+}
+Object.assign(ACT,{
+  splitModal, splitGo,
+  spDec:d=>{ const el=spInput(d.i); el.value=Math.max(0,(Number(el.value)||0)-1); spRefresh(); },
+  spInc:d=>{ const el=spInput(d.i); el.value=Math.min(SPG[d.i].qty,(Number(el.value)||0)+1); spRefresh(); },
+  spAll:d=>{ spInput(d.i).value=SPG[d.i].qty; spRefresh(); }
+});
+
+/* ================= Reservation confirmation letter ================= */
+let rlId='';
+const RL_NOTES_DEFAULT='Please bring a valid ID or passport for every adult guest.\nPlease tell us in advance if you will arrive late or need to change your dates.\nThis letter confirms your reservation; it is not a receipt.';
+function stayQuote(s){
+  const nights=nightsBetween(s.checkIn,s.checkOut), room=nights*(s.rate||0), extra=s.charges.filter(c=>!c.void&&c.kind==='extra').reduce((a,c)=>a+c.amount,0), v=Number(S.settings.vatPct)||0, base=room+extra;
+  let vat, gross=base; if(S.settings.vatIncl) vat=Math.round(base*v/(100+v)); else { vat=Math.round(base*v/100); gross=base+vat; }
+  const tour=Math.round(room*(Number(S.settings.tourismPct)||0)/100), total=gross+tour, paid=s.payments.reduce((a,p)=>a+p.amount,0);
+  return {nights,room,extra,vat,tour,total,paid,due:total-paid};
+}
+function resLetterBody(s){
+  const st=S.settings, r=hroom(s.roomId)||{no:'?',type:''}, q=stayQuote(s), money=n=>fmt(n)+' RWF';
+  const initials=(st.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+  const logo=st.logo?'<img class="rl-logo" src="'+st.logo+'" alt="">':'<span class="rl-logo rl-mono">'+esc(initials)+'</span>';
+  const notes=(st.resNotes===undefined||st.resNotes===null||st.resNotes===''?RL_NOTES_DEFAULT:st.resNotes).split('\n').map(x=>x.trim()).filter(Boolean);
+  const kv=(k,v)=>'<tr><td class="rl-k">'+k+'</td><td>'+v+'</td></tr>';
+  return '<div class="rl-head">'+logo+'<div class="rl-biz"><div class="rl-name">'+esc(st.name)+'</div>'+(st.tagline?'<div class="rl-tag">'+esc(st.tagline)+'</div>':'')+'<div class="rl-con">'+[esc(st.address||''),st.phone?'Tel: '+esc(st.phone):'',esc(st.email||''),st.tin?'TIN: '+esc(st.tin):''].filter(Boolean).join('<br>')+'</div></div></div><div class="rl-line"></div>'+
+    '<div class="rl-meta"><div><b>To:</b> '+esc(s.guest.name)+(s.guest.company?'<br>'+esc(s.guest.company):'')+(s.guest.phone?'<br>Tel: '+esc(s.guest.phone):'')+(s.guest.email?'<br>Email: '+esc(s.guest.email):'')+'</div><div style="text-align:right"><b>Date:</b> '+fdl(today())+'<br><b>Reservation no.:</b> '+stayNo(s)+'</div></div>'+
+    '<div class="rl-title">RESERVATION CONFIRMATION LETTER</div>'+
+    '<p>Dear '+esc(s.guest.name)+',</p><p>Thank you for choosing <b>'+esc(st.name)+'</b>. We are pleased to confirm your reservation with the details below.</p>'+
+    '<table class="rl-t"><tbody>'+kv('Room',esc(r.no)+(r.type?' — '+esc(r.type):''))+kv('Arrival (check-in)',fdl(s.checkIn)+(st.ciTime?' · from '+esc(st.ciTime):' · from 14:00'))+kv('Departure (check-out)',fdl(s.checkOut)+(st.coTime?' · until '+esc(st.coTime):' · until 11:00'))+kv('Nights',q.nights)+kv('Guests',s.adults+' adult(s)'+(s.children?', '+s.children+' child(ren)':''))+(s.notes?kv('Special requests',esc(s.notes)):'')+'</tbody></table>'+
+    '<table class="rl-t rl-money"><tbody>'+kv('Accommodation ('+q.nights+' night'+(q.nights===1?'':'s')+' × '+fmt(s.rate)+')',money(q.room))+(q.extra?kv('Extras',money(q.extra)):'')+(!S.settings.vatIncl&&q.vat?kv('VAT '+st.vatPct+'%',money(q.vat)):'')+(q.tour?kv('Tourism levy '+st.tourismPct+'%',money(q.tour)):'')+
+    '<tr class="rl-tot"><td class="rl-k">Estimated total'+(S.settings.vatIncl&&q.vat?' <span class="rl-sm">(VAT included)</span>':'')+'</td><td>'+money(q.total)+'</td></tr>'+(q.paid?kv('Deposit / payments received',money(q.paid)):'')+(q.paid?'<tr class="rl-tot"><td class="rl-k">Balance to pay</td><td>'+money(q.due)+'</td></tr>':'')+'</tbody></table>'+
+    '<div class="rl-notes"><b>Notes</b><ul>'+notes.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>'+
+    '<p>We look forward to welcoming you.</p><p style="margin-bottom:34px">Yours sincerely,</p><div class="rl-sig"><div class="rl-sigline"></div><b>'+esc(st.reportBy||'Management')+'</b>'+(st.reportRole?'<br>'+esc(st.reportRole):'')+'<br>'+esc(st.name)+'</div>';
+}
+function resLetterModal(id){
+  const s=stay(id); if(!s) return; rlId=id; logoBack=()=>resLetterModal(id); const st=S.settings;
+  modal('<div class="no-print"><h2 style="margin-top:0">Reservation confirmation letter — '+stayNo(s)+'</h2><div class="row">'+
+    '<div><label>Check-in from</label><input id="rlIn" value="'+esc(st.ciTime||'14:00')+'" style="width:90px"></div><div><label>Check-out until</label><input id="rlOut" value="'+esc(st.coTime||'11:00')+'" style="width:90px"></div>'+
+    '<div style="flex:1;min-width:200px"><label>Guest email</label><input id="rlMail" type="email" value="'+esc((s.guest||{}).email||'')+'" placeholder="guest@example.com" style="width:100%"></div><div><label>Signed by</label><input id="rlBy" value="'+esc(st.reportBy||'')+'" placeholder="Your name" style="width:170px"></div><div><label>Title</label><input id="rlRole" value="'+esc(st.reportRole||'')+'" placeholder="Manager" style="width:120px"></div>'+
+    '<div><label>Logo</label><input type="file" id="rptLogo" accept="image/*" style="max-width:190px"></div>'+(st.logo?'<button class="sm" data-act="rptLogoDel" style="align-self:end">✕ Remove logo</button>':'')+'</div>'+
+    '<div style="margin:8px 0"><label>Notes printed on the letter (one per line)</label><textarea id="rlNotes" rows="3" style="width:100%">'+esc((st.resNotes===undefined||st.resNotes===null||st.resNotes==='')?RL_NOTES_DEFAULT:st.resNotes)+'</textarea></div></div>'+
+    '<div id="rlDoc" class="rlet">'+resLetterBody(s)+'</div>'+
+    '<div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="printLetter">⬇ Download PDF / Print</button></div>');
+}
+document.addEventListener('input',e=>{ if(e.target.id==='rlMail'){ const s=stay(rlId); if(s){ s.guest.email=e.target.value.trim(); save(); const d=document.getElementById('rlDoc'); if(d) d.innerHTML=resLetterBody(s); } return; }
+  if(!isMgr()&&e.target.id&&/^rl(In|Out|By|Role|Notes)$/.test(e.target.id)){ toast('Only the manager can change the letter settings'); return; } const m={rlIn:'ciTime',rlOut:'coTime',rlBy:'reportBy',rlRole:'reportRole',rlNotes:'resNotes'}[e.target.id]; if(!m) return; S.settings[m]=e.target.value; save(); const s=stay(rlId), d=document.getElementById('rlDoc'); if(s&&d) d.innerHTML=resLetterBody(s); });
+function printLetter(){
+  document.body.classList.remove('print-a4','print-roll'); document.body.classList.add('print-a4');
+  let s=document.getElementById('pgStyle'); if(!s){ s=document.createElement('style'); s.id='pgStyle'; document.head.appendChild(s); }
+  s.textContent='@page{size:A4 portrait;margin:14mm}'; window.print();
+}
+Object.assign(ACT,{ resLetter:d=>resLetterModal(d.id), printLetter });
+(function(){ const st=document.createElement('style'); st.textContent=
+'.modal:has(.rlet){max-width:820px}.rlet{background:#fff;color:#111;border:1px solid var(--rule);border-radius:8px;padding:24px 28px;font-size:13.5px;line-height:1.5}.rlet p{margin:8px 0}'+
+'.rlet .rl-head{display:flex;gap:18px;align-items:flex-start;justify-content:space-between}.rlet .rl-logo{height:84px;max-width:230px;object-fit:contain;object-position:left top;flex:none;margin:0}.rlet .rl-biz{text-align:right}.rlet .rl-mono{display:flex;align-items:center;justify-content:center;width:76px;height:76px;border-radius:12px;background:#12462f;color:#fff;font-weight:800;font-size:24px}'+
+'.rlet .rl-name{font-size:22px;font-weight:800;color:#12462f;line-height:1.15}.rlet .rl-tag{font-style:italic;color:#1e7a46}.rlet .rl-con{font-size:12px;color:#444;margin-top:3px;line-height:1.45}.rlet .rl-line{border-top:3px solid #12462f;margin:10px 0 14px}'+
+'.rlet .rl-meta{display:flex;justify-content:space-between;gap:16px;margin-bottom:14px}.rlet .rl-title{text-align:center;font-weight:800;letter-spacing:.14em;font-size:16px;margin:16px 0 12px;color:#12462f;border-top:1px solid #bbb;border-bottom:1px solid #bbb;padding:7px 0}'+
+'.rlet .rl-t{width:100%;border-collapse:collapse;margin:8px 0}.rlet .rl-t td{padding:5px 8px;border-bottom:1px solid #e3e3e3;vertical-align:top}.rlet .rl-k{width:46%;color:#444;background:#f3f7f0}.rlet .rl-money td:last-child{text-align:right;font-variant-numeric:tabular-nums}.rlet .rl-tot td{font-weight:800;background:#e7f1e0}.rlet .rl-sm{font-weight:400;font-size:11px}'+
+'.rlet .rl-notes{margin:12px 0;padding:8px 12px;background:#fff8d6;border:1px solid #e3d27a;border-radius:6px;font-size:12.5px}.rlet .rl-notes ul{margin:4px 0 0 18px;padding:0}.rlet .rl-sigline{width:220px;border-top:1px solid #000;margin-bottom:4px}'+
+'@media print{.rlet{border:0;border-radius:0;padding:0;font-size:11.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rlet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'; document.head.appendChild(st); })();
+
+
+/* one-time fix of the business address / phone typed earlier (also applied to data coming from the online account) */
+function fixAddr(){ const st=S&&S.settings; if(!st||st.addrFix1) return; st.addrFix1=true;
+  if(st.address==='Kigali city') st.address='KK 587A St, Rebero, Kigali, Rwanda';
+  if(st.phone==='0791874212') st.phone='+250 791 874 212'; }
+fixAddr();
+
+/* ================= Recall a bill by its order number ================= */
+function recallResult(raw){
+  const digits=String(raw||'').replace(/\D/g,''), n=digits?parseInt(digits,10):0;
+  if(!n) return '<p class="muted">Type the order number — for example <b>2225</b> for L-002225.</p>';
+  const os=S.orders.filter(o=>o.no===n);
+  if(!os.length) return '<div class="gmsg" style="background:#fdecea;border:1px solid #e3a39b;border-radius:8px;padding:8px 10px">No bill with order number <b>'+n+'</b>. It may have been removed.</div>';
+  return os.map(o=>{
+    if(o.status==='paid') return receiptHtml(o)+'<div class="acts no-print">'+o.payments.filter(p=>p.loanId).map(p=>'<button data-act="loanReceipt" data-id="'+p.loanId+'">Debt receipt</button>').join('')+'</div>';
+    return '<div class="panel" style="margin-top:8px"><b>Order #'+o.no+' is still open</b> — '+esc(orderLabel(o))+', '+fmt(totals(o).total)+' RWF, '+liveLines(o).length+' item(s), not paid yet.<div class="acts" style="justify-content:flex-start"><button class="primary" data-act="recallOpen" data-id="'+o.id+'">Open this order</button></div></div>';
+  }).join('');
+}
+function recallModal(){
+  modal('<div class="no-print"><h2 style="margin-top:0">🧾 Recall bill by order number</h2><div class="row"><div><label>Order number (e.g. 2225 for L-002225)</label><input id="rcNo" inputmode="numeric" autocomplete="off" placeholder="2225" style="width:200px;font-size:18px"></div><button class="primary" data-act="recallFind" style="align-self:end">Find</button></div></div>'+
+    '<div id="recallOut"></div><div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>');
+  const i=document.getElementById('rcNo'); if(i) setTimeout(()=>i.focus(),30);
+}
+function recallFind(){ const o=document.getElementById('recallOut'); if(o) o.innerHTML=recallResult(gv('rcNo')); }
+document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target&&e.target.id==='rcNo'){ e.preventDefault(); recallFind(); } });
+Object.assign(ACT,{ recallModal, recallFind, recallOpen:d=>{ closeModal(); curOrder=d.id; view='order'; render(); } });
 
 /* ================= Accounts, roles and shared data (Supabase) ================= */
 const HG_SUPA = (function(){ try{ const o=JSON.parse(localStorage.getItem('havigo.supa')||'null'); if(o&&o.url&&o.key) return o; }catch(e){} return {url:'https://bajgcymbxzigkqrzasxu.supabase.co',key:'sb_publishable_vnblBBBvSpc-S05jVDgJOQ_gyfT3wkG'}; })();
@@ -1741,7 +1895,11 @@ let lastAct = Date.now(), lockSel='', lockMsg='', failN=0, failUntil=0;
 const curUser = ()=> (WHO&&S&&S.waiters&&S.waiters.find(w=>w.id===WHO.id))||null;
 const myRole = ()=> signedIn() ? (curUser()?(curUser().manager?'manager':'waiter'):'none') : 'manager';       // a device without an account behaves as its own manager
 const isMgr = ()=> myRole()==='manager';
-const waiterTab = ()=>{ const u=curUser(); return (u&&!u.manager&&TAB_VIEWS[u.tab]&&u.tab)||'front'; };
+const wTabs = w=> { const a=(w&&Array.isArray(w.tabs))?w.tabs:((w&&w.tab)?[w.tab]:[]); return Object.keys(TAB_NAMES).filter(k=>a.includes(k)); };   // the tabs the manager gave this person (one or several)
+const myTabs = ()=>{ const u=curUser(); const t=(u&&!u.manager)?wTabs(u):[]; return t.length?t:['front']; };
+const hasTab = k=> isMgr()||myTabs().includes(k);
+const myViews = ()=>{ const v=[]; myTabs().forEach(t=>(TAB_VIEWS[t]||[t]).forEach(x=>{ if(!v.includes(x)) v.push(x); })); return v; };
+const waiterTab = ()=> myTabs()[0];
 const lockMinutes = ()=>{ const m=S&&S.settings?S.settings.lockMin:undefined; return (m===0||m==='0')?0:(Number(m)||15); };
 const emailKey = e=> String(e||'').trim().toLowerCase();
 
@@ -1812,7 +1970,7 @@ function applyData(d){
   const keepW=S&&S.waiter; S=JSON.parse(JSON.stringify(d)); S.waiter=keepW||''; fixDupNos(S);
   if(!S.waiters||!S.waiters.length) S.waiters=[{id:'mgr',name:'Manager',pin:'',manager:true}];
   if(!S.waiters.some(w=>w.manager)) S.waiters.unshift({id:'mgr',name:'Manager',pin:'',manager:true});
-  linkMyWaiter(); _saveRaw();
+  if(typeof fixAddr==='function') fixAddr(); linkMyWaiter(); _saveRaw();
 }
 function linkMyWaiter(){ if(!signedIn()) return; const u=curUser(); S.waiter=u?u.id:''; }
 
@@ -1859,17 +2017,17 @@ function removedFromBusiness(){ toast('You were removed from this business'); si
 
 /* ---------- roles ---------- */
 const MGR_ONLY=['reopenOrder','removeOrder','drillDo','voidCharge','editCharge','saveCharge','editPay','savePay','delPay','editGuest','saveGuest','deleteStay','restoreStay','undoCheckOut','cancelStay','loanVoid','repayDel','delExp','editExp','delCompany','addCompany','resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','addLoan','saveLoan','repayModal','saveRepay','extend','doExtend','roomChange','doRoomChange',
-  'addCat','delCat','addGuestRoom','addGuestRooms','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','recvStock','drillEditDaily','drillEditExp','dailyDel','dailyEdit','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
+  'addCat','delCat','addGuestRoom','addGuestRooms','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','recvStock','drillEditDaily','drillEditExp','dailyDel','dailyEdit','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
 function applyRoleGuards(){
   MGR_ONLY.forEach(n=>{ if(!ACT[n]||ACT[n].__guard) return; const f=ACT[n]; const g=function(d){ if(!isMgr()){ toast('Only the manager can do this'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
   ['addExp'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ if(!isMgr()&&d.t&&d.t!=='expense'){ toast('Only the manager can record owner drawings or contributions'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
   const se=ACT.saveExp; if(se&&!se.__guard){ const g=function(d){ if(!isMgr()&&(d.id||d.t!=='expense')){ toast('Only the manager can change a recorded entry'); return; } return se(d); }; g.__guard=true; ACT.saveExp=g; }
   /* a waiter can only open the one tab he was given */
-  const nv=ACT.nav; if(nv&&!nv.__guard){ const g=function(d){ if(signedIn()&&!isMgr()){ if(d.v===tabView(waiterTab())){ cancelOrderIfEmpty(); view=d.v; curOrder=null; render(); } else toast('You can only use '+TAB_NAMES[waiterTab()]); return; } return nv(d); }; g.__guard=true; ACT.nav=g; }
+  const nv=ACT.nav; if(nv&&!nv.__guard){ const g=function(d){ if(signedIn()&&!isMgr()){ if(myViews().includes(d.v)){ cancelOrderIfEmpty(); view=d.v; curOrder=null; render(); } else toast('You can only use '+myTabs().map(t=>TAB_NAMES[t]).join(', ')); return; } return nv(d); }; g.__guard=true; ACT.nav=g; }
   /* a waiter's new orders carry his own name */
   ['openTable','newTake'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ const r=f(d); const u=curUser(); if(signedIn()&&u&&!u.manager&&curOrder){ const o=order(curOrder); if(o&&!o.waiterId){ o.waiterId=u.id; save(); render(); } } return r; }; g.__guard=true; ACT[n]=g; });
 }
-function guardView(){ if(!signedIn()||isMgr()) return; const t=waiterTab(); if(!(TAB_VIEWS[t]||[t]).includes(view)){ view=tabView(t); curOrder=null; } }
+function guardView(){ if(!signedIn()||isMgr()) return; if(!myViews().includes(view)){ view=myViews()[0]; curOrder=null; } }
 const _needMgr = needMgr;
 needMgr = function(then){ if(signedIn()&&isMgr()){ then(); return; } _needMgr(then); };
 const _render = render;
@@ -1906,7 +2064,7 @@ function showLock(){
   const people=S.waiters.slice().sort((a,b)=>(b.manager?1:0)-(a.manager?1:0));
   let body;
   if(!lockSel||!waiter(lockSel)){ lockSel='';
-    body='<h2 style="margin:6px 0 10px">Who is using HaviGo?</h2><div class="lgrid">'+people.map(w=>{ const ready=w.manager||(w.pin&&w.tab&&TAB_VIEWS[w.tab]); return '<button class="ltile" data-act="lockPick" data-id="'+w.id+'" '+(ready?'':'disabled')+'><span class="lav">'+esc((w.name||'?').trim().charAt(0).toUpperCase())+'</span><b>'+esc(w.name)+'</b><small>'+(w.manager?'Manager':ready?esc(TAB_NAMES[w.tab]):'No PIN / tab yet')+'</small></button>'; }).join('')+'</div>';
+    body='<h2 style="margin:6px 0 10px">Who is using HaviGo?</h2><div class="lgrid">'+people.map(w=>{ const ready=w.manager||(w.pin&&wTabs(w).length); return '<button class="ltile" data-act="lockPick" data-id="'+w.id+'" '+(ready?'':'disabled')+'><span class="lav">'+esc((w.name||'?').trim().charAt(0).toUpperCase())+'</span><b>'+esc(w.name)+'</b><small>'+(w.manager?'Manager':ready?esc(wTabs(w).map(t=>TAB_NAMES[t]).join(', ')):'No PIN / tab yet')+'</small></button>'; }).join('')+'</div>';
   } else { const w=waiter(lockSel), first=w.manager&&!S.settings.managerPin, pi=id=>'<input id="'+id+'" type="password" inputmode="numeric" maxlength="8" autocomplete="off" style="width:100%;box-sizing:border-box;font-size:22px;letter-spacing:.3em;text-align:center">';
     body='<h2 style="margin:6px 0 4px">'+esc(w.name)+'</h2>'+(first?'<p class="muted" style="margin:0 0 8px">First time: create the manager PIN (4–8 digits). You will use it every time you open HaviGo.</p><label>New PIN</label>'+pi('lkPin')+'<label>Repeat PIN</label>'+pi('lkPin2'):'<p class="muted" style="margin:0 0 8px">Type your PIN</p>'+pi('lkPin'))+
       (lockMsg?'<div class="gmsg">'+esc(lockMsg)+'</div>':'')+'<div class="row" style="margin-top:12px"><button data-act="lockBack">← Back</button><button class="primary" data-act="lockEnter" style="flex:1">'+(first?'Save PIN & open':'Open')+'</button></div>'; }
@@ -1916,7 +2074,7 @@ function showLock(){
 function hideLock(){ const g=document.getElementById('lockGate'); if(g) g.remove(); }
 function unlockAs(id){
   WHO={id,ts:Date.now()}; LS.set('havigo.who',WHO); S.waiter=id; lockSel=''; lockMsg=''; failN=0; lastAct=Date.now(); hideLock();
-  if(!isMgr()){ view=tabView(waiterTab()); curOrder=null; }
+  if(!isMgr()){ view=myViews()[0]; curOrder=null; }
   render(); toast('Welcome, '+((waiter(id)||{}).name||''));
 }
 function lockEnter(){
@@ -2011,6 +2169,12 @@ if(signedIn()){ const m=lockMinutes(); if(WHO&&m>0&&Date.now()-(WHO.ts||0)>m*600
 else if(!HG_ACCOUNTS){}
 else if(AUTH.email&&!AUTH.access&&CL.biz){ gateMsg='Please sign in again.'; showGate(); }
 else { gateMode='in'; showGate(); }
+
+/* one-time: the business address / telephone printed on receipts, reports and letters */
+(function(){ const st=S.settings; if(st._addr2) return;
+  if((st.address||'').trim().toLowerCase()==='kigali city'){ st.address='KK 587A St, Rebero, Kigali, Rwanda'; if(!st.phone||/^0?791874212$/.test(String(st.phone).replace(/\s+/g,''))) st.phone='+250 791 874 212'; }
+  st._addr2=1; try{ save(); }catch(e){} })();
+
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); window.__installEvt=e; });
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && location.hostname!=='localhost'){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 render();
