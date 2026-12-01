@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-11-30.6">
+<meta name="sb-build" content="havigo-2026-12-01.2">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -187,7 +187,7 @@ function seed(){
   return {v:1,
     settings:{name:'My Hotel & Restaurant',tin:'',phone:'',vatPct:18,vatIncl:true,tourismPct:0,managerPin:'',footer:'Thank you — see you again!'},
     rooms,tables,cats,items,
-    waiters:[{id:'w1',name:'Alice',pin:''},{id:'w2',name:'Eric',pin:''},{id:'w3',name:'Grace',pin:''}],
+    waiters:[{id:'mgr',name:'Manager',pin:'',manager:true},{id:'w1',name:'Alice',pin:''},{id:'w2',name:'Eric',pin:''},{id:'w3',name:'Grace',pin:''}],
     orders:[],counters:{order:0,ticket:0,stay:0,loan:0,repay:0,exp:0},waiter:'w1',hotel:seedHotel(),expenses:[],loans:[],customers:[],companies:[]};
 }
 function seedHotel(){
@@ -196,7 +196,7 @@ function seedHotel(){
   return {rooms,stays:[]};
 }
 function load(){
-  try{ let raw=localStorage.getItem(KEY); if(!raw){ raw=localStorage.getItem(OLD_KEY); } if(raw){ const d=JSON.parse(raw); if(d&&d.v===1){ if(!d.hotel) d.hotel=seedHotel(); d.counters=d.counters||{}; ['stay','loan','repay','exp'].forEach(k=>{ d.counters[k]=d.counters[k]||0; }); d.expenses=d.expenses||[]; d.loans=d.loans||[]; d.customers=d.customers||[]; d.companies=d.companies||[]; d.settings.tourismPct=d.settings.tourismPct||0; return d; } } }catch(e){}
+  try{ let raw=localStorage.getItem(KEY); if(!raw){ raw=localStorage.getItem(OLD_KEY); } if(raw){ const d=JSON.parse(raw); if(d&&d.v===1){ if(!d.hotel) d.hotel=seedHotel(); d.counters=d.counters||{}; ['stay','loan','repay','exp'].forEach(k=>{ d.counters[k]=d.counters[k]||0; }); d.expenses=d.expenses||[]; d.loans=d.loans||[]; d.customers=d.customers||[]; d.companies=d.companies||[]; d.waiters=d.waiters||[]; if(!d.waiters.some(w=>w.manager)) d.waiters.unshift({id:'mgr',name:'Manager',pin:'',manager:true}); d.settings.tourismPct=d.settings.tourismPct||0; return d; } } }catch(e){}
   return seed();
 }
 let S = load();
@@ -250,15 +250,13 @@ const modalOpen = ()=> !!document.getElementById('modalRoot').firstChild;
 function openTable(tid){
   let o = openOrderAt(tid);
   if(!o){
-    if(!S.waiter){ toast('Choose a waiter first'); return; }
-    o = {id:uid(),no:++S.counters.order,tableId:tid,waiterId:S.waiter,guests:'',status:'open',createdAt:Date.now(),lines:[],payments:[],discount:null,billRequested:false};
+    o = {id:uid(),no:++S.counters.order,tableId:tid,waiterId:'',guests:'',status:'open',createdAt:Date.now(),lines:[],payments:[],discount:null,billRequested:false};
     S.orders.push(o); save();
   }
   curOrder=o.id; view='order'; render();
 }
 function newTakeaway(){
-  if(!S.waiter){ toast('Choose a waiter first'); return; }
-  const o={id:uid(),no:++S.counters.order,tableId:null,waiterId:S.waiter,guests:'',status:'open',createdAt:Date.now(),lines:[],payments:[],discount:null,billRequested:false};
+  const o={id:uid(),no:++S.counters.order,tableId:null,waiterId:'',guests:'',status:'open',createdAt:Date.now(),lines:[],payments:[],discount:null,billRequested:false};
   S.orders.push(o); save(); curOrder=o.id; view='order'; render();
 }
 function addItem(iid){
@@ -297,6 +295,7 @@ function lineVoid(lid){
 function sendOrder(silent){
   const o=order(curOrder); if(!o) return 0;
   const fresh=o.lines.filter(l=>l.status==='new'); if(!fresh.length) return 0;
+  if(!o.waiterId){ toast('Assign a waiter to this order first (the "Waiter" box)'); return 0; }
   const sent={};
   STATIONS.forEach(st=>{
     const ls=fresh.filter(l=>l.station===st); if(!ls.length) return;
@@ -358,6 +357,7 @@ function discClear(){ const o=order(curOrder); o.discount=null; save(); closeMod
 let payMethod='cash';
 function payModal(){
   const o=order(curOrder); if(!o) return;
+  if(!o.waiterId){ toast('Assign a waiter to this order first (the "Waiter" box)'); return; }
   if(!liveLines(o).length){ toast('Nothing to pay'); return; }
   if(payMethod==='room' && !inHouseStays().length) payMethod='cash';
   if(o.lines.some(l=>l.status==='new')){ sendOrder(true); }
@@ -455,13 +455,13 @@ function receiptModal(oid){ const o=order(oid); if(!o) return; modal('<div class
 
 /* ================= views ================= */
 function renderTop(){
-  const tabs=[['front','Front desk'],['floor','Restaurant'],['kitchen','Kitchen & Bar'],['expenses','Expenses'],['debts','Debts & Loans'],['reports','Reports'],['setup','Setup']];
+  const tabs0=[['front','Front desk'],['floor','Restaurant'],['kitchen','Kitchen & Bar'],['expenses','Expenses'],['debts','Debts & Loans'],['reports','Reports'],['setup','Setup']]; const tabs=tabs0.filter(t=>t[0]!=='setup'||isMgr());
   const readyCount = S.orders.filter(o=>o.status==='open').reduce((n,o)=>n+o.lines.filter(l=>l.status==='sent'||l.status==='preparing').length,0);
   document.getElementById('top').innerHTML=
     '<div class="brand">HaviGo<small>Eat. Stay. Explore.</small></div>'+
     '<nav>'+tabs.map(([k,n])=>'<button data-act="nav" data-v="'+k+'" class="'+((view===k||(k==='floor'&&view==='order')||(k==='front'&&view==='stay'))?'on':'')+'">'+n+(k==='kitchen'&&readyCount?' <span class="chip" style="border-color:#fff;color:#fff">'+readyCount+'</span>':'')+'</button>').join('')+'</nav>'+
-    '<select id="waiterSel" title="Who is serving">'+'<option value="">Waiter…</option>'+S.waiters.map(w=>'<option value="'+w.id+'" '+(w.id===S.waiter?'selected':'')+'>'+esc(w.name)+'</option>').join('')+'</select>'+
-    '<span id="clock">'+tm(Date.now())+'</span>';
+    
+    '<span id="acctChip">'+chipHtml()+'</span><span id="clock">'+tm(Date.now())+'</span>';
 }
 function render(){
   renderTop();
@@ -524,7 +524,7 @@ function viewOrder(){
   }).join('') : '<div class="empty">Tap items on the left to add them.</div>';
   const w=waiter(o.waiterId);
   const right='<div class="panel" style="position:sticky;top:70px"><div class="row" style="justify-content:space-between;margin-bottom:8px"><div><h2 style="margin:0">'+esc(orderLabel(o))+'</h2><div class="muted">Order #'+o.no+' · '+esc(w?w.name:'')+' · opened '+tm(o.createdAt)+'</div></div><button data-act="back">← Floor</button></div>'+
-    '<div class="row" style="margin-bottom:6px"><div><label>Guests</label><input id="guests" type="number" min="0" value="'+esc(o.guests)+'" style="width:80px"></div>'+
+    '<div class="row" style="margin-bottom:6px"><div><label>Waiter (assigned by the manager)</label><select id="orderWaiter" style="min-width:150px;'+(o.waiterId?'':'border-color:#c0392b;')+'"><option value="">— choose —</option>'+S.waiters.map(x=>'<option value="'+x.id+'" '+(x.id===o.waiterId?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div><div><label>Guests</label><input id="guests" type="number" min="0" value="'+esc(o.guests)+'" style="width:80px"></div>'+
     '<button data-act="moveModal" '+(o.tableId?'':'disabled')+'>Move table</button><button data-act="toggleBill" class="'+(o.billRequested?'primary':'')+'">'+(o.billRequested?'Bill requested ✓':'Request bill')+'</button></div>'+
     (readyN?'<div class="row" style="margin:6px 0"><button class="primary" data-act="serveAll">'+readyN+' item(s) ready — mark all served</button></div>':'')+
     '<div>'+lines+'</div>'+
@@ -571,8 +571,8 @@ function viewReports(){
   const tbl=(obj,cols,kind)=>'<table><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+(Object.keys(obj).length?Object.entries(obj).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>'<tr class="click" data-act="drill" data-k="'+kind+'" data-v="'+esc(k)+'"><td>'+esc(k)+'</td><td class="num">'+(v.n!=null?v.n:v.q)+'</td><td class="num">'+fmt(v.s)+'</td></tr>').join(''):'<tr><td colspan="3" class="muted">No sales.</td></tr>')+'</tbody></table>';
   const low=S.items.filter(i=>i.track&&i.stock<=10).sort((a,b)=>a.stock-b.stock);
   return '<h2>Reports</h2><div class="panel row" style="margin-bottom:14px"><div><label>From</label><input type="date" id="repFrom" value="'+repFrom+'"></div><div><label>To</label><input type="date" id="repTo" value="'+repTo+'"></div>'+
-    '<button data-act="repToday">Today</button><button data-act="repMonth">This month</button><button data-act="repCsv">⬇ Export CSV</button></div>'+
-    moneyReportHtml()+hotelReportHtml()+'<h3>Restaurant & bar</h3>'+'<div class="kpis"><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Sales</div><div class="v">'+fmt(sales)+'</div></div><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Orders</div><div class="v">'+os.length+'</div></div><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Average order</div><div class="v">'+fmt(os.length?sales/os.length:0)+'</div></div><div class="kpi click" data-act="drill" data-k="rovat"><div class="l">VAT in sales</div><div class="v">'+fmt(vat)+'</div></div><div class="kpi click" data-act="drill" data-k="rodisc"><div class="l">Discounts</div><div class="v">'+fmt(disc)+'</div></div><div class="kpi click" data-act="drill" data-k="void"><div class="l">Cancelled items</div><div class="v">'+voids+'</div></div></div>'+
+    '<button data-act="repToday">Today</button><button data-act="repMonth">This month</button><button data-act="repLastMonth">Last month</button><button data-act="repCsv">⬇ Export CSV</button><button class="primary" data-act="reportModal">🖨 Print / PDF report</button></div>'+
+    plPanelHtml()+moneyReportHtml()+hotelReportHtml()+'<h3>Restaurant & bar</h3>'+'<div class="kpis"><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Sales</div><div class="v">'+fmt(sales)+'</div></div><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Orders</div><div class="v">'+os.length+'</div></div><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Average order</div><div class="v">'+fmt(os.length?sales/os.length:0)+'</div></div><div class="kpi click" data-act="drill" data-k="rovat"><div class="l">VAT in sales</div><div class="v">'+fmt(vat)+'</div></div><div class="kpi click" data-act="drill" data-k="rodisc"><div class="l">Discounts</div><div class="v">'+fmt(disc)+'</div></div><div class="kpi click" data-act="drill" data-k="void"><div class="l">Cancelled items</div><div class="v">'+voids+'</div></div></div>'+
     '<div class="two"><div class="panel"><h3 style="margin-top:0">By payment method</h3><table><tbody>'+['momo','cash','debt','room'].map(m=>'<tr class="click" data-act="drill" data-k="pay" data-v="'+m+'"><td>'+({cash:'Cash / Bank',momo:'Mobile Money',debt:'On credit (Debt / Loan)',room:'Charged to guest room'})[m]+'</td><td class="num">'+fmt(meth[m]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
     '<div class="panel"><h3 style="margin-top:0">By dining area</h3>'+tbl(byR,['Area','Orders','Sales'],'area')+'</div>'+
     '<div class="panel"><h3 style="margin-top:0">By waiter</h3>'+tbl(byW,['Waiter','Orders','Sales'],'waiter')+'</div>'+
@@ -592,9 +592,10 @@ function download(name,text,type){ const a=document.createElement('a'); a.href=U
 /* ---- setup ---- */
 const bind=(kind,id,f,t)=>'data-e="'+kind+'|'+id+'|'+f+'|'+(t||'str')+'"';
 function viewSetup(){
-  const tabs=[['business','Business details'],['companies','Companies & partners'],['guestrooms','Guest rooms'],['rooms','Dining areas & tables'],['menu','Menu & stock'],['waiters','Waiters'],['data','Backup']];
+  const tabs=[['business','Business details'],['companies','Companies & partners'],['guestrooms','Guest rooms'],['rooms','Dining areas & tables'],['menu','Menu & stock'],['waiters','Waiters']].concat(HG_ACCOUNTS?[['staff','Staff & account']]:[],[['data','Backup']]);
   let h='<h2>Setup</h2><div class="tabs">'+tabs.map(([k,n])=>'<button data-act="setupTab" data-id="'+k+'" class="'+(setupTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
-  if(setupTab==='rooms'){
+  if(setupTab==='staff'){ h+=staffTabHtml(); }
+  else if(setupTab==='rooms'){
     h+=S.rooms.map(r=>{ const ts=S.tables.filter(t=>t.roomId===r.id);
       return '<div class="panel" style="margin-bottom:12px"><div class="row" style="margin-bottom:8px"><div style="flex:1;min-width:200px"><label>Dining area name</label><input '+bind('room',r.id,'name')+' value="'+esc(r.name)+'" style="width:100%"></div><button class="danger" data-act="delRoom" data-id="'+r.id+'">Delete area</button></div>'+
         '<table><thead><tr><th>Table</th><th style="width:110px">Seats</th><th style="width:70px"></th></tr></thead><tbody>'+ts.map(t=>'<tr><td><input '+bind('table',t.id,'name')+' value="'+esc(t.name)+'"></td><td><input type="number" min="1" '+bind('table',t.id,'seats','num')+' value="'+t.seats+'"></td><td><button class="sm danger" data-act="delTable" data-id="'+t.id+'">✕</button></td></tr>').join('')+'</tbody></table>'+
@@ -609,14 +610,14 @@ function viewSetup(){
       '<div class="panel"><h3 style="margin-top:0">Items & stock</h3><table><thead><tr><th>Item</th><th style="width:170px">Category</th><th style="width:110px">Price</th><th style="width:70px">Track stock</th><th style="width:100px">In stock</th><th style="width:150px"></th></tr></thead><tbody>'+
       S.items.map(i=>'<tr><td><input '+bind('item',i.id,'name')+' value="'+esc(i.name)+'"></td><td><select '+bind('item',i.id,'catId')+'>'+S.cats.map(c=>'<option value="'+c.id+'" '+(c.id===i.catId?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></td><td><input type="number" min="0" '+bind('item',i.id,'price','num')+' value="'+i.price+'"></td><td style="text-align:center"><input type="checkbox" '+bind('item',i.id,'track','bool')+' '+(i.track?'checked':'')+' style="width:auto"></td><td><input type="number" min="0" '+bind('item',i.id,'stock','num')+' value="'+i.stock+'" '+(i.track?'':'disabled')+'></td><td style="white-space:nowrap"><button class="sm" data-act="recvStock" data-id="'+i.id+'" '+(i.track?'':'disabled')+'>+ Receive</button> <button class="sm danger" data-act="delItem" data-id="'+i.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addItemRow">+ Add item</button></div></div>';
   } else if(setupTab==='waiters'){
-    h+='<div class="panel"><table><thead><tr><th>Name</th><th style="width:140px">PIN (optional)</th><th style="width:70px"></th></tr></thead><tbody>'+S.waiters.map(w=>'<tr><td><input '+bind('waiter',w.id,'name')+' value="'+esc(w.name)+'"></td><td><input '+bind('waiter',w.id,'pin')+' value="'+esc(w.pin)+'" maxlength="6" inputmode="numeric"></td><td><button class="sm danger" data-act="delWaiter" data-id="'+w.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addWaiter">+ Waiter</button></div><p class="muted">If a waiter has a PIN, it is asked when choosing that waiter at the top of the screen.</p></div>';
+    h+='<div class="panel"><table><thead><tr><th>Name</th><th style="width:170px">Manager PIN</th><th style="width:70px"></th></tr></thead><tbody>'+S.waiters.map(w=>w.manager?'<tr style="background:#f3efe2"><td><input '+bind('waiter',w.id,'name')+' value="'+esc(w.name)+'"> <span class="chip">manager</span></td><td style="white-space:nowrap">'+(S.settings.managerPin?'<b>●●●●</b> ':'<span class="muted">no PIN</span> ')+'<button class="sm" data-act="pinModal">'+(S.settings.managerPin?'Change':'Set')+' PIN</button></td><td></td></tr>':'<tr><td><input '+bind('waiter',w.id,'name')+' value="'+esc(w.name)+'"></td><td></td><td><button class="sm danger" data-act="delWaiter" data-id="'+w.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addWaiter">+ Waiter</button></div><p class="muted">Waiters do not use the app: the manager chooses the waiter on each order (the Waiter box on the order screen). The manager\'s PIN protects cancelling, discounts and setup.</p></div>';
   } else if(setupTab==='business'){
     const st=S.settings; const f=(k,l,t,w)=>'<div><label>'+l+'</label><input '+bind('setting','s',k,t||'str')+' value="'+esc(st[k])+'" style="width:'+(w||'260px')+'"></div>';
     h+='<div class="panel"><p class="muted" style="margin-top:0">These details are printed at the top of every receipt, bill, debt and loan receipt.</p><div class="row">'+f('name','Business name (real name)','str','300px')+f('tin','TIN number','str','180px')+f('phone','Phone')+'</div><div class="row" style="margin-top:12px">'+f('address','Address','str','380px')+f('email','Email','str','260px')+'</div><div class="row" style="margin-top:12px">'+f('vatPct','VAT %','num','90px')+f('tourismPct','Tourism levy % on room nights','num','110px')+
       '<div><label>Menu prices</label><select '+bind('setting','s','vatIncl','bool')+'><option value="1" '+(st.vatIncl?'selected':'')+'>Include VAT</option><option value="0" '+(!st.vatIncl?'selected':'')+'>VAT added on top</option></select></div>'+'<div><label>Manager PIN (cancel / discount / setup)</label><div class="row" style="gap:8px;align-items:center"><span style="min-width:70px">'+(st.managerPin?'<b>●●●●</b> set':'<span class="muted">not set</span>')+'</span><button data-act="pinModal">'+(st.managerPin?'Change PIN':'Set a PIN')+'</button></div></div></div>'+
       '<div class="row" style="margin-top:12px">'+f('footer','Receipt footer','str','420px')+'</div></div>';
   } else {
-    h+='<div class="panel"><h3 style="margin-top:0">Install HaviGo</h3><p>Put HaviGo on this phone, tablet or computer like an app (own icon, full screen, works without internet once opened).</p><div class="row"><button class="primary" data-act="installApp">⬇ Install HaviGo</button><button data-act="downloadApp">Download the app file (.html)</button></div><p class="muted" id="installHint">On an iPhone: open this page in Safari → Share → Add to Home Screen.</p><h3>Your data</h3><p>All data is stored in this browser on this device. Download a backup regularly.</p><div class="row"><button class="primary" data-act="exportJson">⬇ Download backup</button><div><label>Restore from backup</label><input type="file" id="importFile" accept=".json"></div></div>'+
+    h+='<div class="panel"><h3 style="margin-top:0">Install HaviGo</h3><p>Put HaviGo on this phone, tablet or computer like an app (own icon, full screen, works without internet once opened).</p><div class="row"><button class="primary" data-act="installApp">⬇ Install HaviGo</button><button data-act="downloadApp">Download the app file (.html)</button></div><p class="muted" id="installHint">On an iPhone: open this page in Safari → Share → Add to Home Screen.</p><h3>Updates</h3><p>HaviGo checks by itself, each time it is opened, whether a new version has been put online. Version on this device: <b>'+esc(BUILD_NOW)+'</b></p><div class="row"><button data-act="checkUpdate">↻ Check for updates</button></div><h3>Your data</h3><p>All data is stored in this browser on this device. Download a backup regularly.</p><div class="row"><button class="primary" data-act="exportJson">⬇ Download backup</button><div><label>Restore from backup</label><input type="file" id="importFile" accept=".json"></div></div>'+
       '<h3>Danger zone</h3><div class="row"><button class="danger" data-act="resetDemo">Reset to demo data</button><button class="danger" data-act="clearSales">Delete all orders (keep menu & tables)</button></div></div>';
   }
   return h;
@@ -645,7 +646,7 @@ const ACT={
   delItem:d=>{ if(!confirm('Delete this item from the menu?')) return; S.items=S.items.filter(i=>i.id!==d.id); save(); render(); },
   recvStock:d=>{ const n=Number(prompt('Quantity received:','24')); if(n>0){ item(d.id).stock+=n; save(); render(); toast('Stock updated'); } },
   addWaiter:()=>{ const n=prompt('Waiter name:'); if(n&&n.trim()){ S.waiters.push({id:uid(),name:n.trim(),pin:''}); save(); render(); } },
-  delWaiter:d=>{ if(S.waiters.length<2){ toast('Keep at least one waiter'); return; } S.waiters=S.waiters.filter(w=>w.id!==d.id); if(S.waiter===d.id) S.waiter=S.waiters[0].id; save(); render(); },
+  delWaiter:d=>{ if((waiter(d.id)||{}).manager){ toast('The manager cannot be removed'); return; } if(S.waiters.filter(w=>!w.manager).length<2){ toast('Keep at least one waiter'); return; } S.waiters=S.waiters.filter(w=>w.id!==d.id); if(S.waiter===d.id) S.waiter=S.waiters[0].id; save(); render(); },
   exportJson:()=>download('havigo_backup_'+dkey(Date.now())+'.json',JSON.stringify(S),'application/json'),
   resetDemo:()=>{ if(confirm('Replace EVERYTHING with fresh demo data?')){ S=seed(); save(); view='floor'; render(); } },
   clearSales:()=>{ if(confirm('Delete all orders and sales history? Menu, rooms and tables stay.')){ S.orders=[]; S.counters={order:0,ticket:0}; save(); render(); } }
@@ -653,7 +654,8 @@ const ACT={
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-act]'); if(!b||b.disabled) return; const f=ACT[b.dataset.act]; if(f) f(b.dataset); });
 document.addEventListener('change',e=>{
   const el=e.target;
-  if(el.id==='waiterSel'){ const w=waiter(el.value); if(!w){ S.waiter=''; save(); return; } if(w.pin){ const p=prompt('PIN for '+w.name); if(p!==w.pin){ toast('Wrong PIN'); render(); return; } } S.waiter=w.id; save(); return; }
+  if(el.id==='orderWaiter'){ const o=order(curOrder); if(o&&o.status==='open'){ o.waiterId=el.value; save(); render(); } return; }
+  if(el.id==='waiterSel'){ const w=waiter(el.value); if(!w){ S.waiter=''; save(); return; } const wp=w.manager?S.settings.managerPin:w.pin; if(wp){ const p=prompt('PIN for '+w.name); if(p!==wp){ toast('Wrong PIN'); render(); return; } } S.waiter=w.id; save(); return; }
   if(el.id==='repFrom'){ repFrom=el.value||repFrom; render(); return; } if(el.id==='repTo'){ repTo=el.value||repTo; render(); return; }
   if(el.id==='importFile'){ const f=el.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d||d.v!==1||!d.rooms) throw 0; if(!confirm('Replace current data with this backup?')) return; S=d; save(); view='floor'; render(); toast('Backup restored'); }catch(x){ toast('That is not a HaviGo backup'); } }; r.readAsText(f); return; }
   if(el.id==='guests'){ setGuests(el.value); return; }
@@ -864,12 +866,14 @@ function viewStay(){
     '<div class="row" style="margin-top:14px">'+
       (s.status==='booked'?'<button class="primary" data-act="checkIn" data-id="'+s.id+'">Check in</button><button data-act="extend" data-id="'+s.id+'">Change dates</button><button data-act="roomChange" data-id="'+s.id+'">Change room</button><button class="danger" data-act="cancelStay" data-id="'+s.id+'">Cancel booking</button>':'')+
       (s.status==='in'?'<button class="primary" data-act="checkOut" data-id="'+s.id+'">Check out</button><button data-act="extend" data-id="'+s.id+'">Extend / shorten</button><button data-act="roomChange" data-id="'+s.id+'">Change room</button>':'')+
-      (s.status==='out'?'<span class="muted">Stay closed.</span>':'')+'</div></div>'+
-    '<div class="panel" style="position:sticky;top:70px"><h2 style="margin-top:0">Guest bill (folio)</h2><div>'+(ch.map(c=>'<div class="line '+(c.void?'void':'')+'" style="grid-template-columns:62px 1fr auto"><div class="muted" style="font-size:12px">'+fd(c.date)+'</div><div class="nm">'+esc(c.desc)+(c.kind==='rest'?'<span class="chip">restaurant</span>':'')+(!c.void&&s.status!=='cancelled'&&s.status!=='out'&&c.kind!=='rest'?' <button class="sm ghost" data-act="voidCharge" data-id="'+s.id+'" data-c="'+c.id+'">✕</button>':'')+'</div><div class="num">'+fmt(c.amount)+'</div></div>').join('')||'<div class="empty">No charges yet. Nights are added when the guest checks in.</div>')+'</div>'+
+      (s.status==='out'?'<button data-act="undoCheckOut" data-id="'+s.id+'">↺ Undo check-out</button>':'')+(s.status==='cancelled'?'<button class="primary" data-act="restoreStay" data-id="'+s.id+'">↺ Restore booking</button><span class="muted">Cancelled — its room charges are not counted in the reports.</span>':'')+'</div>'+
+    '<div class="row" style="margin-top:8px"><button data-act="editGuest" data-id="'+s.id+'">✎ Edit guest details</button><button class="danger" data-act="deleteStay" data-id="'+s.id+'">🗑 Delete this booking</button></div></div>'+
+    '<div class="panel" style="position:sticky;top:70px"><h2 style="margin-top:0">Guest bill (folio)</h2><div>'+(ch.map(c=>'<div class="line '+(c.void?'void':'')+'" style="grid-template-columns:62px 1fr auto"><div class="muted" style="font-size:12px">'+fd(c.date)+'</div><div class="nm">'+esc(c.desc)+(c.kind==='rest'?'<span class="chip">restaurant</span>':'')+(!c.void&&c.kind!=='rest'?' <button class="sm ghost" data-act="editCharge" data-id="'+s.id+'" data-c="'+c.id+'" title="Edit">✎</button> <button class="sm ghost" data-act="voidCharge" data-id="'+s.id+'" data-c="'+c.id+'" title="Remove">✕</button>':'')+'</div><div class="num">'+fmt(c.amount)+'</div></div>').join('')||'<div class="empty">No charges yet. Nights are added when the guest checks in.</div>')+'</div>'+
     '<div class="tot">'+(f.room?'<span>Room nights</span><span>'+fmt(f.room)+'</span>':'')+(f.extra?'<span>Extras</span><span>'+fmt(f.extra)+'</span>':'')+(S.settings.vatIncl?'':(f.vat?'<span>VAT '+S.settings.vatPct+'%</span><span>'+fmt(f.vat)+'</span>':''))+(f.rest?'<span>Restaurant & bar</span><span>'+fmt(f.rest)+'</span>':'')+(f.tour?'<span>Tourism levy '+S.settings.tourismPct+'%</span><span>'+fmt(f.tour)+'</span>':'')+
       '<span class="big">Total</span><span class="big">'+fmt(f.total)+' RWF</span>'+(S.settings.vatIncl&&f.vat?'<span class="muted">incl. VAT on room/extras</span><span class="muted">'+fmt(f.vat)+'</span>':'')+
       (s.payments.length?s.payments.map(p=>'<span>'+METH[p.method]+' · '+fd(dkey(p.at))+(p.note?' · '+esc(p.note):'')+'</span><span>−'+fmt(p.amount)+'</span>').join(''):'')+
       '<span><b>Balance due</b></span><span><b>'+fmt(f.due)+'</b></span></div>'+
+    (s.payments.length?'<h3 style="margin-bottom:4px">Payments received</h3>'+s.payments.map(p=>'<div class="line" style="grid-template-columns:62px 1fr auto"><div class="muted" style="font-size:12px">'+fd(dkey(p.at))+'</div><div class="nm">'+esc(METH[p.method]||p.method)+(p.note?' · '+esc(p.note):'')+' <button class="sm ghost" data-act="editPay" data-id="'+s.id+'" data-p="'+p.id+'" title="Edit">✎</button> <button class="sm ghost" data-act="delPay" data-id="'+s.id+'" data-p="'+p.id+'" title="Delete">✕</button></div><div class="num">'+fmt(p.amount)+'</div></div>').join(''):'')+
     '<div class="row" style="margin-top:12px">'+(s.status==='in'||s.status==='booked'?'<button data-act="addCharge" data-id="'+s.id+'">+ Charge</button>':'')+(s.status!=='cancelled'?'<button class="primary" data-act="stayPay" data-id="'+s.id+'">+ Payment</button>':'')+'<button data-act="folioPrint" data-id="'+s.id+'">🖨 Print bill</button></div></div></div>';
 }
 function folioModal(id){
@@ -886,7 +890,7 @@ function folioModal(id){
 function hotelReportHtml(){
   const days=nightsBetween(repFrom,repTo)+1, rooms=S.hotel.rooms.length;
   let nights=0,roomRev=0,extraRev=0,restRoom=0;
-  S.hotel.stays.forEach(s=>s.charges.forEach(c=>{ if(c.void||c.date<repFrom||c.date>repTo) return; if(c.kind==='room'){ nights++; roomRev+=c.amount; } else if(c.kind==='extra') extraRev+=c.amount; else restRoom+=c.amount; }));
+  S.hotel.stays.forEach(s=>s.charges.forEach(c=>{ if(s.status==='cancelled'||c.void||c.date<repFrom||c.date>repTo) return; if(c.kind==='room'){ nights++; roomRev+=c.amount; } else if(c.kind==='extra') extraRev+=c.amount; else restRoom+=c.amount; }));
   const arrivals=S.hotel.stays.filter(s=>s.status!=='cancelled'&&s.checkIn>=repFrom&&s.checkIn<=repTo).length;
   const outstanding=S.hotel.stays.filter(s=>s.status==='in'||s.status==='out').reduce((a,s)=>a+Math.max(0,folio(s).due),0);
   return '<h3>Accommodation</h3><div class="kpis"><div class="kpi click" data-act="drill" data-k="rev"><div class="l">Room revenue</div><div class="v">'+fmt(roomRev)+'</div></div><div class="kpi click" data-act="drill" data-k="rev"><div class="l">Nights sold</div><div class="v">'+nights+'</div></div><div class="kpi click" data-act="drill" data-k="rev"><div class="l">Occupancy</div><div class="v">'+(rooms&&days?Math.round(nights/(rooms*days)*100):0)+'%</div></div><div class="kpi click" data-act="drill" data-k="rev"><div class="l">Average rate</div><div class="v">'+fmt(nights?roomRev/nights:0)+'</div></div><div class="kpi click" data-act="drill" data-k="extra"><div class="l">Extras (laundry…)</div><div class="v">'+fmt(extraRev)+'</div></div><div class="kpi click" data-act="drill" data-k="arr"><div class="l">Arrivals</div><div class="v">'+arrivals+'</div></div><div class="kpi click" data-act="drill" data-k="unpaid"><div class="l">Unpaid guest bills</div><div class="v">'+fmt(outstanding)+'</div></div></div>';
@@ -1106,7 +1110,7 @@ function deptTotals(from,to){
     live.forEach(l=>{ d[l.station==='Bar'?'Bar':'Kitchen']+=l.price*l.qty/sub*t.total; });
   });
   const v=Number(S.settings.vatPct)||0, tp=Number(S.settings.tourismPct)||0;
-  S.hotel.stays.forEach(s=>s.charges.forEach(c=>{ if(c.void||c.date<from||c.date>to||c.kind==='rest') return; d.Rooms+= S.settings.vatIncl? c.amount : c.amount*(1+v/100); if(c.kind==='room') d.Rooms+=c.amount*tp/100; }));
+  S.hotel.stays.forEach(s=>s.charges.forEach(c=>{ if(s.status==='cancelled'||c.void||c.date<from||c.date>to||c.kind==='rest') return; d.Rooms+= S.settings.vatIncl? c.amount : c.amount*(1+v/100); if(c.kind==='room') d.Rooms+=c.amount*tp/100; }));
   Object.keys(d).forEach(k=>d[k]=Math.round(d[k])); return d;
 }
 function cashMoves(from,to){
@@ -1171,7 +1175,7 @@ function drillOrders(list,partName,partFn){
 }
 function drillCharges(filter){
   const rows=[]; let tot=0;
-  S.hotel.stays.forEach(s=>s.charges.forEach(c=>{ if(c.void||c.date<repFrom||c.date>repTo||!filter(c)) return; tot+=c.amount;
+  S.hotel.stays.forEach(s=>s.charges.forEach(c=>{ if(s.status==='cancelled'||c.void||c.date<repFrom||c.date>repTo||!filter(c)) return; tot+=c.amount;
     const ed=!c.void&&s.status!=='cancelled'&&s.status!=='out'&&c.kind!=='rest';
     rows.push({d:c.date,c:[fd(c.date),stayNo(s),esc(s.guest.name),esc((hroom(s.roomId)||{}).no||''),esc(c.desc)+(c.kind==='rest'?' <span class="chip">restaurant</span>':''),fmt(c.amount)],
       a:'<button class="sm" data-act="drillOpenStay" data-id="'+s.id+'">Open bill</button>'+(ed?' <button class="sm danger" data-act="drillDo" data-do="voidCharge" data-id="'+s.id+'" data-c="'+c.id+'">✕ Delete</button>':'')}); }));
@@ -1183,8 +1187,8 @@ function drillStays(list){
     a:'<button class="sm" data-act="drillOpenStay" data-id="'+s.id+'">Open / edit</button>'+(s.status==='booked'?' <button class="sm danger" data-act="drillDo" data-do="cancelStay" data-id="'+s.id+'">✕ Cancel</button>':'')}; });
   return drillTable(['Stay','Guest','Room','Check-in','Check-out','Status','#Bill','#Due'],rows,['','','','','',list.length+' stay(s)',fmt(list.reduce((a,s)=>a+folio(s).total,0)),fmt(list.reduce((a,s)=>a+Math.max(0,folio(s).due),0))],'No bookings for this figure.');
 }
-function drillCash(c){
-  const mv=cashMoves(repFrom,repTo).filter(m=>(c.g==='all'||m.g===c.g)&&(c.dir==='all'||m.dir===c.dir)&&(!c.v||m.src===c.v)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+function drillCash(c,over){
+  const mv=(over||cashMoves(repFrom,repTo).filter(m=>(c.g==='all'||m.g===c.g)&&(c.dir==='all'||m.dir===c.dir)&&(!c.v||m.src===c.v))).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
   let i=0,o=0;
   const rows=mv.map(m=>{ if(m.dir==='in') i+=m.amt; else o+=m.amt;
     let a='';
@@ -1218,6 +1222,9 @@ function drillBuild(c){
     if(v==='all') return ['Grand total — everything sold','<h3 style="margin-top:0">Bar &amp; Kitchen (orders)</h3>'+drillOrders(ords)+'<h3>Rooms (nights + extras)</h3>'+drillCharges(c=>c.kind!=='rest')];
     return [v+' — orders containing '+v.toLowerCase()+' items',drillOrders(ords.filter(o=>liveLines(o).some(l=>(l.station==='Bar'?'Bar':'Kitchen')===v)),v+' share',o=>{ const live=liveLines(o), sub=live.reduce((a,l)=>a+l.price*l.qty,0); return sub?Math.round(live.filter(l=>(l.station==='Bar'?'Bar':'Kitchen')===v).reduce((a,l)=>a+l.price*l.qty,0)/sub*totals(o).total):0; })];
   }
+  if(k==='pl_loan') return ['Loans — given + repayments paid',drillCash({dir:'out'},loanOutMoves(repFrom,repTo))];
+  if(k==='pl_exp'){ const ex=S.expenses.filter(e=>e.type==='expense'&&e.date>=repFrom&&e.date<=repTo).sort((a,b)=>a.date<b.date?-1:1), tot=ex.reduce((a,e)=>a+e.amount,0);
+    return ['Expenses',drillTable(['Date','Category','Description','Method','#Amount'],ex.map(e=>({c:[fd(e.date),esc(e.category||'Other'),esc(e.desc||''),esc(PM[e.method]||e.method),fmt(e.amount)],a:'<button class="sm" data-act="drillEditExp" data-id="'+e.id+'">✎ Edit</button> <button class="sm danger" data-act="drillDo" data-do="delExp" data-id="'+e.id+'">✕ Delete</button>'})),['','','',ex.length+' expense(s)',fmt(tot)],'No expenses in this period.')]; }
   if(k==='cash') return [(c.v?c.v:(c.g==='all'?'All methods':c.g==='momo'?'Mobile Money':'Cash / Bank'))+(c.dir==='in'?' — money in':c.dir==='out'?' — money out':' — in and out'),drillCash(c)];
   return ['',''];
 }
@@ -1263,6 +1270,462 @@ Object.assign(ACT,{
     S.settings.managerPin=a; save(); closeModal(); render(); toast('Manager PIN saved'); },
   pinRemove:()=>{ if(!pinCheckOld()) return; if(!confirm('Remove the manager PIN? Cancelling, discounts and setup will no longer ask for it.')) return; S.settings.managerPin=''; save(); closeModal(); render(); toast('Manager PIN removed'); }
 });
+
+/* ================= Guest bill: edit / remove charges, payments, guest details, whole booking ================= */
+function editChargeModal(id,cid){
+  const s=stay(id), c=s&&s.charges.find(x=>x.id===cid); if(!c||c.kind==='rest') return;
+  modal('<h2>Edit charge</h2><div class="row"><div style="flex:2;min-width:200px"><label>Description</label><input id="ecDesc" value="'+esc(c.desc)+'" style="width:100%"></div><div><label>Amount (RWF)</label><input id="ecAmt" type="number" min="0" value="'+c.amount+'" style="width:140px"></div><div><label>Date</label><input id="ecDate" type="date" value="'+c.date+'"></div></div>'+
+    '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="saveCharge" data-id="'+id+'" data-c="'+cid+'">Save</button></div>');
+}
+function saveCharge(id,cid){
+  const s=stay(id), c=s&&s.charges.find(x=>x.id===cid); if(!c) return;
+  const d=gv('ecDesc').trim(), a=Math.round(Number(gv('ecAmt'))||0), dt=gv('ecDate');
+  if(!d||a<=0||!dt){ toast('Enter a description, an amount and a date'); return; }
+  needMgr(()=>{ c.desc=d; c.amount=a; c.date=dt; save(); closeModal(); render(); toast('Charge updated'); });
+}
+function editPayModal(id,pid){
+  const s=stay(id), p=s&&s.payments.find(x=>x.id===pid); if(!p) return;
+  if(p.loanId){ toast('This payment was put on credit — delete it and record it again to change it'); return; }
+  modal('<h2>Edit payment</h2><div class="row"><div><label>Amount (RWF)</label><input id="epAmt" type="number" min="0" value="'+p.amount+'" style="width:150px"></div><div><label>Method</label><select id="epMeth">'+['momo','cash','bank','card'].map(m=>'<option value="'+m+'" '+(p.method===m?'selected':'')+'>'+METH[m]+'</option>').join('')+'</select></div><div style="flex:1"><label>Note</label><input id="epNote" value="'+esc(p.note||'')+'" style="width:100%"></div></div>'+
+    '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="savePay" data-id="'+id+'" data-p="'+pid+'">Save</button></div>');
+}
+function savePay(id,pid){
+  const s=stay(id), p=s&&s.payments.find(x=>x.id===pid); if(!p) return; const a=Math.round(Number(gv('epAmt'))||0);
+  if(a<=0){ toast('Enter an amount'); return; }
+  needMgr(()=>{ p.amount=a; p.method=gv('epMeth'); p.note=gv('epNote').trim(); save(); closeModal(); render(); toast('Payment updated'); });
+}
+function delPay(id,pid){
+  const s=stay(id), p=s&&s.payments.find(x=>x.id===pid); if(!p) return;
+  const l=p.loanId&&loan(p.loanId); if(l&&l.repayments.length){ toast('A repayment was already received on this credit — delete it in Debts & Loans first'); return; }
+  needMgr(()=>{ if(!confirm('Delete this payment of '+fmt(p.amount)+' RWF?')) return; if(l) l.void=true; s.payments=s.payments.filter(x=>x!==p); save(); render(); toast('Payment deleted'); });
+}
+function editGuestModal(id){
+  const s=stay(id); if(!s) return; const g=s.guest, v=x=>esc(x==null?'':x);
+  modal('<h2>Guest details — '+stayNo(s)+'</h2><div class="row"><div style="flex:2;min-width:220px"><label>Guest name</label><input id="egName" value="'+v(g.name)+'" style="width:100%"></div><div><label>Phone</label><input id="egPhone" value="'+v(g.phone)+'"></div></div>'+
+    '<div class="row" style="margin-top:8px"><div><label>ID / passport</label><input id="egId" value="'+v(g.idNo)+'"></div><div><label>Nationality</label><input id="egNat" value="'+v(g.nationality)+'"></div><div><label>Company</label><input id="egCo" value="'+v(g.company)+'"></div></div>'+
+    '<div class="row" style="margin-top:8px"><div><label>Adults</label><input id="egAd" type="number" min="1" value="'+s.adults+'" style="width:80px"></div><div><label>Children</label><input id="egCh" type="number" min="0" value="'+(s.children||0)+'" style="width:80px"></div><div><label>Rate / night</label><input id="egRate" type="number" min="0" value="'+s.rate+'" style="width:140px"></div></div>'+
+    '<div style="margin-top:8px"><label>Notes</label><input id="egNote" value="'+v(s.notes)+'" style="width:100%"></div>'+
+    '<p class="muted" style="font-size:12.5px">To change the dates or the room use "Change dates" / "Change room" on a booking that is not yet closed.</p>'+
+    '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="saveGuest" data-id="'+id+'">Save</button></div>');
+}
+function saveGuest(id){
+  const s=stay(id); if(!s) return; const name=gv('egName').trim(); if(!name){ toast('Enter the guest name'); return; }
+  const rate=Math.round(Number(gv('egRate'))||0);
+  needMgr(()=>{
+    Object.assign(s.guest,{name,phone:gv('egPhone').trim(),idNo:gv('egId').trim(),nationality:gv('egNat').trim(),company:gv('egCo').trim()});
+    s.adults=Math.max(1,Number(gv('egAd'))||1); s.children=Math.max(0,Number(gv('egCh'))||0); s.notes=gv('egNote').trim();
+    if(rate>0&&rate!==s.rate){ if(confirm('Apply the new rate '+fmt(rate)+' to all room nights already on the bill?')) s.charges.forEach(c=>{ if(c.kind==='room'&&!c.void) c.amount=rate; }); s.rate=rate; }
+    save(); closeModal(); render(); toast('Guest details saved');
+  });
+}
+function restoreStay(id){
+  const s=stay(id); if(!s) return;
+  if(!roomFree(s.roomId,s.checkIn,s.checkOut,id)){ toast('That room is now booked on these dates — use "Change room" or "Change dates" after restoring is not possible; free the room first'); return; }
+  needMgr(()=>{ s.status='booked'; save(); render(); toast('Booking restored'); });
+}
+function undoCheckOut(id){
+  const s=stay(id); if(!s) return;
+  if(S.hotel.stays.some(x=>x.id!==id&&x.roomId===s.roomId&&x.status==='in')){ toast('Another guest is now checked in to that room'); return; }
+  needMgr(()=>{ if(!confirm('Reopen this stay (undo the check-out)?')) return; s.status='in'; delete s.checkedOutAt; save(); render(); toast('Stay reopened'); });
+}
+function deleteStay(id){
+  const s=stay(id); if(!s) return;
+  if(s.charges.some(c=>c.kind==='rest'&&!c.void)){ toast('Restaurant orders are charged to this room — remove or re-pay those orders first'); return; }
+  const loans=S.loans.filter(l=>l.stayId===s.id&&!l.void);
+  if(loans.some(l=>l.repayments.length)){ toast('A repayment was received on this guest\'s credit — delete it in Debts & Loans first'); return; }
+  needMgr(()=>{
+    if(!confirm('Delete booking '+stayNo(s)+' of '+s.guest.name+' completely, with its bill and payments? This cannot be undone.')) return;
+    loans.forEach(l=>{ l.void=true; }); S.hotel.stays=S.hotel.stays.filter(x=>x!==s); save(); view='front'; render(); toast('Booking deleted');
+  });
+}
+Object.assign(ACT,{
+  editCharge:d=>editChargeModal(d.id,d.c), saveCharge:d=>saveCharge(d.id,d.c),
+  editPay:d=>editPayModal(d.id,d.p), savePay:d=>savePay(d.id,d.p), delPay:d=>delPay(d.id,d.p),
+  editGuest:d=>editGuestModal(d.id), saveGuest:d=>saveGuest(d.id),
+  restoreStay:d=>restoreStay(d.id), undoCheckOut:d=>undoCheckOut(d.id), deleteStay:d=>deleteStay(d.id)
+});
+
+/* ================= Update check: tells you when a new version has been deployed ================= */
+const BUILD_NOW=(document.querySelector('meta[name="sb-build"]')||{}).content||'';
+const buildNum=s=>(String(s).match(/\d+/g)||[]).map(Number);
+function buildNewer(a,b){ const x=buildNum(a), y=buildNum(b); for(let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]||0)-(y[i]||0); if(d) return d>0; } return false; }
+(function(){ const st=document.createElement('style'); st.textContent='#updBar{position:fixed;top:0;left:0;right:0;z-index:99999;background:#c9a227;color:#1b1608;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 14px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.25)}#updBar button{background:#1b1608;color:#fff;border:0;font-weight:700}#updBar button.ghost{background:transparent;color:#1b1608;border:1px solid #1b1608}body.hasUpd{padding-top:56px}'; document.head.appendChild(st); })();
+function showUpdateBar(v){
+  if(document.getElementById('updBar')) return;
+  const d=document.createElement('div'); d.id='updBar';
+  d.innerHTML='<span>🔔 A new version of HaviGo is available.</span><button data-act="updateNow">Update now</button><button class="ghost" data-act="updateLater">Later</button>';
+  document.body.appendChild(d); document.body.classList.add('hasUpd'); window.__newBuild=v;
+}
+async function checkUpdate(manual){
+  if(!/^https?:$/.test(location.protocol)){ if(manual) toast('Updates are checked when HaviGo is opened from its web address'); return; }
+  try{
+    const r=await fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}); if(!r.ok) throw 0;
+    const t=await r.text(), m=t.match(/<meta name="sb-build" content="([^"]+)"/);
+    if(m&&buildNewer(m[1],BUILD_NOW)) showUpdateBar(m[1]); else if(manual) toast('You already have the latest version');
+  }catch(e){ if(manual) toast('Could not check for updates — are you online?'); }
+}
+async function applyUpdate(){
+  try{ save(); }catch(e){}
+  try{ if(navigator.serviceWorker){ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); } if(window.caches){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(e){}
+  location.reload();
+}
+Object.assign(ACT,{ checkUpdate:()=>checkUpdate(true), updateNow:()=>applyUpdate(), updateLater:()=>{ const b=document.getElementById('updBar'); if(b) b.remove(); document.body.classList.remove('hasUpd'); } });
+setTimeout(()=>checkUpdate(false),2500);
+setInterval(()=>checkUpdate(false),30*60*1000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checkUpdate(false); });
+window.addEventListener('online',()=>checkUpdate(false));
+
+/* ================= Profit & loss position + printable report with a letter ================= */
+const PL_RED='#c0392b', PL_GREEN='#1e8e4e';
+function loanOutMoves(from,to){
+  const mv=[], inR=k=>k>=from&&k<=to, expLoan=id=>S.expenses.some(e=>e.loanId===id);
+  S.loans.forEach(l=>{ if(l.void) return;
+    if(l.dir==='lent'&&l.method&&l.method!=='none'&&inR(l.date)) mv.push({dir:'out',g:pmGroup(l.method),src:'Loans / transfers given',amt:l.amount,date:l.date,t:'loan',id:l.id,who:loanNo(l)+' · '+l.to,meth:l.method});
+    if(l.dir==='borrowed'&&!expLoan(l.id)) l.repayments.forEach(r=>{ if(inR(r.date)) mv.push({dir:'out',g:pmGroup(r.method),src:'Repayments paid',amt:r.amount,date:r.date,t:'repay',id:l.id,r:r.id,who:repNo(r)+' · '+l.from,meth:r.method}); });
+  });
+  return mv;
+}
+function plSummary(from,to){
+  const d=deptTotals(from,to), rev=d.Bar+d.Kitchen+d.Rooms;
+  const exps=S.expenses.filter(e=>e.type==='expense'&&e.date>=from&&e.date<=to), byCat={};
+  exps.forEach(e=>{ const c=(e.category||'').trim()||'Other'; byCat[c]=(byCat[c]||0)+e.amount; });
+  const exp=exps.reduce((a,e)=>a+e.amount,0), lm=loanOutMoves(from,to), loans=lm.reduce((a,m)=>a+m.amt,0);
+  const drawings=S.expenses.filter(e=>e.type==='drawing'&&e.date>=from&&e.date<=to).reduce((a,e)=>a+e.amount,0);
+  return {d,rev,exps,byCat,exp,lm,loans,drawings,balance:rev-exp-loans};
+}
+const plColor = b=> b<0?PL_RED:(b>0?PL_GREEN:'#555');
+const plWord = b=> b<0?'LOSS':(b>0?'PROFIT':'BREAK-EVEN');
+function plPanelHtml(){
+  const p=plSummary(repFrom,repTo), c=plColor(p.balance), cl=(k,v)=>' class="click" data-act="drill" data-k="'+k+'"'+(v?' data-v="'+v+'"':'');
+  return '<h3>Profit &amp; loss position</h3><div class="panel" style="max-width:640px"><table><tbody>'+
+    '<tr'+cl('dept','all')+'><td><b>Total revenue</b> <span class="muted">(Bar + Kitchen + Rooms, incl. VAT)</span></td><td class="num"><b>'+fmt(p.rev)+'</b></td></tr>'+
+    '<tr class="muted"><td style="padding-left:24px">Bar '+fmt(p.d.Bar)+' · Kitchen '+fmt(p.d.Kitchen)+' · Rooms '+fmt(p.d.Rooms)+'</td><td></td></tr>'+
+    '<tr'+cl('pl_exp')+'><td>Less: Expenses</td><td class="num">− '+fmt(p.exp)+'</td></tr>'+
+    '<tr'+cl('pl_loan')+'><td>Less: Loans <span class="muted">(loans &amp; transfers given + repayments paid)</span></td><td class="num">− '+fmt(p.loans)+'</td></tr>'+
+    '<tr style="border-top:2px solid var(--ink);background:'+c+'1a"><td style="color:'+c+'"><b style="font-size:17px">BALANCE — '+plWord(p.balance)+'</b></td><td class="num" style="color:'+c+';font-size:24px"><b>'+(p.balance<0?'− ':'')+fmt(Math.abs(p.balance))+'</b></td></tr></tbody></table>'+
+    '<p class="muted" style="margin:6px 0 0;font-size:12.5px">Green = profit, red = loss, for the dates chosen above.'+(p.drawings?' Owner drawings of '+fmt(p.drawings)+' are not deducted.':'')+'</p></div>';
+}
+function repAnalytics(){
+  const os=repOrders(); const a={orders:os.length,sales:0,vat:0,disc:0,meth:{},byW:{},byI:{}};
+  os.forEach(o=>{ const t=totals(o); a.sales+=t.total; a.vat+=t.vat; a.disc+=t.disc; o.payments.forEach(p=>{ const k=p.method==='card'?'cash':p.method; a.meth[k]=(a.meth[k]||0)+p.amount; });
+    const wn=(waiter(o.waiterId)||{}).name||'(no waiter)'; (a.byW[wn]=a.byW[wn]||{n:0,s:0}).n++; a.byW[wn].s+=t.total; liveLines(o).forEach(l=>{ (a.byI[l.name]=a.byI[l.name]||{q:0,s:0}); a.byI[l.name].q+=l.qty; a.byI[l.name].s+=l.qty*l.price; }); });
+  let nights=0,roomRev=0,extraRev=0; S.hotel.stays.forEach(s=>{ if(s.status==='cancelled') return; s.charges.forEach(c=>{ if(c.void||c.date<repFrom||c.date>repTo) return; if(c.kind==='room'){ nights++; roomRev+=c.amount; } else if(c.kind==='extra') extraRev+=c.amount; }); });
+  a.nights=nights; a.roomRev=roomRev; a.extraRev=extraRev; a.arrivals=S.hotel.stays.filter(s=>s.status!=='cancelled'&&s.checkIn>=repFrom&&s.checkIn<=repTo).length;
+  return a;
+}
+const rptPeriod = ()=> repFrom===repTo ? fdl(repFrom) : fdl(repFrom)+' to '+fdl(repTo);
+function reportDocHtml(){
+  const st=S.settings, p=plSummary(repFrom,repTo), a=repAnalytics(), c=plColor(p.balance), R=(k,v,b)=>'<tr><td>'+k+'</td><td class="num">'+(b?'<b>'+v+'</b>':v)+'</td></tr>';
+  const head='<div class="lh"><div class="lhname">'+esc(st.name)+'</div><div class="lhsub">'+[st.tin?'TIN: '+esc(st.tin):'',esc(st.address||''),st.phone?'Tel: '+esc(st.phone):'',esc(st.email||'')].filter(Boolean).join(' &nbsp;·&nbsp; ')+'</div></div><div class="lhline"></div>';
+  const verdict='<b style="color:'+c+'">'+plWord(p.balance).toLowerCase()+' of '+fmt(Math.abs(p.balance))+' RWF</b>';
+  const catRows=Object.entries(p.byCat).sort((x,y)=>y[1]-x[1]).map(([k,v])=>R(esc(k),fmt(v))).join('')||'<tr><td class="muted">No expenses in this period.</td><td></td></tr>';
+  const loanRows=p.lm.map(m=>'<tr><td>'+fd(m.date)+' · '+esc(m.who)+' <span class="muted">('+esc(m.src)+')</span></td><td class="num">'+fmt(m.amt)+'</td></tr>').join('')||'<tr><td class="muted">No loans or transfers in this period.</td><td></td></tr>';
+  const PMN={cash:'Cash / Bank',momo:'Mobile Money',debt:'On credit (Debt / Loan)',room:'Charged to guest room'};
+  const tbl=(o,cols)=>'<table class="rt"><thead><tr>'+cols.map((x,i)=>'<th'+(i?' class="num"':'')+'>'+x+'</th>').join('')+'</tr></thead><tbody>'+(Object.keys(o).length?Object.entries(o).sort((x,y)=>y[1].s-x[1].s).slice(0,10).map(([k,v])=>'<tr><td>'+esc(k)+'</td><td class="num">'+(v.n!=null?v.n:v.q)+'</td><td class="num">'+fmt(v.s)+'</td></tr>').join(''):'<tr><td colspan="3" class="muted">No sales.</td></tr>')+'</tbody></table>';
+  return '<div class="rptdoc">'+head+
+    '<div class="rdate">'+fdl(today())+'</div>'+
+    (st.reportTo?'<p><b>To:</b> '+esc(st.reportTo).replace(/\n/g,'<br>')+'</p>':'')+
+    '<p><b>Subject: Business report — '+rptPeriod()+'</b></p>'+
+    '<p>Dear '+(st.reportTo?'Sir / Madam':'Sir / Madam')+',</p>'+
+    '<p>Please find attached the business report of <b>'+esc(st.name)+'</b> for the period '+rptPeriod()+'.</p>'+
+    '<p>During this period the business earned total revenue of <b>'+fmt(p.rev)+' RWF</b> (bar '+fmt(p.d.Bar)+', kitchen '+fmt(p.d.Kitchen)+', rooms '+fmt(p.d.Rooms)+'). After deducting expenses of <b>'+fmt(p.exp)+' RWF</b> and loans of <b>'+fmt(p.loans)+' RWF</b>, the balance for the period is a '+verdict+'.</p>'+
+    (st.reportNote?'<p>'+esc(st.reportNote).replace(/\n/g,'<br>')+'</p>':'')+
+    '<p>The detailed figures are on the following page.</p><p>Yours faithfully,</p>'+
+    '<div class="sig"><div class="sigline"></div><b>'+esc(st.reportBy||'')+'</b><div>'+esc(st.reportRole||'Manager')+'</div><div>'+esc(st.name)+'</div></div>'+
+    '<div class="pgb"></div>'+head+
+    '<h3 class="rh">Report: '+rptPeriod()+'</h3>'+
+    '<h4>1. Profit &amp; loss position</h4><table class="rt"><tbody>'+R('Total revenue',fmt(p.rev),1)+R('Less: Expenses','− '+fmt(p.exp))+R('Less: Loans','− '+fmt(p.loans))+
+      '<tr class="bal" style="color:'+c+';border-top:2px solid #000"><td><b>BALANCE — '+plWord(p.balance)+'</b></td><td class="num"><b>'+(p.balance<0?'− ':'')+fmt(Math.abs(p.balance))+' RWF</b></td></tr></tbody></table>'+
+    '<h4>2. Revenue by source</h4><table class="rt"><tbody>'+R('Bar',fmt(p.d.Bar))+R('Kitchen',fmt(p.d.Kitchen))+R('Rooms (nights + extras)',fmt(p.d.Rooms))+R('Total',fmt(p.rev),1)+'</tbody></table>'+
+    '<h4>3. Expenses by category</h4><table class="rt"><tbody>'+catRows+R('Total expenses',fmt(p.exp),1)+'</tbody></table>'+
+    '<h4>4. Loans and transfers paid out</h4><table class="rt"><tbody>'+loanRows+R('Total loans',fmt(p.loans),1)+'</tbody></table>'+
+    '<h4>5. Restaurant &amp; bar</h4><table class="rt"><tbody>'+R('Orders',a.orders)+R('Sales',fmt(a.sales))+R('Average order',fmt(a.orders?a.sales/a.orders:0))+R('VAT in sales',fmt(a.vat))+R('Discounts given',fmt(a.disc))+'</tbody></table>'+
+    '<h4>Sales by payment method</h4><table class="rt"><tbody>'+['momo','cash','debt','room'].map(m=>R(PMN[m],fmt(a.meth[m]||0))).join('')+'</tbody></table>'+
+    '<h4>Sales by waiter</h4>'+tbl(a.byW,['Waiter','Orders','Sales'])+'<h4>Best sellers</h4>'+tbl(a.byI,['Item','Qty','Sales'])+
+    '<h4>6. Accommodation</h4><table class="rt"><tbody>'+R('Room revenue',fmt(a.roomRev))+R('Nights sold',a.nights)+R('Extras (laundry…)',fmt(a.extraRev))+R('Arrivals',a.arrivals)+'</tbody></table>'+
+    (p.drawings?'<p class="muted">Owner drawings in this period: '+fmt(p.drawings)+' RWF (not deducted above).</p>':'')+
+    '<div class="rfoot">Generated by HaviGo · '+fdl(today())+'</div></div>';
+}
+function reportModal(){
+  const st=S.settings, f=(id,l,v,ph,w)=>'<div><label>'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" placeholder="'+ph+'" style="width:'+w+'"></div>';
+  modal('<div class="no-print"><h2 style="margin-top:0">Print / save the report as PDF</h2><div class="row">'+f('rptTo','Addressed to','Name of the owner / board / bank…',st.reportTo,'240px').replace('placeholder="Name of the owner / board / bank…"','placeholder="Owner / Board / Bank"')+f('rptBy','Signed by (name)',st.reportBy,'Your name','190px')+f('rptRole','Title',st.reportRole||'Manager','Manager','130px')+'</div><div style="margin:8px 0"><label>Extra note in the letter (optional)</label><input id="rptNote" value="'+esc(st.reportNote||'')+'" style="width:100%" placeholder="e.g. Kitchen equipment was repaired this month."></div></div>'+
+    '<div id="rptDoc">'+reportDocHtml()+'</div>'+
+    '<div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="printReport">🖨 Print / Save as PDF</button></div>');
+}
+function printReport(){
+  document.body.classList.remove('print-a4','print-roll'); document.body.classList.add('print-a4');
+  let s=document.getElementById('pgStyle'); if(!s){ s=document.createElement('style'); s.id='pgStyle'; document.head.appendChild(s); }
+  s.textContent='@page{size:A4 portrait;margin:14mm}'; window.print();
+}
+function lastMonthRange(){ const d=new Date(); const a=new Date(d.getFullYear(),d.getMonth()-1,1), b=new Date(d.getFullYear(),d.getMonth(),0); return [dkey(a.getTime()),dkey(b.getTime())]; }
+Object.assign(ACT,{ reportModal, printReport, repLastMonth:()=>{ const r=lastMonthRange(); repFrom=r[0]; repTo=r[1]; render(); } });
+document.addEventListener('input',e=>{ const m={rptTo:'reportTo',rptBy:'reportBy',rptRole:'reportRole',rptNote:'reportNote'}[e.target.id]; if(!m) return; S.settings[m]=e.target.value; save(); const d=document.getElementById('rptDoc'); if(d) d.innerHTML=reportDocHtml(); });
+(function(){ const st=document.createElement('style'); st.textContent='.modal:has(.rptdoc){max-width:860px}.rptdoc{font-size:14px;line-height:1.55;color:#111;background:#fff;padding:18px 22px;border:1px solid var(--rule);border-radius:8px}.rptdoc .lhname{font-size:24px;font-weight:800;letter-spacing:.02em}.rptdoc .lhsub{font-size:12.5px;color:#444;margin-top:2px}.rptdoc .lhline{border-top:3px solid #0f3b2e;margin:8px 0 14px}.rptdoc .rdate{text-align:right;margin-bottom:10px}.rptdoc .sig{margin-top:34px;width:260px}.rptdoc .sigline{border-top:1px solid #000;margin-bottom:4px;height:34px}.rptdoc .pgb{border-top:1px dashed #bbb;margin:26px 0}.rptdoc h4{margin:16px 0 4px;font-size:14px;border-bottom:1px solid #999;padding-bottom:2px}.rptdoc .rh{margin:0 0 6px;font-size:17px}.rptdoc table.rt{width:100%;border-collapse:collapse}.rptdoc table.rt td,.rptdoc table.rt th{padding:3px 4px;border-bottom:1px solid #e4e4e4;text-align:left}.rptdoc table.rt .num{text-align:right}.rptdoc .rfoot{margin-top:18px;font-size:11px;color:#777;text-align:center}'+
+ '@media print{.rptdoc{border:0;padding:0;font-size:11pt}.rptdoc .pgb{page-break-after:always;border:0;margin:0;height:0}.rptdoc table.rt tr,.rptdoc h4{page-break-inside:avoid}.rptdoc h4{page-break-after:avoid}.rptdoc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'; document.head.appendChild(st); })();
+
+/* ================= Accounts, roles and shared data (Supabase) ================= */
+const HG_SUPA = (function(){ try{ const o=JSON.parse(localStorage.getItem('havigo.supa')||'null'); if(o&&o.url&&o.key) return o; }catch(e){} return {url:'https://bajgcymbxzigkqrzasxu.supabase.co',key:'sb_publishable_vnblBBBvSpc-S05jVDgJOQ_gyfT3wkG'}; })();
+/* Accounts are switched OFF for now (planned for later). To test them, run localStorage.setItem('havigo.accounts','1') and reload. */
+const HG_ACCOUNTS = (function(){ try{ return localStorage.getItem('havigo.accounts')==='1'; }catch(e){ return false; } })();
+const LS = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+let AUTH = LS.get('havigo.auth') || {};          // {access,refresh,exp,email,uid}
+let CL   = LS.get('havigo.cloud') || {};         // {biz,name,role,version,dname}
+let cloudDirty = localStorage.getItem('havigo.dirty')==='1';
+let syncBusy=false, syncAgain=false, syncTimer=null, syncState='idle', syncErr='', lastSync=0, pendingRender=false, STAFF=null, gateMode='in', gateMsg='';
+const signedIn = ()=> !!(AUTH.access && CL.biz);
+const myRole = ()=> signedIn() ? (CL.role||'waiter') : 'manager';       // a device without an account behaves as its own manager
+const isMgr = ()=> myRole()==='manager';
+const emailKey = e=> String(e||'').trim().toLowerCase();
+
+/* ---------- small API helpers ---------- */
+async function hgFetch(path,opts){
+  const o=Object.assign({method:'GET'},opts||{}); o.headers=Object.assign({apikey:HG_SUPA.key,'Content-Type':'application/json'},o.headers||{});
+  const c=new AbortController(); const t=setTimeout(()=>c.abort(),20000); o.signal=c.signal;
+  try{ const r=await fetch(HG_SUPA.url+path,o); let j=null; try{ j=await r.json(); }catch(e){} if(!r.ok){ const msg=(j&&(j.msg||j.message||j.error_description||j.error))||('Error '+r.status); const e=new Error(msg); e.status=r.status; throw e; } return j; }
+  finally{ clearTimeout(t); }
+}
+function friendlyErr(e){
+  const m=String(e&&e.message||e); const map={not_a_member:'This email is not linked to the business (any more).',managers_only:'Only the manager can do this.',last_manager:'The business must keep at least one manager.',bad_email:'That email address does not look right.',email_in_other_business:'That email already belongs to another business.',not_signed_in:'Please sign in again.','Invalid login credentials':'Wrong email or password.','Email not confirmed':'Please confirm your email first (open the link we sent you), then sign in.','User already registered':'This email already has an account — use Sign in.'};
+  for(const k in map){ if(m.indexOf(k)>-1) return map[k]; }
+  if(/abort|Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No internet connection.';
+  return m;
+}
+function setSession(j){ AUTH={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+((Number(j.expires_in)||3600)*1000),email:emailKey((j.user&&j.user.email)||AUTH.email),uid:(j.user&&j.user.id)||AUTH.uid}; LS.set('havigo.auth',AUTH); }
+async function ensureToken(){
+  if(!AUTH.access) throw new Error('not_signed_in');
+  if(Date.now()<AUTH.exp-60000) return;
+  try{ const j=await hgFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:AUTH.refresh})}); setSession(j); }
+  catch(e){ if(e.status===400||e.status===401||e.status===403){ sessionEnded(); } throw e; }
+}
+async function rpc(name,args){ await ensureToken(); return hgFetch('/rest/v1/rpc/'+name,{method:'POST',headers:{Authorization:'Bearer '+AUTH.access},body:JSON.stringify(args||{})}); }
+function sessionEnded(){ AUTH.access=''; LS.set('havigo.auth',AUTH); syncState='off'; gateMode='in'; gateMsg='Your session ended — please sign in again.'; showGate(); updateChip(); }
+
+/* ---------- 3-way merge so two phones never overwrite each other ---------- */
+function deq(a,b){ if(a===b) return true; if(a==null||b==null||typeof a!=='object'||typeof b!=='object') return false; if(Array.isArray(a)!==Array.isArray(b)) return false;
+  if(Array.isArray(a)){ if(a.length!==b.length) return false; for(let i=0;i<a.length;i++) if(!deq(a[i],b[i])) return false; return true; }
+  const ka=Object.keys(a), kb=Object.keys(b); if(ka.length!==kb.length) return false; for(const k of ka) if(!deq(a[k],b[k])) return false; return true; }
+const idArr = a=> Array.isArray(a)&&a.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&x.id!=null);
+function m3(b,l,r,path){
+  path=path||'';
+  if(deq(l,r)) return l; if(deq(l,b)) return r; if(deq(r,b)) return l;
+  if(/(^|\.)counters\.[a-z]+$/.test(path)&&typeof l==='number'&&typeof r==='number') return Math.max(l,r);
+  if(/\.stock$/.test(path)&&typeof l==='number'&&typeof r==='number'){ const bb=typeof b==='number'?b:0; return bb+(l-bb)+(r-bb); }
+  if(Array.isArray(l)&&Array.isArray(r)&&idArr(l)&&idArr(r)&&(b==null||idArr(b))){
+    const bm=new Map((b||[]).map(x=>[x.id,x])), lm=new Map(l.map(x=>[x.id,x])), rm=new Map(r.map(x=>[x.id,x])), out=[], seen=new Set();
+    const take=id=>{ if(seen.has(id)) return; seen.add(id); const bi=bm.get(id), li=lm.get(id), ri=rm.get(id);
+      if(li===undefined&&ri===undefined) return;
+      if(li===undefined){ if(bi!==undefined&&deq(ri,bi)) return; out.push(ri); return; }       // deleted here, untouched there → stays deleted
+      if(ri===undefined){ if(bi!==undefined&&deq(li,bi)) return; out.push(li); return; }       // deleted there, untouched here → stays deleted
+      out.push(m3(bi===undefined?{}:bi,li,ri,path+'[]')); };
+    r.forEach(x=>take(x.id)); l.forEach(x=>take(x.id)); return out;
+  }
+  if(l&&r&&typeof l==='object'&&typeof r==='object'&&!Array.isArray(l)&&!Array.isArray(r)){
+    const bb=(b&&typeof b==='object'&&!Array.isArray(b))?b:{}, out={}; const keys=new Set([...Object.keys(l),...Object.keys(r)]);
+    keys.forEach(k=>{ const v=m3(bb[k],l[k],r[k],path?path+'.'+k:k); if(v!==undefined) out[k]=v; }); return out;
+  }
+  return l;
+}
+function fixDupNos(st){
+  const sets=[[st.orders,'order'],[st.hotel&&st.hotel.stays,'stay'],[st.loans,'loan'],[st.expenses,'exp']]; st.counters=st.counters||{};
+  sets.forEach(([arr,k])=>{ if(!Array.isArray(arr)) return; const seen=new Set(); let mx=st.counters[k]||0; arr.forEach(x=>{ if(typeof x.no==='number') mx=Math.max(mx,x.no); });
+    arr.forEach(x=>{ if(typeof x.no!=='number') return; if(seen.has(x.no)){ x.no=++mx; } seen.add(x.no); }); st.counters[k]=mx; });
+}
+
+/* ---------- local copies: base (last synced), backups ---------- */
+const cloudCopy = ()=>{ const c=JSON.parse(JSON.stringify(S)); delete c.waiter; return c; };
+const getBase = ()=>LS.get('havigo.base');
+const setBase = d=>LS.set('havigo.base',d);
+function setDirty(v){ cloudDirty=v; try{ if(v) localStorage.setItem('havigo.dirty','1'); else localStorage.removeItem('havigo.dirty'); }catch(e){} }
+function saveCloudMeta(){ LS.set('havigo.cloud',CL); }
+function backupLocal(why){ try{ const ks=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.indexOf('havigo.backup.')===0) ks.push(k); } ks.sort(); while(ks.length>=3){ localStorage.removeItem(ks.shift()); } localStorage.setItem('havigo.backup.'+Date.now()+'.'+why,JSON.stringify(S)); }catch(e){} }
+const _saveRaw = save;
+save = function(){ _saveRaw(); if(signedIn()){ setDirty(true); schedSync(); updateChip(); } };
+function applyData(d){
+  const keepW=S&&S.waiter; S=JSON.parse(JSON.stringify(d)); S.waiter=keepW||''; fixDupNos(S);
+  if(!S.waiters||!S.waiters.length) S.waiters=[{id:'mgr',name:'Manager',pin:'',manager:true}];
+  if(!S.waiters.some(w=>w.manager)) S.waiters.unshift({id:'mgr',name:'Manager',pin:'',manager:true});
+  linkMyWaiter(); _saveRaw();
+}
+function linkMyWaiter(){ if(!signedIn()) return; const w=S.waiters.find(x=>x.email&&emailKey(x.email)===AUTH.email); if(w) S.waiter=w.id; else if(!S.waiters.some(x=>x.id===S.waiter)) S.waiter=(S.waiters[0]||{}).id||''; }
+
+/* ---------- the sync loop ---------- */
+function schedSync(ms){ clearTimeout(syncTimer); syncTimer=setTimeout(()=>syncNow(),ms||1500); }
+async function syncNow(manual){
+  if(!signedIn()){ if(manual) toast('Sign in first'); return; }
+  if(syncBusy){ syncAgain=true; return; }
+  syncBusy=true; syncState='syncing'; updateChip(); let pushing=false;
+  try{
+    for(let attempt=0;attempt<5;attempt++){
+      if(cloudDirty){
+        const payload=cloudCopy(); setDirty(false); pushing=true;
+        const r=await rpc('havigo_push',{p_business:CL.biz,p_data:payload,p_base:CL.version});
+        pushing=false; CL.role=r.role;
+        if(r.ok){ CL.version=r.version; setBase(payload); break; }
+        // someone else saved first: merge their work with mine, then push again
+        setDirty(true); const baseOld=getBase(); backupLocal('before-merge');
+        const merged=baseOld?m3(baseOld,cloudCopy(),r.data):r.data; applyData(merged); CL.version=r.version; setBase(r.data); pendingRender=true;
+      } else {
+        const r=await rpc('havigo_pull',{p_business:CL.biz,p_have:CL.version}); CL.role=r.role;
+        if(!r.changed) break;
+        const baseOld=getBase(); backupLocal('before-pull');
+        const merged=(cloudDirty&&baseOld)?m3(baseOld,cloudCopy(),r.data):r.data; applyData(merged); CL.version=r.version; setBase(r.data); pendingRender=true;
+        if(!cloudDirty) break;
+      }
+    }
+    saveCloudMeta(); syncState='ok'; syncErr=''; lastSync=Date.now();
+  }catch(e){
+    const m=String(e&&e.message||e);
+    if(m.indexOf('not_a_member')>-1){ removedFromBusiness(); syncBusy=false; return; }
+    syncState=/No internet|abort|Failed to fetch/i.test(friendlyErr(e))?'offline':'error'; syncErr=friendlyErr(e); if(pushing) setDirty(true);
+    if(manual) toast('Could not sync: '+syncErr);
+  }
+  syncBusy=false; updateChip();
+  if(syncAgain){ syncAgain=false; schedSync(300); }
+  flushRender();
+}
+function flushRender(){
+  if(!pendingRender) return; const a=document.activeElement, typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.id!=='waiterSel';
+  if(modalOpen()||typing||document.getElementById('authGate')) return; pendingRender=false; guardView(); try{ render(); }catch(e){ view='front'; render(); }
+}
+function removedFromBusiness(){ toast('You were removed from this business'); signOutNow(true); }
+
+/* ---------- roles ---------- */
+const MGR_ONLY=['reopenOrder','removeOrder','drillDo','voidCharge','editCharge','saveCharge','editPay','savePay','delPay','editGuest','saveGuest','deleteStay','restoreStay','undoCheckOut','cancelStay','loanVoid','repayDel','delExp','editExp','delCompany','addCompany','resetDemo','clearSales','pinModal','pinSave','pinRemove','exportJson','setupTab','goBiz','addLoan','saveLoan','repayModal','saveRepay','staffAdd','staffRemove','staffRole','extend','doExtend','roomChange','doRoomChange'];
+function applyRoleGuards(){
+  MGR_ONLY.forEach(n=>{ if(!ACT[n]||ACT[n].__guard) return; const f=ACT[n]; const g=function(d){ if(!isMgr()){ toast('Only the manager can do this'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
+  ['addExp'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ if(!isMgr()&&d.t&&d.t!=='expense'){ toast('Only the manager can record owner drawings or contributions'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
+  const se=ACT.saveExp; if(se&&!se.__guard){ const g=function(d){ if(!isMgr()&&d.id){ toast('Only the manager can change a recorded entry'); return; } return se(d); }; g.__guard=true; ACT.saveExp=g; }
+}
+function guardView(){ if(!isMgr()&&view==='setup') view='front'; }
+const _needMgr = needMgr;
+needMgr = function(then){ if(signedIn()&&isMgr()){ then(); return; } _needMgr(then); };
+const _render = render;
+render = function(){ guardView(); _render(); };
+
+/* ---------- account chip + account dialog ---------- */
+function chipHtml(){
+  if(!HG_ACCOUNTS) return '';
+  if(!signedIn()) return '<button class="acct" data-act="acct">👤 Sign in</button>';
+  const dot={ok:'#2e9b5a',syncing:'#c9a227',offline:'#c9a227',error:'#c0392b',idle:'#999',off:'#c0392b'}[syncState]||'#999';
+  return '<button class="acct" data-act="acct" title="'+esc(AUTH.email)+'"><span style="color:'+dot+'">●</span> '+esc((CL.dname||AUTH.email.split('@')[0]))+' · '+(isMgr()?'Manager':'Waiter')+(cloudDirty&&syncState!=='syncing'?' · not saved online':'')+'</button>';
+}
+function updateChip(){ const c=document.getElementById('acctChip'); if(c) c.innerHTML=chipHtml(); }
+function acctModal(){
+  if(!signedIn()){ gateMode='in'; gateMsg=''; showGate(true); return; }
+  const st={ok:'All changes are saved online',syncing:'Saving…',offline:'No internet — your work is kept on this device and sent when you are back online',error:'Problem: '+esc(syncErr),idle:'',off:'Signed out'}[syncState];
+  modal('<h2>My account</h2><table><tbody><tr><td class="muted" style="width:120px">Email</td><td>'+esc(AUTH.email)+'</td></tr><tr><td class="muted">Business</td><td>'+esc(CL.name||'')+'</td></tr><tr><td class="muted">Role</td><td><b>'+(isMgr()?'Manager — can change everything':'Waiter — records sales and purchases')+'</b></td></tr><tr><td class="muted">Status</td><td>'+st+(lastSync?'<div class="muted" style="font-size:12px">Last sync '+tm(lastSync)+'</div>':'')+'</td></tr></tbody></table>'+
+    '<div class="acts"><button data-act="closeModal">Close</button><button data-act="syncNowBtn">↻ Sync now</button><button class="danger" data-act="signOut">Sign out</button></div>');
+}
+async function signOutNow(force){
+  if(!force&&cloudDirty&&!confirm('Some changes have not reached the online account yet. Sign out anyway? They would be lost on this device.')) return;
+  if(!force&&cloudDirty){ try{ await syncNow(); }catch(e){} }
+  ['havigo.auth','havigo.cloud','havigo.base','havigo.dirty','havigo.local','havigo.v1'].forEach(k=>LS.del(k));
+  location.reload();
+}
+
+/* ---------- sign-in / create-account screen ---------- */
+function showGate(closable){
+  let g=document.getElementById('authGate'); if(!g){ g=document.createElement('div'); g.id='authGate'; document.body.appendChild(g); }
+  const tab=(m,t)=>'<button data-act="gateMode" data-m="'+m+'" class="'+(gateMode===m?'on':'')+'">'+t+'</button>';
+  const up=gateMode==='up', fg=gateMode==='forgot';
+  g.innerHTML='<div class="gbox"><div class="gbrand">HaviGo<small>Eat. Stay. Explore.</small></div>'+
+    '<div class="gtabs">'+tab('in','Sign in')+tab('up','Create account')+'</div>'+
+    (gateMsg?'<div class="gmsg">'+esc(gateMsg)+'</div>':'')+
+    '<label>Email</label><input id="gtEmail" type="email" autocomplete="username" value="'+esc(AUTH.email||'')+'">'+
+    (fg?'':'<label>Password</label><input id="gtPass" type="password" autocomplete="'+(up?'new-password':'current-password')+'" placeholder="'+(up?'At least 6 characters':'')+'">')+
+    (up?'<div class="gcheck"><label><input type="checkbox" id="gtMgr"> I am the owner / manager creating a new business</label></div><div id="gtBizBox" style="display:none"><label>Business name</label><input id="gtBiz" placeholder="e.g. Ikoro Lodge Ltd"></div><p class="muted" style="font-size:12.5px;margin:8px 0 0">Waiters: do not tick the box — just use the email your manager added.</p>':'')+
+    '<button class="primary gbtn" data-act="'+(fg?'gateForgot':up?'gateUp':'gateIn')+'">'+(fg?'Send reset link':up?'Create account':'Sign in')+'</button>'+
+    (gateMode==='in'?'<div style="margin-top:10px"><a href="#" data-act="gateMode" data-m="forgot">Forgot password?</a></div>':'')+
+    (fg?'<div style="margin-top:10px"><a href="#" data-act="gateMode" data-m="in">← Back to sign in</a></div>':'')+
+    '<hr><button class="gbtn" data-act="gateLocal">'+(closable?'Close':'Continue without an account (this device only)')+'</button>'+
+    '<p class="muted" style="font-size:12px;margin:8px 0 0">With an account, everything you record is shared with the people of your business on any phone or computer.</p></div>';
+  const mg=document.getElementById('gtMgr'); if(mg) mg.addEventListener('change',()=>{ document.getElementById('gtBizBox').style.display=mg.checked?'block':'none'; });
+}
+function hideGate(){ const g=document.getElementById('authGate'); if(g) g.remove(); }
+function gateErr(m){ gateMsg=m; const g=document.getElementById('authGate'); if(!g) return; let x=g.querySelector('.gmsg'); if(!x){ x=document.createElement('div'); x.className='gmsg'; g.querySelector('.gtabs').after(x); } x.textContent=m; }
+async function afterAuth(createName){
+  const my=await rpc('havigo_my_business');
+  if(my){ return joinBusiness(my); }
+  if(!createName) throw new Error('No business is linked to this email yet. Ask your manager to add your email in Setup → Staff & account, then sign in again. If you are the owner, tick "I am the owner / manager" and enter your business name.');
+  if(!S.settings.name||/^My (Hotel|Restaurant)/.test(S.settings.name)) S.settings.name=createName;
+  const mine=await rpc('havigo_create_business',{p_name:createName,p_data:cloudCopy()});
+  CL={biz:mine.id,name:mine.name,role:mine.role,version:mine.version,dname:mine.display_name||''}; saveCloudMeta(); setBase(mine.data); setDirty(false); LS.del('havigo.local'); linkMyWaiter(); _saveRaw();
+}
+function joinBusiness(my){
+  const hasLocal=(S.orders&&S.orders.length)||(S.expenses&&S.expenses.length)||(S.hotel&&S.hotel.stays&&S.hotel.stays.length);
+  const cloudOk=my.data&&my.data.v===1&&my.data.rooms;
+  if(!cloudOk){ CL={biz:my.id,name:my.name,role:my.role,version:my.version,dname:my.display_name||''}; saveCloudMeta(); setDirty(true); LS.del('havigo.local'); setBase({}); return; }
+  if(hasLocal&&!confirm('This device has records that are not in the online account. Signing in replaces them with the account\'s records (a backup copy stays on this device). Continue?')) throw new Error('Sign-in cancelled — your records on this device were kept.');
+  backupLocal('before-join'); CL={biz:my.id,name:my.name,role:my.role,version:my.version,dname:my.display_name||''}; saveCloudMeta();
+  applyData(my.data); setBase(my.data); setDirty(false); LS.del('havigo.local');
+}
+async function gateGo(kind){
+  const email=emailKey(gv('gtEmail')), pw=gv('gtPass');
+  try{
+    if(kind==='forgot'){ if(!email){ gateErr('Enter your email first.'); return; } await hgFetch('/auth/v1/recover',{method:'POST',body:JSON.stringify({email})}); gateMode='in'; gateMsg='If this email has an account, a reset link was sent.'; showGate(); return; }
+    if(!email||!pw){ gateErr('Enter your email and password.'); return; }
+    if(kind==='up'&&pw.length<6){ gateErr('The password needs at least 6 characters.'); return; }
+    const wantsBiz=kind==='up'&&(document.getElementById('gtMgr')||{}).checked, bizName=wantsBiz?gv('gtBiz').trim():'';
+    if(wantsBiz&&!bizName){ gateErr('Enter your business name.'); return; }
+    gateErr(kind==='up'?'Creating account…':'Signing in…');
+    let j;
+    if(kind==='up'){ j=await hgFetch('/auth/v1/signup',{method:'POST',body:JSON.stringify({email,password:pw})});
+      if(!j.access_token){ try{ j=await hgFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:pw})}); }catch(e){ gateMode='in'; gateMsg='Account created. Open the confirmation email we sent to '+email+', then sign in here.'; showGate(); return; } } }
+    else j=await hgFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:pw})});
+    setSession(j); AUTH.email=email; LS.set('havigo.auth',AUTH);
+    await afterAuth(bizName);
+    hideGate(); syncState='ok'; lastSync=Date.now(); applyRoleGuards(); guardView(); render(); toast('Signed in as '+(isMgr()?'manager':'waiter'));
+    schedSync(2000);
+  }catch(e){ if(!signedIn()){ AUTH.access=''; LS.set('havigo.auth',AUTH); } gateErr(friendlyErr(e)); }
+}
+
+/* ---------- staff & account tab (manager) ---------- */
+async function loadStaff(){ if(!signedIn()||!isMgr()) return; try{ STAFF=await rpc('havigo_members_list',{p_business:CL.biz}); }catch(e){ STAFF=[]; toast(friendlyErr(e)); } if(view==='setup'&&setupTab==='staff') render(); }
+function staffTabHtml(){
+  if(!signedIn()) return '<div class="panel"><h3 style="margin-top:0">Accounts</h3><p>This device is not signed in, so its records stay on this device only. Create an account to share the records with your staff on any phone or computer and to give each person their own login.</p><button class="primary" data-act="acct">👤 Sign in / create account</button></div>';
+  const rows=(STAFF||[]).map(m=>'<tr><td>'+esc(m.email)+(m.email===AUTH.email?' <span class="chip">you</span>':'')+'</td><td>'+esc(m.name||'')+'</td><td><select data-act="staffRole" data-email="'+esc(m.email)+'" onchange="this.dataset.v=this.value" style="min-width:110px"><option value="manager" '+(m.role==='manager'?'selected':'')+'>Manager</option><option value="waiter" '+(m.role==='waiter'?'selected':'')+'>Waiter</option></select></td><td>'+(m.joined?'<span class="chip">signed in before</span>':'<span class="muted">waiting for first sign-in</span>')+'</td><td><button class="sm danger" data-act="staffRemove" data-email="'+esc(m.email)+'">✕</button></td></tr>').join('');
+  return '<div class="panel"><h3 style="margin-top:0">Signed in as '+esc(AUTH.email)+' — '+esc(CL.name||'')+'</h3><p class="muted" style="margin-top:0">Managers can change everything. Waiters can record sales (restaurant, bar, rooms) and purchases (expenses) and see what has been recorded, but cannot edit, delete or change setup.</p>'+
+    '<table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Status</th><th style="width:60px"></th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="muted">'+(STAFF===null?'Loading…':'No staff yet.')+'</td></tr>')+'</tbody></table>'+
+    '<h3>Add a person</h3><div class="row"><div><label>Email they will sign in with</label><input id="stEmail" type="email" style="width:260px"></div><div><label>Name</label><input id="stName" style="width:180px"></div><div><label>Role</label><select id="stRole"><option value="waiter">Waiter</option><option value="manager">Manager</option></select></div><button class="primary" data-act="staffAdd">+ Add</button></div>'+
+    '<p class="muted" style="font-size:12.5px">Then tell them to open HaviGo, choose <b>Create account</b> with exactly this email (do not tick the manager box) and pick a password. From then on the same email and password works on any device.</p></div>';
+}
+async function staffAddGo(){
+  const email=emailKey(gv('stEmail')), name=gv('stName').trim(), role=gv('stRole');
+  if(!email){ toast('Enter the email'); return; }
+  try{ STAFF=await rpc('havigo_member_set',{p_business:CL.biz,p_email:email,p_role:role,p_name:name||null});
+    if(role==='waiter'&&!S.waiters.some(w=>w.email&&emailKey(w.email)===email)){ S.waiters.push({id:uid(),name:name||email.split('@')[0],pin:'',email}); save(); }
+    toast('Added'); render(); }catch(e){ toast(friendlyErr(e)); }
+}
+async function staffRoleGo(email,role){ try{ STAFF=await rpc('havigo_member_set',{p_business:CL.biz,p_email:email,p_role:role,p_name:null}); toast('Role updated'); }catch(e){ toast(friendlyErr(e)); } render(); }
+async function staffRemoveGo(email){ if(!confirm('Remove '+email+'? They will no longer be able to sign in.')) return; try{ STAFF=await rpc('havigo_member_remove',{p_business:CL.biz,p_email:email}); toast('Removed'); }catch(e){ toast(friendlyErr(e)); } render(); }
+
+Object.assign(ACT,{
+  acct:()=>acctModal(), syncNowBtn:()=>{ closeModal(); syncNow(true); }, signOut:()=>signOutNow(false),
+  gateMode:d=>{ gateMode=d.m; gateMsg=''; showGate(!!(signedIn()||localStorage.getItem('havigo.local')==='1')); },
+  gateIn:()=>gateGo('in'), gateUp:()=>gateGo('up'), gateForgot:()=>gateGo('forgot'),
+  gateLocal:()=>{ try{ localStorage.setItem('havigo.local','1'); }catch(e){} hideGate(); },
+  staffAdd:()=>staffAddGo(), staffRemove:d=>staffRemoveGo(d.email)
+});
+document.addEventListener('change',e=>{ const el=e.target; if(el.matches&&el.matches('select[data-act=staffRole]')){ if(!isMgr()) return; staffRoleGo(el.dataset.email,el.value); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.closest&&e.target.closest('#authGate')){ const b=document.querySelector('#authGate .primary'); if(b) b.click(); } });
+{ const f=ACT.setupTab; ACT.setupTab=function(d){ const r=f(d); if(d.id==='staff') loadStaff(); return r; }; }
+
+/* ---------- styles + start-up ---------- */
+(function(){ const st=document.createElement('style'); st.textContent='#authGate{position:fixed;inset:0;z-index:100000;background:linear-gradient(160deg,#0f3b2e,#1e5a46);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}#authGate .gbox{background:var(--panel,#fffdf7);border-radius:16px;padding:22px;max-width:400px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)}#authGate .gbrand{font-size:26px;font-weight:800;color:#0f3b2e;margin-bottom:10px}#authGate .gbrand small{display:block;font-size:12px;font-weight:500;color:#777}#authGate label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#777;margin:10px 0 3px}#authGate input[type=email],#authGate input[type=password],#authGate input:not([type]){width:100%;box-sizing:border-box}#authGate .gtabs{display:flex;gap:6px;margin-bottom:6px}#authGate .gtabs button{flex:1}#authGate .gtabs button.on{background:#0f3b2e;color:#fff}#authGate .gbtn{width:100%;margin-top:12px}#authGate .gmsg{background:#fff4d6;border:1px solid #e3c766;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13.5px}#authGate .gcheck label{text-transform:none;letter-spacing:0;font-size:13.5px;color:#222;margin-top:12px}button.acct{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:20px;padding:5px 12px;font-size:13px;white-space:nowrap}'; document.head.appendChild(st); })();
+applyRoleGuards();
+setInterval(()=>{ if(signedIn()&&document.visibilityState==='visible') syncNow(); flushRender(); },20000);
+setInterval(flushRender,3000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&signedIn()) syncNow(); });
+window.addEventListener('online',()=>{ if(signedIn()) syncNow(); });
+if(!HG_ACCOUNTS){}
+else if(signedIn()){ linkMyWaiter(); setTimeout(()=>syncNow(),600); }
+else if(!HG_ACCOUNTS){}
+else if(AUTH.email&&!AUTH.access&&CL.biz){ gateMsg='Please sign in again.'; showGate(); }
+else if(localStorage.getItem('havigo.local')!=='1'&&!CL.biz){ gateMode='in'; showGate(); }
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); window.__installEvt=e; });
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && location.hostname!=='localhost'){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 render();
