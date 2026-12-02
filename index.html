@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-02.25">
+<meta name="sb-build" content="havigo-2026-12-02.27">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -476,7 +476,7 @@ function renderTop(){
   const readyCount = S.orders.filter(o=>o.status==='open').reduce((n,o)=>n+o.lines.filter(l=>l.status==='sent'||l.status==='preparing').length,0);
   document.getElementById('top').innerHTML=
     '<div class="brand">HaviGo<small>Eat. Stay. Explore.</small></div>'+
-    '<nav>'+tabs.map(([k,n])=>'<button data-act="nav" data-v="'+k+'" class="'+((view===k||(k==='floor'&&view==='order')||(k==='front'&&view==='stay'))?'on':'')+'">'+n+(k==='kitchen'&&readyCount?' <span class="chip" style="border-color:#fff;color:#fff">'+readyCount+'</span>':'')+'</button>').join('')+'</nav>'+
+    '<nav>'+tabs.map(([k,n])=>'<button data-act="nav" data-v="'+k+'" class="'+((view===k||(k==='floor'&&view==='order')||(k==='front'&&view==='stay'))?'on':'')+'">'+n+(k==='kitchen'&&readyCount&&hasTab('kitchen')?' <span class="chip" style="border-color:#fff;color:#fff">'+readyCount+'</span>':'')+'</button>').join('')+'</nav>'+
     
     '<span id="acctChip">'+chipHtml()+'</span><span id="clock">'+tm(Date.now())+'</span>';
 }
@@ -1667,7 +1667,7 @@ Object.assign(ACT,{
 
 /* ================= Kitchen, Bar & Rooms: the manager types the daily takings ================= */
 const daily = ()=> S.daily || (S.daily=[]);
-let kTab='daily', dailyDate=today(), dtDraft=null, dtSaved=null, dtLock=false, dtFresh=false;   // dtFresh: after a save the form comes back blank, ready for the next entry
+let dtSeenDay=today(), kTab='daily', dailyDate=today(), dtDraft=null, dtSaved=null, dtLock=false, dtFresh=false;   // dtFresh: after a save the form comes back blank, ready for the next entry
 const dtByName = ()=>{ const u=curUser(); return u?u.name:(gv('dtBy')||'').trim(); };
 const dtWhen = ts=> new Date(ts).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 const dtBadge = x=> x.by?'<br><span class="muted" style="font-size:12px">Saved by <b>'+esc(x.by)+'</b>'+(x.at?' · '+dtWhen(x.at):'')+'</span>'+(x.editedBy?'<br><span class="muted" style="font-size:12px">✎ changed by '+esc(x.editedBy)+(x.editedAt?' · '+dtWhen(x.editedAt):'')+'</span>':''):'<br><span class="muted" style="font-size:12px">Saved by —</span>';
@@ -1705,6 +1705,15 @@ function dailyFormHtml(){
     (list.map(x=>'<tr><td>'+fdl(x.date)+dtBadge(x)+(x.note?'<br><span class="muted" style="font-size:12px">'+esc(x.note)+'</span>':'')+'</td><td class="num">'+fmt(x.bar||0)+'</td><td class="num">'+fmt(x.kitchen||0)+'</td><td class="num">'+fmt(x.rooms||0)+'</td><td class="num"><b>'+fmt(dtGrand(x))+'</b></td><td class="num">'+fmt(x.momo||0)+'</td><td class="num">'+fmt(x.cash||0)+'</td><td class="num">'+fmt(x.pos||0)+'</td><td class="num">'+fmt(x.bank||0)+'</td><td class="num">'+fmt(dtLoanSum(x))+(dtLoanLabel(x)?'<br><span class="muted" style="font-size:12px">'+dtLoanLabel(x)+'</span>':'')+'</td><td class="num"><b>'+fmt(dtPaid(x))+'</b></td><td style="white-space:nowrap">'+(isMgr()?'<button class="sm" data-act="dailyEdit" data-date="'+x.date+'">✎ Edit</button> <button class="sm danger" data-act="dailyDel" data-id="'+x.id+'">✕ Delete</button>':'<span class="muted" title="Closed — only the manager can change it">🔒 Closed</span>')+'</td></tr>').join('')||'<tr><td colspan="12" class="muted">Nothing typed yet.</td></tr>')+
     (list.length?'<tr style="border-top:2px solid var(--ink)"><td><b>Total ('+list.length+' day(s))</b></td><td class="num"><b>'+fmt(T('bar'))+'</b></td><td class="num"><b>'+fmt(T('kitchen'))+'</b></td><td class="num"><b>'+fmt(T('rooms'))+'</b></td><td class="num"><b>'+fmt(T('bar')+T('kitchen')+T('rooms'))+'</b></td><td class="num"><b>'+fmt(T('momo'))+'</b></td><td class="num"><b>'+fmt(T('cash'))+'</b></td><td class="num"><b>'+fmt(T('pos'))+'</b></td><td class="num"><b>'+fmt(T('bank'))+'</b></td><td class="num"><b>'+fmt(TL)+'</b></td><td class="num"><b>'+fmt(T('momo')+T('cash')+T('pos')+T('bank')+TL)+'</b></td><td></td></tr>':'')+'</tbody></table></div>';
 }
+const dailyFormHtml0=dailyFormHtml;
+dailyFormHtml=function(){
+  if(dtSeenDay!==today()){ dtSeenDay=today(); dailyDate=today(); dtDraft=null; dtSaved=null; dtFresh=false; }   // a screen left open overnight comes back on TODAY, not on yesterday
+  const h=dailyFormHtml0(); if(!dtLock) return h;
+  const s=dtOf(dailyDate), i=h.indexOf('<h3>Entries already recorded</h3>');   // a closed day: no figures, just the notice
+  return '<div class="panel" style="max-width:760px"><h3 style="margin-top:0">Daily takings — type what was taken in the day</h3><div class="row"><div><label>Date</label><input id="dtDate" type="date" value="'+dailyDate+'" max="'+addDays(today(),1)+'"></div></div>'+
+    '<p style="color:'+PL_RED+';margin:12px 0 4px"><b>🔒 This day is closed'+(s&&s.by?' — saved by '+esc(s.by):'')+'.</b></p><p class="muted" style="margin:0 0 4px">Only the manager can change it. To record another day, choose its date above'+(dailyDate<today()?' (today is '+fdl(today())+')':'')+'.</p>'+
+    '<div class="acts" style="justify-content:flex-start"><button class="primary" data-act="dtToday">Go to today</button></div></div>'+(i>=0?h.slice(i):'');
+};
 function dtDiffHtml(g,p){ if(!g&&!p) return ''; if(g===p) return '<span style="color:'+PL_GREEN+'">✓ Sales and amounts received agree.</span>'; return '<span style="color:'+PL_RED+'">⚠ Difference of '+fmt(Math.abs(g-p))+' — '+(p<g?'less received than sold':'more received than sold')+'. You can still save.</span>'; }
 function dtReadRows(){ return [...document.querySelectorAll('#dtRows .dtl')].map(el=>({id:el.dataset.rid,name:el.querySelector('.dtl-n').value.trim(),amount:Math.max(0,Math.round(Number(el.querySelector('.dtl-a').value)||0)),loanId:el.dataset.loan||''})); }
 function dtRefresh(){ const rows=dtReadRows(), ls=rows.reduce((a,r)=>a+r.amount,0), g=dtNum('dtBar')+dtNum('dtKit')+dtNum('dtRoom'), p=dtNum('dtMomo')+dtNum('dtCash')+dtNum('dtPos')+dtNum('dtBank')+ls; const a=document.getElementById('dtGrand'); if(!a) return; a.textContent=fmt(g); document.getElementById('dtLoanTot').textContent=fmt(ls); document.getElementById('dtTotal').textContent=fmt(p); document.getElementById('dtDiff').innerHTML=dtDiffHtml(g,p); }
@@ -1753,7 +1762,7 @@ function drillDailySection(field){
   return '<div class="row" style="margin-bottom:12px"><div class="tabs" style="margin:0"><button data-act="kTab" data-id="daily" class="'+(kTab==='daily'?'on':'')+'">Daily takings</button><button data-act="kTab" data-id="live" class="'+(kTab==='live'?'on':'')+'">Live orders (kitchen &amp; bar)</button></div></div>'+(kTab==='daily'?dailyFormHtml():vk());
 }; }
 Object.assign(ACT,{
-  kTab:d=>{ kTab=d.id; render(); }, dailySave:()=>dailySaveGo(), dailyDel:d=>delDailyGo(d.id),
+  kTab:d=>{ kTab=d.id; render(); }, dtToday:()=>{ dailyDate=today(); dtSeenDay=today(); dtDraft=null; dtSaved=null; dtFresh=false; render(); window.scrollTo(0,0); }, dailySave:()=>dailySaveGo(), dailyDel:d=>delDailyGo(d.id),
   dailyClear:()=>{ dtFresh=false; dtDraft=null; dtSaved=null; render(); document.querySelectorAll('.dtin').forEach(i=>{ i.value=''; }); const n=document.getElementById('dtNote'); if(n) n.value=''; document.querySelectorAll('#dtRows .dtl').forEach(r=>r.remove()); dtRefresh(); },
   dailyToReports:d=>{ repFrom=repTo=d.date; view='reports'; render(); window.scrollTo(0,0); },
   dtRowAdd:()=>{ dtTake(); dtDraft.loans.push({id:uid(),name:'',amount:0,loanId:''}); render(); const n=[...document.querySelectorAll('#dtRows .dtl-n')].pop(); if(n) n.focus(); },
@@ -2036,6 +2045,9 @@ const HG_SUPA = (function(){ try{ const o=JSON.parse(localStorage.getItem('havig
 /* Accounts are ON. (Developer switch only: localStorage 'havigo.accounts'='0' turns the sign-in off on that device.) */
 const HG_ACCOUNTS = (function(){ try{ return localStorage.getItem('havigo.accounts')!=='0'; }catch(e){ return true; } })();
 const HG_OWNER = 'gastonrurangirwa1@gmail.com';       // the only email that can create the business (manager)
+/* the app owner (view only) is recognised by a fingerprint, so his address is not written anywhere on screen or in a message */
+const hgFp = s=>{ let a=0xdeadbeef,b=0x41c6ce57; for(let i=0;i<s.length;i++){ const c=s.charCodeAt(i); a=Math.imul(a^c,2654435761); b=Math.imul(b^c,1597334677); } a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909); b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909); return (4294967296*(2097151&b)+(a>>>0)).toString(36); };
+const isHgViewerEmail = e=> hgFp(String(e||'').trim().toLowerCase())==='765zax6jh7';
 const LS = {
   get(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } },
   set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} },
@@ -2054,8 +2066,9 @@ const tabView = t=> (TAB_VIEWS[t]||[t])[0];
 let WHO = LS.get('havigo.who') || null;          // {id, ts} who unlocked this device
 let lastAct = Date.now(), lockSel='', lockMsg='', failN=0, failUntil=0;
 const curUser = ()=> (WHO&&S&&S.waiters&&S.waiters.find(w=>w.id===WHO.id))||null;
-const myRole = ()=> signedIn() ? (curUser()?(curUser().manager?'manager':'waiter'):'none') : 'manager';       // a device without an account behaves as its own manager
-const isMgr = ()=> myRole()==='manager';
+const isViewer = ()=> !!(AUTH.access&&CL.biz&&CL.role==='viewer');
+const myRole = ()=> isViewer() ? 'viewer' : signedIn() ? (curUser()?(curUser().manager?'manager':'waiter'):'none') : 'manager';       // a device without an account behaves as its own manager
+const isMgr = ()=> myRole()==='manager'||myRole()==='viewer';   // the viewer SEES everything a manager sees; every change is blocked (see viewerGuards)
 const wTabs = w=> { const a=(w&&Array.isArray(w.tabs))?w.tabs:((w&&w.tab)?[w.tab]:[]); return Object.keys(TAB_NAMES).filter(k=>a.includes(k)); };   // the tabs the manager gave this person (one or several)
 const myTabs = ()=>{ const u=curUser(); const t=(u&&!u.manager)?wTabs(u):[]; return t.length?t:['front']; };
 const hasTab = k=> isMgr()||myTabs().includes(k);
@@ -2072,7 +2085,7 @@ async function hgFetch(path,opts){
   finally{ clearTimeout(t); }
 }
 function friendlyErr(e){
-  const m=String(e&&e.message||e); const map={not_a_member:'This email is not linked to the business (any more).',managers_only:'Only the manager can do this.',last_manager:'The business must keep at least one manager.',bad_email:'That email address does not look right.',email_in_other_business:'That email already belongs to another business.',not_signed_in:'Please sign in again.',owner_only:'Only the owner ('+HG_OWNER+') can create this business. Use Sign in.','Invalid login credentials':'Wrong email or password.','Email not confirmed':'Please confirm your email first (open the link we sent you), then sign in.','User already registered':'This email already has an account — use Sign in.'};
+  const m=String(e&&e.message||e); const map={view_only:'View only — the app owner cannot change anything.',protected_member:'The app owner\'s view-only access cannot be changed.',not_a_member:'This email is not linked to the business (any more).',managers_only:'Only the manager can do this.',last_manager:'The business must keep at least one manager.',bad_email:'That email address does not look right.',email_in_other_business:'That email already belongs to another business.',not_signed_in:'Please sign in again.',owner_only:'Only the owner ('+HG_OWNER+') can create this business. Use Sign in.','Invalid login credentials':'Wrong email or password.','Email not confirmed':'Please confirm your email first (open the link we sent you), then sign in.','User already registered':'This email already has an account — use Sign in.'};
   for(const k in map){ if(m.indexOf(k)>-1) return map[k]; }
   if(/abort|Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No internet connection.';
   return m;
@@ -2126,14 +2139,19 @@ function setDirty(v){ cloudDirty=v; try{ if(v) localStorage.setItem('havigo.dirt
 function saveCloudMeta(){ LS.set('havigo.cloud',CL); }
 function backupLocal(why){ try{ const ks=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.indexOf('havigo.backup.')===0) ks.push(k); } ks.sort(); while(ks.length>=3){ localStorage.removeItem(ks.shift()); } localStorage.setItem('havigo.backup.'+Date.now()+'.'+why,JSON.stringify(S)); }catch(e){} }
 const _saveRaw = save;
-save = function(){ _saveRaw(); if(signedIn()){ setDirty(true); schedSync(); updateChip(); } };
+save = function(){
+  if(isViewer()){ /* the app owner can look, never change: undo anything that slipped through */
+    try{ const b=getBase(); if(b&&b.rooms){ const keepW=S.waiter; applyData(b); } }catch(e){}
+    toast('View only — nothing was changed'); return;
+  }
+  _saveRaw(); if(signedIn()){ setDirty(true); schedSync(); updateChip(); } };
 function applyData(d){
   const keepW=S&&S.waiter; S=JSON.parse(JSON.stringify(d)); S.waiter=keepW||''; fixDupNos(S);
   if(!S.waiters||!S.waiters.length) S.waiters=[{id:'mgr',name:'Manager',pin:'',manager:true}];
   if(!S.waiters.some(w=>w.manager)) S.waiters.unshift({id:'mgr',name:'Manager',pin:'',manager:true});
   if(typeof fixAddr==='function') fixAddr(); if(typeof fixLogo==='function') fixLogo(); if(typeof fixRoomCur==='function'){ fixRoomCur(); fixStayRates(); } if(typeof fixStock==='function') fixStock(); linkMyWaiter(); _saveRaw();
 }
-function linkMyWaiter(){ if(!signedIn()) return; const u=curUser(); S.waiter=u?u.id:''; }
+function linkMyWaiter(){ if(!signedIn()||isViewer()) return; const u=curUser(); S.waiter=u?u.id:''; }
 
 /* ---------- the sync loop ---------- */
 function schedSync(ms){ clearTimeout(syncTimer); syncTimer=setTimeout(()=>syncNow(),ms||1500); }
@@ -2143,7 +2161,7 @@ async function syncNow(manual){
   syncBusy=true; syncState='syncing'; updateChip(); let pushing=false;
   try{
     for(let attempt=0;attempt<5;attempt++){
-      if(cloudDirty){
+      if(cloudDirty&&!isViewer()){
         const payload=cloudCopy(); setDirty(false); pushing=true;
         const r=await rpc('havigo_push',{p_business:CL.biz,p_data:payload,p_base:CL.version});
         pushing=false; CL.role=r.role;
@@ -2188,22 +2206,53 @@ function applyRoleGuards(){
   /* a waiter's new orders carry his own name */
   ['openTable','newTake'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ const r=f(d); const u=curUser(); if(signedIn()&&u&&!u.manager&&curOrder){ const o=order(curOrder); if(o&&!o.waiterId){ o.waiterId=u.id; save(); render(); } } return r; }; g.__guard=true; ACT[n]=g; });
 }
+/* ---------- the app owner: view only ---------- */
+const VIEW_OK=['nav','back','backFront','frontTab','kst','kTab','expTab','expMonth','catTab','roomTab','debtTab','debtFilter','debtSearchSet','resFilter','calMove','calToday','repMonth','repToday','repLastMonth','reportModal','printReport','repCsv','rpFull','drill','receipt','expReceipt','loanReceipt','repayReceipt','custPayReceipt','drillReceipt','drillLoanReceipt','drillRepayReceipt','drillExpReceipt','drillOpenStay','openStay','openOrder','printIt','printLetter','resLetter','folioPrint','closeModal','acct','signOut','syncNowBtn','setupTab','dailyToReports','checkUpdate','updateNow','updateLater','installApp','recallFind','recallModal','recallOpen','lockBack','dtToday','loanOpen'];
+const VIEW_SKIP_EV=['search','debtSearch','resSearch','repFrom','repTo','dtDate','importFile'];
+function viewerGuards(){
+  if(window.__vg) return; window.__vg=1;
+  /* 1) every button that is not a "look" button is stopped before it runs */
+  document.addEventListener('click',e=>{
+    if(!isViewer()) return; const b=e.target.closest&&e.target.closest('[data-act]'); if(!b) return;
+    const a=b.dataset.act;
+    let ok=VIEW_OK.includes(a);
+    if(a==='openTable'){ ok=!!openOrderOfTable(b.dataset.id); }
+    if(a==='roomClick'||a==='calCell'){ ok=!!stayOfRoomCell(b.dataset); }
+    if(!ok){ e.stopImmediatePropagation(); e.preventDefault(); toast('View only — you can look but not change'); }
+  },true);
+  /* 2) typing / ticking / choosing in a form changes nothing */
+  const stop=e=>{ if(!isViewer()) return; const t=e.target; if(!t||!t.id&&!(t.dataset&&t.dataset.e)&&!(t.matches&&t.matches('input,select,textarea'))) return;
+    if(VIEW_SKIP_EV.includes(t.id)) return; if(t.closest&&t.closest('#modalRoot')&&!(t.dataset&&t.dataset.e)) return;
+    if(t.dataset&&t.dataset.e||(t.closest&&t.closest('#app'))){ e.stopImmediatePropagation(); toast('View only — nothing was changed'); render(); } };
+  document.addEventListener('change',stop,true);
+}
+function openOrderOfTable(id){ try{ return openOrderAt(id)||null; }catch(e){ return null; } }
+function stayOfRoomCell(d){ try{ if(d.r) return null; const x=roomNow(hroom(d.id)); return x&&(x.inn||x.arr)||null; }catch(e){ return null; } }
+function viewerDress(){
+  const a=document.getElementById('app'); if(!a) return;
+  document.body.classList.add('viewonly');
+  if(!document.getElementById('voBar')){ const d=document.createElement('div'); d.id='voBar'; d.className='vobar'; d.innerHTML='👁 <b>View only</b> — you are signed in as the app owner. You can see everything that is happening in '+esc(CL.name||'the business')+', but you cannot change anything. The screen refreshes by itself every 20 seconds.'; const t=document.getElementById('top'); if(t&&t.parentNode) t.parentNode.insertBefore(d,t.nextSibling); }
+  /* form fields in the main screen are read-only; searches and date pickers still work */
+  a.querySelectorAll('input,select,textarea').forEach(x=>{ if(VIEW_SKIP_EV.includes(x.id)) return; if(x.type==='file'||x.type==='checkbox'||x.tagName==='SELECT') x.disabled=true; else x.readOnly=true; });
+}
 function guardView(){ if(!signedIn()||isMgr()) return; if(!myViews().includes(view)){ view=myViews()[0]; curOrder=null; } }
 const _needMgr = needMgr;
 needMgr = function(then){ if(signedIn()&&isMgr()){ then(); return; } _needMgr(then); };
 const _render = render;
-render = function(){ guardView(); _render(); if(signedIn()&&!curUser()&&!document.getElementById('lockGate')) showLock(); };
+render = function(){ guardView(); _render(); if(signedIn()&&!isViewer()&&!curUser()&&!document.getElementById('lockGate')) showLock(); if(isViewer()) viewerDress(); };
 
 /* ---------- account chip + account dialog ---------- */
 function chipHtml(){
   if(!HG_ACCOUNTS&&!signedIn()) return '';
   if(!signedIn()) return '<button class="acct" data-act="acct">👤 Sign in</button>';
   const dot={ok:'#2e9b5a',syncing:'#c9a227',offline:'#c9a227',error:'#c0392b',idle:'#999',off:'#c0392b'}[syncState]||'#999', u=curUser();
+  if(isViewer()) return '<button class="acct" data-act="acct" title="'+esc(AUTH.email)+'"><span style="color:'+dot+'">●</span> 👁 App owner · view only</button>';
   return '<button class="acct" data-act="acct" title="'+esc(AUTH.email)+(u&&!u.manager?' — tap to lock':'')+'"><span style="color:'+dot+'">●</span> 🔒 '+(u?(u.manager?'Manager':esc(u.name)+' · Waiter'):'Locked')+(cloudDirty&&syncState!=='syncing'?' · not saved online':'')+'</button>';
 }
 function updateChip(){ const c=document.getElementById('acctChip'); if(c) c.innerHTML=chipHtml(); }
 function acctModal(){
   if(!signedIn()){ gateMode='in'; gateMsg=''; showGate(false); return; }
+  if(isViewer()){ modal('<h2>App owner — view only</h2><table><tbody><tr><td class="muted" style="width:120px">Signed in as</td><td>'+esc(AUTH.email)+'</td></tr><tr><td class="muted">Business</td><td>'+esc(CL.name||'')+'</td></tr><tr><td class="muted">Access</td><td>You can see everything that is recorded. You cannot change anything.</td></tr><tr><td class="muted">Status</td><td>'+(syncState==='ok'?'Up to date'+(lastSync?' · last check '+tm(lastSync):''):esc(syncErr||syncState))+'</td></tr></tbody></table><div class="acts"><button data-act="closeModal">Close</button><button data-act="syncNowBtn">↻ Refresh now</button><button class="danger" data-act="signOut">Sign out</button></div>'); return; }
   if(!isMgr()){ lockNow(); return; }
   const st={ok:'All changes are saved online',syncing:'Saving…',offline:'No internet — your work is kept on this device and sent when you are back online',error:'Problem: '+esc(syncErr),idle:'',off:'Signed out'}[syncState];
   modal('<h2>This device</h2><table><tbody><tr><td class="muted" style="width:120px">Login email</td><td>'+esc(AUTH.email)+'</td></tr><tr><td class="muted">Business</td><td>'+esc(CL.name||'')+'</td></tr><tr><td class="muted">Unlocked by</td><td><b>'+esc((curUser()||{}).name||'')+' — Manager</b></td></tr><tr><td class="muted">Status</td><td>'+st+(lastSync?'<div class="muted" style="font-size:12px">Last sync '+tm(lastSync)+'</div>':'')+'</td></tr></tbody></table>'+
@@ -2221,7 +2270,7 @@ async function signOutNow(force){
 /* ---------- lock screen: who is using HaviGo? ---------- */
 function lockNow(){ WHO=null; LS.del('havigo.who'); S.waiter=''; lockSel=''; lockMsg=''; try{ closeModal(); }catch(e){} showLock(); }
 function showLock(){
-  if(!signedIn()) return; let g=document.getElementById('lockGate'); if(!g){ g=document.createElement('div'); g.id='lockGate'; document.body.appendChild(g); }
+  if(!signedIn()||isViewer()) return; let g=document.getElementById('lockGate'); if(!g){ g=document.createElement('div'); g.id='lockGate'; document.body.appendChild(g); }
   const people=S.waiters.slice().sort((a,b)=>(b.manager?1:0)-(a.manager?1:0));
   let body;
   if(!lockSel||!waiter(lockSel)){ lockSel='';
@@ -2260,7 +2309,7 @@ function showGate(closable){
     (gateMsg?'<div class="gmsg">'+esc(gateMsg)+'</div>':'')+
     '<label>Email</label><input id="gtEmail" type="email" autocomplete="username" value="'+esc(AUTH.email||HG_OWNER)+'">'+
     (fg?'':'<label>Password</label><input id="gtPass" type="password" autocomplete="'+(up?'new-password':'current-password')+'" placeholder="'+(up?'At least 6 characters':'')+'">')+
-    (up?'<label>Business name</label><input id="gtBiz" placeholder="e.g. Ikoro House Ltd" value="'+esc(/^My (Hotel|Restaurant)/.test(S.settings.name||'')?'':(S.settings.name||''))+'"><p class="muted" style="font-size:12.5px;margin:8px 0 0">Only the owner email ('+esc(HG_OWNER)+') can create the account, once. Everything already recorded on this device is kept and uploaded.</p>':'')+
+    (up?'<label>Business name</label><input id="gtBiz" placeholder="e.g. Ikoro House Ltd" value="'+esc(/^My (Hotel|Restaurant)/.test(S.settings.name||'')?'':(S.settings.name||''))+'"><p class="muted" style="font-size:12.5px;margin:8px 0 0">Only the owner email ('+esc(HG_OWNER)+') can create the business, once. Everything already recorded on this device is kept and uploaded.</p>':'')+
     '<button class="primary gbtn" data-act="'+(fg?'gateForgot':up?'gateUp':'gateIn')+'">'+(fg?'Send reset link':up?'Create account':'Sign in')+'</button>'+
     (gateMode==='in'?'<div style="margin-top:10px"><a href="#" data-act="gateMode" data-m="forgot">Forgot password?</a></div>':'')+
     (fg?'<div style="margin-top:10px"><a href="#" data-act="gateMode" data-m="in">← Back to sign in</a></div>':'')+
@@ -2271,6 +2320,7 @@ function gateErr(m){ gateMsg=m; const g=document.getElementById('authGate'); if(
 async function afterAuth(createName){
   const my=await rpc('havigo_my_business');
   if(my){ return joinBusiness(my); }
+  if(!createName&&isHgViewerEmail(AUTH.email)) throw new Error('The business is not set up for the app owner yet — run the updated SQL file in Supabase first.');
   if(!createName) throw new Error('This email has no HaviGo business yet. The owner ('+HG_OWNER+') must first use "First time: create account".');
   if(!S.settings.name||/^My (Hotel|Restaurant)/.test(S.settings.name)) S.settings.name=createName;
   const mine=await rpc('havigo_create_business',{p_name:createName,p_data:cloudCopy()});
@@ -2279,7 +2329,7 @@ async function afterAuth(createName){
 function joinBusiness(my){
   const hasLocal=(S.orders&&S.orders.length)||(S.expenses&&S.expenses.length)||(S.hotel&&S.hotel.stays&&S.hotel.stays.length);
   const cloudOk=my.data&&my.data.v===1&&my.data.rooms;
-  if(!cloudOk){ CL={biz:my.id,name:my.name,role:my.role,version:my.version,dname:my.display_name||''}; saveCloudMeta(); setDirty(true); LS.del('havigo.local'); setBase({}); return; }
+  if(!cloudOk){ CL={biz:my.id,name:my.name,role:my.role,version:my.version,dname:my.display_name||''}; saveCloudMeta(); setDirty(my.role!=='viewer'); LS.del('havigo.local'); setBase({}); return; }
   if(hasLocal&&!confirm('This device has records that are not in the online account. Signing in replaces them with the account\'s records (a backup copy stays on this device). Continue?')) throw new Error('Sign-in cancelled — your records on this device were kept.');
   backupLocal('before-join'); CL={biz:my.id,name:my.name,role:my.role,version:my.version,dname:my.display_name||''}; saveCloudMeta();
   applyData(my.data); setBase(my.data); setDirty(false); LS.del('havigo.local');
@@ -2291,8 +2341,8 @@ async function gateGo(kind){
     if(!email||!pw){ gateErr('Enter your email and password.'); return; }
     if(kind==='up'&&pw.length<6){ gateErr('The password needs at least 6 characters.'); return; }
     const wantsBiz=kind==='up', bizName=wantsBiz?gv('gtBiz').trim():'';
-    if(wantsBiz&&email!==HG_OWNER){ gateErr('Only '+HG_OWNER+' can create this account. Everyone else uses Sign in.'); return; }
-    if(wantsBiz&&!bizName){ gateErr('Enter your business name.'); return; }
+    if(wantsBiz&&email!==HG_OWNER&&!isHgViewerEmail(email)){ gateErr('Only '+HG_OWNER+' can create this account. Everyone else uses Sign in.'); return; }
+    if(wantsBiz&&!isHgViewerEmail(email)&&!bizName){ gateErr('Enter your business name.'); return; }
     gateErr(kind==='up'?'Creating account…':'Signing in…');
     let j;
     if(kind==='up'){ j=await hgFetch('/auth/v1/signup',{method:'POST',body:JSON.stringify({email,password:pw})});
@@ -2315,8 +2365,8 @@ Object.assign(ACT,{
 document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.closest){ const g=e.target.closest('#authGate,#lockGate'); if(g){ const b=g.querySelector('.primary'); if(b) b.click(); } } });
 
 /* ---------- styles + start-up ---------- */
-(function(){ const st=document.createElement('style'); st.textContent='#authGate{position:fixed;inset:0;z-index:100000;background:linear-gradient(160deg,#0f3b2e,#1e5a46);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}#authGate .gbox{background:var(--panel,#fffdf7);border-radius:16px;padding:22px;max-width:400px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)}#authGate .gbrand{font-size:26px;font-weight:800;color:#0f3b2e;margin-bottom:10px}#authGate .gbrand small{display:block;font-size:12px;font-weight:500;color:#777}#authGate label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#777;margin:10px 0 3px}#authGate input[type=email],#authGate input[type=password],#authGate input:not([type]){width:100%;box-sizing:border-box}#authGate .gtabs{display:flex;gap:6px;margin-bottom:6px}#authGate .gtabs button{flex:1}#authGate .gtabs button.on{background:#0f3b2e;color:#fff}#authGate .gbtn{width:100%;margin-top:12px}#authGate .gmsg{background:#fff4d6;border:1px solid #e3c766;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13.5px}#authGate .gcheck label{text-transform:none;letter-spacing:0;font-size:13.5px;color:#222;margin-top:12px}#lockGate{position:fixed;inset:0;z-index:100001;background:linear-gradient(160deg,#0f3b2e,#1e5a46);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}#lockGate .gbox{background:var(--panel,#fffdf7);border-radius:16px;padding:22px;max-width:440px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)}#lockGate .gbrand{font-size:26px;font-weight:800;color:#0f3b2e;margin-bottom:6px}#lockGate .gbrand small{display:block;font-size:12px;font-weight:500;color:#777}#lockGate label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#777;margin:10px 0 3px}.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ltile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px;border-radius:12px;background:#fff;border:1px solid #d8d2bd;text-align:center}.ltile:disabled{opacity:.45}.ltile .lav{width:44px;height:44px;border-radius:50%;background:#0f3b2e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}.ltile small{color:#777;font-size:11.5px;line-height:1.2}button.acct{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:20px;padding:5px 12px;font-size:13px;white-space:nowrap}'; document.head.appendChild(st); })();
-applyRoleGuards();
+(function(){ const st=document.createElement('style'); st.textContent=''+'.vobar{background:#fff4d6;color:#5c4400;border-bottom:1px solid #e6c766;padding:8px 14px;font-size:13px}body.viewonly .danger{opacity:.45}#authGate{position:fixed;inset:0;z-index:100000;background:linear-gradient(160deg,#0f3b2e,#1e5a46);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}#authGate .gbox{background:var(--panel,#fffdf7);border-radius:16px;padding:22px;max-width:400px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)}#authGate .gbrand{font-size:26px;font-weight:800;color:#0f3b2e;margin-bottom:10px}#authGate .gbrand small{display:block;font-size:12px;font-weight:500;color:#777}#authGate label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#777;margin:10px 0 3px}#authGate input[type=email],#authGate input[type=password],#authGate input:not([type]){width:100%;box-sizing:border-box}#authGate .gtabs{display:flex;gap:6px;margin-bottom:6px}#authGate .gtabs button{flex:1}#authGate .gtabs button.on{background:#0f3b2e;color:#fff}#authGate .gbtn{width:100%;margin-top:12px}#authGate .gmsg{background:#fff4d6;border:1px solid #e3c766;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13.5px}#authGate .gcheck label{text-transform:none;letter-spacing:0;font-size:13.5px;color:#222;margin-top:12px}#lockGate{position:fixed;inset:0;z-index:100001;background:linear-gradient(160deg,#0f3b2e,#1e5a46);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}#lockGate .gbox{background:var(--panel,#fffdf7);border-radius:16px;padding:22px;max-width:440px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)}#lockGate .gbrand{font-size:26px;font-weight:800;color:#0f3b2e;margin-bottom:6px}#lockGate .gbrand small{display:block;font-size:12px;font-weight:500;color:#777}#lockGate label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#777;margin:10px 0 3px}.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ltile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px;border-radius:12px;background:#fff;border:1px solid #d8d2bd;text-align:center}.ltile:disabled{opacity:.45}.ltile .lav{width:44px;height:44px;border-radius:50%;background:#0f3b2e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}.ltile small{color:#777;font-size:11.5px;line-height:1.2}button.acct{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:20px;padding:5px 12px;font-size:13px;white-space:nowrap}'; document.head.appendChild(st); })();
+applyRoleGuards(); viewerGuards();
 setInterval(()=>{ if(signedIn()&&document.visibilityState==='visible') syncNow(); flushRender(); },20000);
 setInterval(flushRender,3000);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&signedIn()) syncNow(); });
