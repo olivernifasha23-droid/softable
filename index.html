@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-02.33">
+<meta name="sb-build" content="havigo-2026-12-02.35">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -1254,8 +1254,8 @@ function cashMoves(from,to){
   S.loans.forEach(l=>{ if(l.void) return;
     if(l.method&&l.method!=='none'&&inR(l.date)) mv.push({dir:l.dir==='lent'?'out':'in',g:pmGroup(l.method),src:l.dir==='lent'?'Loans / debts given':'Loans received',amt:l.amount,date:l.date,t:'loan',id:l.id,who:loanNo(l)+' · '+(l.dir==='lent'?l.to:l.from),meth:l.method});
     l.repayments.forEach(r=>{ if(inR(r.date)) mv.push({dir:l.dir==='lent'?'in':'out',g:pmGroup(r.method),src:l.dir==='lent'?'Repayments received':'Repayments paid',amt:r.amount,date:r.date,t:'repay',id:l.id,r:r.id,who:repNo(r)+' · '+(l.dir==='lent'?l.to:l.from),meth:r.method}); }); });
-  // an expense someone else paid on our behalf (method Debt / Loan): it is shown in full as money out, and as "paid on our behalf" money in — cash is unchanged until we repay that debt
-  S.expenses.forEach(e=>{ if(e.method==='debt'&&e.type==='expense'&&inR(e.date)){ const base={g:'bank',amt:e.amount,date:e.date,t:'exp',id:e.id,who:e.desc||'Expense',meth:'debt'}; mv.push(Object.assign({dir:'out',src:'Expenses'},base)); mv.push(Object.assign({dir:'in',src:'Expenses paid on our behalf (debt)'},base)); } });
+  // an expense paid with a loan we took (method Debt / Loan): it is shown in full as money out, and the loan as money in — cash is unchanged until we repay that debt
+  S.expenses.forEach(e=>{ if(e.method==='debt'&&e.type==='expense'&&inR(e.date)){ const base={g:'bank',amt:e.amount,date:e.date,t:'exp',id:e.id,who:e.desc||'Expense',meth:'debt'}; mv.push(Object.assign({dir:'out',src:'Expenses'},base)); mv.push(Object.assign({dir:'in',src:'Loan taken to pay expenses'},base)); } });
   S.expenses.forEach(e=>{ if(e.method!=='debt'&&inR(e.date)) mv.push({dir:expIn(e)?'in':'out',g:pmGroup(e.method),src:EXP_TYPES[e.type]+(e.type==='expense'?'s':''),amt:e.amount,date:e.date,t:'exp',id:e.id,who:e.desc||EXP_TYPES[e.type],meth:e.method}); });
   daily().forEach(e=>{ if(e.date<from||e.date>to) return; [['momo','momo'],['cash','cash'],['pos','card'],['bank','bank']].forEach(([k,m])=>{ if(e[k]>0) mv.push({dir:'in',g:pmGroup(m),src:'Daily takings (typed)',amt:e[k],date:e.date,t:'daily',id:e.id,who:'Daily takings '+e.date,meth:m}); }); });
   return mv;
@@ -1553,7 +1553,7 @@ function plSummary(from,to){
   const contrib=S.expenses.filter(e=>e.type==='contribution'&&e.date>=from&&e.date<=to).reduce((a,e)=>a+e.amount,0);
   // cash balance: money really received on sales (credit sales are NOT cash until repaid) + repayments, less money paid out
   const cm=cashMoves(from,to), cs=(dir,srcs)=>cm.filter(m=>m.dir===dir&&srcs.includes(m.src)).reduce((a,m)=>a+m.amt,0), cAll=dir=>cm.filter(m=>m.dir===dir).reduce((a,m)=>a+m.amt,0);
-  const cIn={sales:cs('in',['Restaurant & bar sales','Guest room payments','Daily takings (typed)']),repay:cs('in',['Repayments received']),contrib:cs('in',['Owner contribution']),loanIn:cs('in',['Loans received']),onBehalf:cs('in',['Expenses paid on our behalf (debt)'])};
+  const cIn={sales:cs('in',['Restaurant & bar sales','Guest room payments','Daily takings (typed)']),repay:cs('in',['Repayments received']),contrib:cs('in',['Owner contribution']),loanIn:cs('in',['Loans received']),onBehalf:cs('in',['Loan taken to pay expenses'])};
   cIn.total=cAll('in'); cIn.other=cIn.total-cIn.sales-cIn.repay-cIn.contrib-cIn.loanIn-cIn.onBehalf;
   const cOut={exp:cs('out',['Expenses']),draw:cs('out',['Owner drawing']),loanOut:cs('out',['Loans / debts given']),repaid:cs('out',['Repayments paid'])};
   cOut.total=cAll('out'); cOut.other=cOut.total-cOut.exp-cOut.draw-cOut.loanOut-cOut.repaid;
@@ -1640,7 +1640,7 @@ function reportDocHtml(){
   const ybox=(p.rev||p.exp||p.loans||p.drawings||p.contrib||cIn_.total||cOut_.total)?'<div class="ybox"><div class="yh">CASH BALANCE <span>money received on sales, less money paid out</span></div><div class="yb"><table class="yt"><tbody>'+
     '<tr><td>Money received on sales <span class="muted">(sales on credit / loan are not counted until repaid)</span></td><td class="num" style="color:'+PL_GREEN+'">'+money(cIn_.sales)+'</td></tr>'+
     rw('Add: Loans repaid to us',cIn_.repay,'+')+
-    rw('Add: Owner contributions',cIn_.contrib,'+')+rw('Add: Loans received',cIn_.loanIn,'+')+rw('Add: Expenses paid on our behalf <span class="muted">(debt)</span>',cIn_.onBehalf,'+')+rw('Add: Other money received',cIn_.other,'+')+
+    rw('Add: Owner contributions',cIn_.contrib,'+')+rw('Add: Loans received',cIn_.loanIn,'+')+rw('Add: Loan taken to pay expenses <span class="muted">(to be repaid)</span>',cIn_.onBehalf,'+')+rw('Add: Other money received',cIn_.other,'+')+
     rw('Less: Expenses paid',cOut_.exp,'−')+rw('Less: Owner drawings',cOut_.draw,'−')+rw('Less: Loans / debts given out',cOut_.loanOut,'−')+rw('Less: Loans we repaid',cOut_.repaid,'−')+rw('Less: Other payments',cOut_.other,'−')+
     '</tbody></table><div class="yv" style="color:'+rc+'">'+(p.cash<0?'− ':'')+money(Math.abs(p.cash))+' <small>RWF</small></div></div></div>':'';
   // key insights
@@ -2147,8 +2147,10 @@ const TAB_VIEWS={front:['front','stay'],floor:['floor','order'],kitchen:['kitche
 const tabView = t=> (TAB_VIEWS[t]||[t])[0];
 let WHO = LS.get('havigo.who') || null;          // {id, ts} who unlocked this device
 let lastAct = Date.now(), lockSel='', lockMsg='', failN=0, failUntil=0;
-const curUser = ()=> (WHO&&S&&S.waiters&&S.waiters.find(w=>w.id===WHO.id))||null;
+const OWNER_USER = {id:'__owner',name:'Olivier (support)',manager:true};   // the app owner's support seat: manager rights, no PIN, not listed anywhere
+const curUser = ()=> (WHO&&S&&S.waiters&&S.waiters.find(w=>w.id===WHO.id))||(isOwner()?OWNER_USER:null);
 const isViewer = ()=> !!(AUTH.access&&CL.biz&&CL.role==='viewer');
+const isOwner = ()=> !!(AUTH.access&&CL.biz&&CL.role==='owner');
 const myRole = ()=> isViewer() ? 'viewer' : signedIn() ? (curUser()?(curUser().manager?'manager':'waiter'):'none') : 'manager';       // a device without an account behaves as its own manager
 const isMgr = ()=> myRole()==='manager'||myRole()==='viewer';   // the viewer SEES everything a manager sees; every change is blocked (see viewerGuards)
 const wTabs = w=> { const a=(w&&Array.isArray(w.tabs))?w.tabs:((w&&w.tab)?[w.tab]:[]); return Object.keys(TAB_NAMES).filter(k=>a.includes(k)); };   // the tabs the manager gave this person (one or several)
@@ -2244,7 +2246,7 @@ function applyData(d){
   if(!S.waiters.some(w=>w.manager)) S.waiters.unshift({id:'mgr',name:'Manager',pin:'',manager:true});
   if(typeof fixAddr==='function') fixAddr(); if(typeof fixLogo==='function') fixLogo(); if(typeof fixRoomCur==='function'){ fixRoomCur(); fixStayRates(); } if(typeof fixStock==='function') fixStock(); linkMyWaiter(); _saveRaw();
 }
-function linkMyWaiter(){ if(!signedIn()||isViewer()) return; const u=curUser(); S.waiter=u?u.id:''; }
+function linkMyWaiter(){ if(!signedIn()||isViewer()) return; const u=curUser(); S.waiter=(u&&u.id!=='__owner')?u.id:''; }
 
 /* ---------- the sync loop ---------- */
 function schedSync(ms){ clearTimeout(syncTimer); syncTimer=setTimeout(()=>syncNow(),ms||1500); }
@@ -2339,12 +2341,14 @@ function chipHtml(){
   if(!HG_ACCOUNTS&&!signedIn()) return '';
   if(!signedIn()) return '<button class="acct" data-act="acct">👤 Sign in</button>';
   const dot={ok:'#2e9b5a',syncing:'#c9a227',offline:'#c9a227',error:'#c0392b',idle:'#999',off:'#c0392b'}[syncState]||'#999', u=curUser();
+  if(isOwner()) return '<button class="acct" data-act="acct" title="'+esc(AUTH.email)+'"><span style="color:'+dot+'">●</span> 🛠 App owner</button>';
   if(isViewer()) return '<button class="acct" data-act="acct" title="'+esc(AUTH.email)+'"><span style="color:'+dot+'">●</span> 👁 App owner · view only</button>';
   return '<button class="acct" data-act="acct" title="'+esc(AUTH.email)+(u&&!u.manager?' — tap to lock':'')+'"><span style="color:'+dot+'">●</span> 🔒 '+(u?(u.manager?'Manager':esc(u.name)+' · Waiter'):'Locked')+(cloudDirty&&syncState!=='syncing'?' · not saved online':'')+'</button>';
 }
 function updateChip(){ const c=document.getElementById('acctChip'); if(c) c.innerHTML=chipHtml(); }
 function acctModal(){
   if(!signedIn()){ gateMode='in'; gateMsg=''; showGate(false); return; }
+  if(isOwner()){ modal('<h2>App owner — full access</h2><table><tbody><tr><td class="muted" style="width:120px">Signed in as</td><td>'+esc(AUTH.email)+'</td></tr><tr><td class="muted">Business</td><td>'+esc(CL.name||'')+'</td></tr><tr><td class="muted">Access</td><td>You can do everything the manager can (no PIN needed). What you change is saved under the name <b>'+esc(OWNER_USER.name)+'</b>. You are not listed among the staff.</td></tr><tr><td class="muted">Status</td><td>'+(syncState==='ok'?'Up to date'+(lastSync?' · last check '+tm(lastSync):''):esc(syncErr||syncState))+'</td></tr></tbody></table><div class="acts"><button data-act="closeModal">Close</button><button data-act="syncNowBtn">↻ Sync now</button><button class="danger" data-act="signOut">Sign out</button></div>'); return; }
   if(isViewer()){ modal('<h2>App owner — view only</h2><table><tbody><tr><td class="muted" style="width:120px">Signed in as</td><td>'+esc(AUTH.email)+'</td></tr><tr><td class="muted">Business</td><td>'+esc(CL.name||'')+'</td></tr><tr><td class="muted">Access</td><td>You can see everything that is recorded. You cannot change anything.</td></tr><tr><td class="muted">Status</td><td>'+(syncState==='ok'?'Up to date'+(lastSync?' · last check '+tm(lastSync):''):esc(syncErr||syncState))+'</td></tr></tbody></table><div class="acts"><button data-act="closeModal">Close</button><button data-act="syncNowBtn">↻ Refresh now</button><button class="danger" data-act="signOut">Sign out</button></div>'); return; }
   if(!isMgr()){ lockNow(); return; }
   const st={ok:'All changes are saved online',syncing:'Saving…',offline:'No internet — your work is kept on this device and sent when you are back online',error:'Problem: '+esc(syncErr),idle:'',off:'Signed out'}[syncState];
@@ -2363,7 +2367,7 @@ async function signOutNow(force){
 /* ---------- lock screen: who is using HaviGo? ---------- */
 function lockNow(){ WHO=null; LS.del('havigo.who'); S.waiter=''; lockSel=''; lockMsg=''; try{ closeModal(); }catch(e){} showLock(); }
 function showLock(){
-  if(!signedIn()||isViewer()) return; let g=document.getElementById('lockGate'); if(!g){ g=document.createElement('div'); g.id='lockGate'; document.body.appendChild(g); }
+  if(!signedIn()||isViewer()||isOwner()) return; let g=document.getElementById('lockGate'); if(!g){ g=document.createElement('div'); g.id='lockGate'; document.body.appendChild(g); }
   const people=S.waiters.slice().sort((a,b)=>(b.manager?1:0)-(a.manager?1:0));
   let body;
   if(!lockSel||!waiter(lockSel)){ lockSel='';
@@ -2466,7 +2470,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
 window.addEventListener('online',()=>{ if(signedIn()) syncNow(); });
 /* auto-lock when nobody touches the screen */
 ['pointerdown','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{ lastAct=Date.now(); },true));
-setInterval(()=>{ if(!signedIn()) return; const u=curUser(); if(!u){ if(!document.getElementById('lockGate')) showLock(); return; }
+setInterval(()=>{ if(!signedIn()) return; const u=curUser(); if(!u){ if(!document.getElementById('lockGate')) showLock(); return; } if(isOwner()) return;
   const m=lockMinutes(); if(m>0&&Date.now()-lastAct>m*60000) lockNow(); else if(WHO&&Date.now()-(WHO.ts||0)>15000){ WHO.ts=lastAct; LS.set('havigo.who',WHO); } },5000);
 if(signedIn()){ const m=lockMinutes(); if(WHO&&m>0&&Date.now()-(WHO.ts||0)>m*60000){ WHO=null; LS.del('havigo.who'); }
   if(curUser()) S.waiter=curUser().id; setTimeout(()=>syncNow(),600); if(!curUser()) showLock(); }
