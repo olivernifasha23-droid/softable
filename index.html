@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-02.39">
+<meta name="sb-build" content="havigo-2026-12-02.42">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -1216,7 +1216,7 @@ function expReceiptHtml(e){
   const other=l=>'<div style="margin:3px 0"><b>'+l+'</b><br>'+(who?esc(who):blank)+'</div>';
   const parties = ty==='contribution' ? other('RECEIVED FROM (owner)')+me.replace('%L%','RECEIVED BY') : me.replace('%L%','PAID BY')+other(ty==='drawing'?'PAID TO (owner)':'PAID TO');
   const how = e.method==='debt' ? rrow('Payment','On credit — owed to '+esc(who||'supplier')) : rrow('Method',esc(PM[e.method]||e.method));
-  const sig = ty==='expense'?sigBlock('Paid by','Received by'):ty==='drawing'?sigBlock('Approved by','Owner signature'):sigBlock('Received by','Owner signature');
+  const edBy=e.editedBy?rrow('Changed by',esc(e.editedBy)):'', sig = ty==='expense'?'<hr>'+rrow('Done by',e.by?esc(e.by):'—')+edBy:'<hr>'+rrow('Done by',e.by?esc(e.by):'—')+edBy+sigBlock('','Owner signature').replace('<span style="flex:1;border-top:1px solid #000;padding-top:3px;text-align:center"></span>','<span style="flex:1"></span>');
   return '<div class="receipt"><div class="big-title">'+title+'</div>'+bizHeader()+'<hr>'+rrow('No.',expNo(e))+rrow('Date',fdl(e.date))+'<hr>'+parties+'<hr>'+
     (e.items&&e.items.length?'<div style="margin:4px 0"><b>ITEMS</b></div>'+e.items.map((i,k)=>'<div class="r"><span>'+(k+1)+'. '+esc(i.desc)+'</span><span>'+fmt(i.amount)+'</span></div>').join('')+'<hr>'+rrow('GRAND TOTAL (RWF)',fmt(e.amount)):rrow('AMOUNT (RWF)',fmt(e.amount)))+'<div style="margin:4px 0;font-size:12px"><i>'+amountWords(e.amount)+' Rwandan Francs only</i></div>'+
     '<div style="margin:6px 0"><b>NATURE</b><br>'+esc({expense:'Business expense'+(e.category?' — '+e.category:''),drawing:'Owner drawing — money taken out of the business by the owner / lent to the owner',contribution:'Owner contribution — money put into the business by the owner'}[ty])+'</div>'+
@@ -1247,6 +1247,7 @@ function expModal(type,id){
     '<div style="margin-top:8px"><label>Description</label><input id="exDesc" style="width:100%" value="'+esc(e?e.desc:'')+'" list="exDescList" placeholder="'+(type==='drawing'?'Owner took money for…':type==='contribution'?'Owner added capital for…':'What was it for?')+'"><datalist id="exDescList">'+(type==='drawing'?['Money lent to the boss','Owner personal use','Owner salary / allowance','Owner took cash']:type==='contribution'?['Payroll paid by the owner','Capital injection','Supplier paid by the owner','Owner covered expenses']:['Payroll','Supplies','Rent','Fuel','Repairs']).map(x=>'<option value="'+x+'">').join('')+'</datalist></div>'+
     '<div style="margin-top:8px"><label>'+(type==='drawing'?'Withdrawn by (owner name)':type==='contribution'?'Contributed by (owner name)':'Paid to (supplier / person)')+'</label><input id="exWho" style="width:100%" value="'+esc(e?(e.who||''):(type==='expense'?'':(S.settings.ownerName||'')))+'" placeholder="Name printed on the receipt"></div>'+
     '<div class="row" style="margin-top:8px"><div style="flex:1"><label>Reference (cheque no, transaction ID)</label><input id="exRef" style="width:100%" value="'+esc(e?e.ref:'')+'"></div><div id="exSupBox" style="flex:1;display:'+(e&&e.method==='debt'?'block':'none')+'"><label>Lender / supplier (who is owed)</label><input id="exSup" style="width:100%" list="partyList" value="'+esc(e&&e.method==='debt'?((e.loanId&&loan(e.loanId)?loan(e.loanId).from:'')||e.who||''):'')+'"><label style="margin-top:6px;display:block">Put the loan money in the cash book under</label><select id="exVia">'+[['loan','Loan (kept apart)'],['momo','Mobile Money'],['bank','Cheque / Bank'],['cash','Cash'],['pos','POS (card)']].map(([k,n])=>'<option value="'+k+'"'+((e&&e.loanVia||'loan')===k?' selected':'')+'>'+n+'</option>').join('')+'</select></div></div><datalist id="partyList">'+S.loans.map(l=>l.dir==='borrowed'?l.from:'').filter(Boolean).map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
+    '<div style="margin-top:8px"><label>Done by (name of the person recording this) <span style="color:var(--red)">*</span></label><input id="exBy" style="width:100%" value="'+esc(curUser()?curUser().name:((e&&e.by)||LS.get('havigo.expby')||''))+'"'+(curUser()?' readonly':'')+' placeholder="Type your name first"></div>'+
     '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="saveExp" data-t="'+type+'" data-id="'+(e?e.id:'')+'">Save &amp; show receipt</button></div>');
   exItemsSync();
 }
@@ -1255,9 +1256,12 @@ function saveExp(type,id){
   if(items.some(i=>!i.desc)){ toast('Type the description of each item'); return; } if(items.some(i=>i.amount<=0)){ toast('Type the amount of "'+items.find(i=>i.amount<=0).desc+'"'); return; }
   const amt=items.length?items.reduce((a,i)=>a+i.amount,0):Math.round(Number(gv('exAmt'))||0), typed=gv('exDesc').trim(), desc=typed||items.map(i=>i.desc).join(', '), meth=gv('exMeth'), descAuto=!typed&&items.length>0;
   if(amt<=0){ toast('Enter the amount'); return; } if(!desc){ toast('Enter a description'); return; }
+  const doneBy=(curUser()?curUser().name:gv('exBy')).trim(); if(!doneBy){ toast('Type your name in “Done by” first — it is printed on the receipt'); const i=document.getElementById('exBy'); if(i) i.focus(); return; }
   let sup=''; if(meth==='debt'){ sup=gv('exSup').trim(); if(!sup){ toast('Enter the supplier you owe'); return; } }
   let e=id?S.expenses.find(x=>x.id===id):null;
   if(!e){ e={id:uid(),no:++S.counters.exp,type}; S.expenses.push(e); }
+  if(!e.by) e.by=doneBy; else if(e.by!==doneBy){ e.editedBy=doneBy; e.editedAt=Date.now(); }
+  if(!curUser()) LS.set('havigo.expby',doneBy);
   Object.assign(e,{loanVia:meth==='debt'?(gv('exVia')||'loan'):undefined,date:gv('exDate')||today(),amount:amt,method:meth,desc,ref:gv('exRef').trim(),who:(gv('exWho')||'').trim()||(meth==='debt'?sup:''),category:type==='expense'?gv('exCat').trim():'',items:items.length?items:undefined,descAuto:descAuto||undefined});
   if(!items.length){ delete e.items; delete e.descAuto; }
   if(type!=='expense'&&e.who) S.settings.ownerName=e.who;
