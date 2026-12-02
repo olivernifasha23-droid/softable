@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-02.35">
+<meta name="sb-build" content="havigo-2026-12-02.36">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -1215,7 +1215,7 @@ function expModal(type,id){
     (type==='expense'?'<div class="row" style="margin-top:8px"><div style="flex:1;min-width:200px"><label>Category</label><input id="exCat" list="expCats" style="width:100%" value="'+esc(e?e.category:'')+'"></div></div><datalist id="expCats">'+EXP_CATS.map(c=>'<option value="'+c+'">').join('')+'</datalist>':'')+
     '<div style="margin-top:8px"><label>Description</label><input id="exDesc" style="width:100%" value="'+esc(e?e.desc:'')+'" list="exDescList" placeholder="'+(type==='drawing'?'Owner took money for…':type==='contribution'?'Owner added capital for…':'What was it for?')+'"><datalist id="exDescList">'+(type==='drawing'?['Money lent to the boss','Owner personal use','Owner salary / allowance','Owner took cash']:type==='contribution'?['Payroll paid by the owner','Capital injection','Supplier paid by the owner','Owner covered expenses']:['Payroll','Supplies','Rent','Fuel','Repairs']).map(x=>'<option value="'+x+'">').join('')+'</datalist></div>'+
     '<div style="margin-top:8px"><label>'+(type==='drawing'?'Withdrawn by (owner name)':type==='contribution'?'Contributed by (owner name)':'Paid to (supplier / person)')+'</label><input id="exWho" style="width:100%" value="'+esc(e?(e.who||''):(type==='expense'?'':(S.settings.ownerName||'')))+'" placeholder="Name printed on the receipt"></div>'+
-    '<div class="row" style="margin-top:8px"><div style="flex:1"><label>Reference (cheque no, transaction ID)</label><input id="exRef" style="width:100%" value="'+esc(e?e.ref:'')+'"></div><div id="exSupBox" style="flex:1;display:none"><label>Supplier (who is owed)</label><input id="exSup" style="width:100%" list="partyList"></div></div><datalist id="partyList">'+S.loans.map(l=>l.dir==='borrowed'?l.from:'').filter(Boolean).map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
+    '<div class="row" style="margin-top:8px"><div style="flex:1"><label>Reference (cheque no, transaction ID)</label><input id="exRef" style="width:100%" value="'+esc(e?e.ref:'')+'"></div><div id="exSupBox" style="flex:1;display:'+(e&&e.method==='debt'?'block':'none')+'"><label>Lender / supplier (who is owed)</label><input id="exSup" style="width:100%" list="partyList" value="'+esc(e&&e.method==='debt'?((e.loanId&&loan(e.loanId)?loan(e.loanId).from:'')||e.who||''):'')+'"><label style="margin-top:6px;display:block">The loan money came through</label><select id="exVia"><option value="bank"'+((e&&e.loanVia==='bank')||!(e&&e.loanVia)?' selected':'')+'>Cash / Bank</option><option value="momo"'+(e&&e.loanVia==='momo'?' selected':'')+'>Mobile Money</option></select></div></div><datalist id="partyList">'+S.loans.map(l=>l.dir==='borrowed'?l.from:'').filter(Boolean).map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
     '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="saveExp" data-t="'+type+'" data-id="'+(e?e.id:'')+'">Save &amp; show receipt</button></div>');
   exItemsSync();
 }
@@ -1227,7 +1227,7 @@ function saveExp(type,id){
   let sup=''; if(meth==='debt'){ sup=gv('exSup').trim(); if(!sup){ toast('Enter the supplier you owe'); return; } }
   let e=id?S.expenses.find(x=>x.id===id):null;
   if(!e){ e={id:uid(),no:++S.counters.exp,type}; S.expenses.push(e); }
-  Object.assign(e,{date:gv('exDate')||today(),amount:amt,method:meth,desc,ref:gv('exRef').trim(),who:(gv('exWho')||'').trim()||(meth==='debt'?sup:''),category:type==='expense'?gv('exCat').trim():'',items:items.length?items:undefined,descAuto:descAuto||undefined});
+  Object.assign(e,{loanVia:meth==='debt'?(gv('exVia')||'bank'):undefined,date:gv('exDate')||today(),amount:amt,method:meth,desc,ref:gv('exRef').trim(),who:(gv('exWho')||'').trim()||(meth==='debt'?sup:''),category:type==='expense'?gv('exCat').trim():'',items:items.length?items:undefined,descAuto:descAuto||undefined});
   if(!items.length){ delete e.items; delete e.descAuto; }
   if(type!=='expense'&&e.who) S.settings.ownerName=e.who;
   if(meth==='debt'&&!e.loanId){ const l=createLoan({kind:'loan',dir:'borrowed',from:sup,to:myName(),amount:amt,date:e.date,due:'',purpose:desc,method:'none'}); e.loanId=l.id; toast('Saved — a debt to '+sup+' was added to Debts & Loans'); }
@@ -1254,8 +1254,8 @@ function cashMoves(from,to){
   S.loans.forEach(l=>{ if(l.void) return;
     if(l.method&&l.method!=='none'&&inR(l.date)) mv.push({dir:l.dir==='lent'?'out':'in',g:pmGroup(l.method),src:l.dir==='lent'?'Loans / debts given':'Loans received',amt:l.amount,date:l.date,t:'loan',id:l.id,who:loanNo(l)+' · '+(l.dir==='lent'?l.to:l.from),meth:l.method});
     l.repayments.forEach(r=>{ if(inR(r.date)) mv.push({dir:l.dir==='lent'?'in':'out',g:pmGroup(r.method),src:l.dir==='lent'?'Repayments received':'Repayments paid',amt:r.amount,date:r.date,t:'repay',id:l.id,r:r.id,who:repNo(r)+' · '+(l.dir==='lent'?l.to:l.from),meth:r.method}); }); });
-  // an expense paid with a loan we took (method Debt / Loan): it is shown in full as money out, and the loan as money in — cash is unchanged until we repay that debt
-  S.expenses.forEach(e=>{ if(e.method==='debt'&&e.type==='expense'&&inR(e.date)){ const base={g:'bank',amt:e.amount,date:e.date,t:'exp',id:e.id,who:e.desc||'Expense',meth:'debt'}; mv.push(Object.assign({dir:'out',src:'Expenses'},base)); mv.push(Object.assign({dir:'in',src:'Loan taken to pay expenses'},base)); } });
+  // an expense paid with a loan we took (method Debt / Loan): it is shown in full as money out, and the loan as money in — through the Mobile Money or Cash / Bank account the user chose (exVia) — cash is unchanged until we repay that debt
+  S.expenses.forEach(e=>{ if(e.method==='debt'&&e.type==='expense'&&inR(e.date)){ const via=e.loanVia||'bank', base={g:pmGroup(via),amt:e.amount,date:e.date,t:'exp',id:e.id,who:e.desc||'Expense',meth:via}; mv.push(Object.assign({dir:'out',src:'Expenses'},base)); mv.push(Object.assign({dir:'in',src:'Loan taken to pay expenses'},base)); } });
   S.expenses.forEach(e=>{ if(e.method!=='debt'&&inR(e.date)) mv.push({dir:expIn(e)?'in':'out',g:pmGroup(e.method),src:EXP_TYPES[e.type]+(e.type==='expense'?'s':''),amt:e.amount,date:e.date,t:'exp',id:e.id,who:e.desc||EXP_TYPES[e.type],meth:e.method}); });
   daily().forEach(e=>{ if(e.date<from||e.date>to) return; [['momo','momo'],['cash','cash'],['pos','card'],['bank','bank']].forEach(([k,m])=>{ if(e[k]>0) mv.push({dir:'in',g:pmGroup(m),src:'Daily takings (typed)',amt:e[k],date:e.date,t:'daily',id:e.id,who:'Daily takings '+e.date,meth:m}); }); });
   return mv;
