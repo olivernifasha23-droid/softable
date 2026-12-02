@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-02.27">
+<meta name="sb-build" content="havigo-2026-12-02.28">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -2274,7 +2274,7 @@ function showLock(){
   const people=S.waiters.slice().sort((a,b)=>(b.manager?1:0)-(a.manager?1:0));
   let body;
   if(!lockSel||!waiter(lockSel)){ lockSel='';
-    body='<h2 style="margin:6px 0 10px">Who is using HaviGo?</h2><div class="lgrid">'+people.map(w=>{ const ready=w.manager||(w.pin&&wTabs(w).length); return '<button class="ltile" data-act="lockPick" data-id="'+w.id+'" '+(ready?'':'disabled')+'><span class="lav">'+esc((w.name||'?').trim().charAt(0).toUpperCase())+'</span><b>'+esc(w.name)+'</b><small>'+(w.manager?'Manager':ready?esc(wTabs(w).map(t=>TAB_NAMES[t]).join(', ')):'No PIN / tab yet')+'</small></button>'; }).join('')+'</div>';
+    body='<h2 style="margin:6px 0 10px">Who is using HaviGo?</h2><div class="lgrid">'+people.map(w=>{ const ready=w.manager||(w.pin&&wTabs(w).length); return '<button class="ltile" data-act="lockPick" data-id="'+w.id+'" '+(ready?'':'disabled')+'><span class="lav">'+esc((w.name||'?').trim().charAt(0).toUpperCase())+'</span><b>'+esc(w.name)+'</b><small>'+(w.manager?'Manager':ready?esc(wTabs(w).map(t=>TAB_NAMES[t]).join(', ')):'No PIN / tab yet')+'</small></button>'; }).join('')+'</div><div style="margin-top:14px;text-align:center"><a href="#" data-act="lockOut" style="font-size:12px;color:#777">Sign in with a different account</a></div>';
   } else { const w=waiter(lockSel), first=w.manager&&!S.settings.managerPin, pi=id=>'<input id="'+id+'" type="password" inputmode="numeric" maxlength="8" autocomplete="off" style="width:100%;box-sizing:border-box;font-size:22px;letter-spacing:.3em;text-align:center">';
     body='<h2 style="margin:6px 0 4px">'+esc(w.name)+'</h2>'+(first?'<p class="muted" style="margin:0 0 8px">First time: create the manager PIN (4–8 digits). You will use it every time you open HaviGo.</p><label>New PIN</label>'+pi('lkPin')+'<label>Repeat PIN</label>'+pi('lkPin2'):'<p class="muted" style="margin:0 0 8px">Type your PIN</p>'+pi('lkPin'))+
       (lockMsg?'<div class="gmsg">'+esc(lockMsg)+'</div>':'')+'<div class="row" style="margin-top:12px"><button data-act="lockBack">← Back</button><button class="primary" data-act="lockEnter" style="flex:1">'+(first?'Save PIN & open':'Open')+'</button></div>'; }
@@ -2360,7 +2360,7 @@ Object.assign(ACT,{
   gateMode:d=>{ gateMode=d.m; gateMsg=''; showGate(!!(signedIn()||localStorage.getItem('havigo.local')==='1')); },
   gateIn:()=>gateGo('in'), gateUp:()=>gateGo('up'), gateForgot:()=>gateGo('forgot'),
   gateLocal:()=>{ try{ localStorage.setItem('havigo.local','1'); }catch(e){} hideGate(); },
-  lockNow:()=>lockNow(), lockPick:d=>{ lockSel=d.id; lockMsg=''; showLock(); }, lockBack:()=>{ lockSel=''; lockMsg=''; showLock(); }, lockEnter:()=>lockEnter()
+  lockNow:()=>lockNow(), lockPick:d=>{ lockSel=d.id; lockMsg=''; showLock(); }, lockBack:()=>{ lockSel=''; lockMsg=''; showLock(); }, lockOut:async()=>{ if(!confirm('Sign this device out of '+(CL.name||'this business')+' and sign in with a different account?\n\nIkoro House records are kept online; only this device is signed out.')) return; if(cloudDirty){ try{ await syncNow(); }catch(e){} if(cloudDirty){ alert('Some entries on this device have not reached the online account yet (no internet?). Connect, wait a moment and try again, so nothing is lost.'); return; } } signOutNow(true); }, lockEnter:()=>lockEnter()
 });
 document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.closest){ const g=e.target.closest('#authGate,#lockGate'); if(g){ const b=g.querySelector('.primary'); if(b) b.click(); } } });
 
