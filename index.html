@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-02.28">
+<meta name="sb-build" content="havigo-2026-12-02.29">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -552,7 +552,7 @@ function viewOrder(){
   const w=waiter(o.waiterId);
   const right='<div class="panel" style="position:sticky;top:70px"><div class="row" style="justify-content:space-between;margin-bottom:8px"><div><h2 style="margin:0">'+esc(orderLabel(o))+'</h2><div class="muted">Order #'+o.no+(o.billNo?' · <b>Bill '+o.billNo+(o.payer?' — '+esc(o.payer):'')+'</b>':'')+' · '+esc(w?w.name:'')+' · opened '+tm(o.createdAt)+'</div></div><button data-act="back">← Floor</button></div>'+
     (bills.length>1?'<div class="row" style="margin-bottom:8px">'+bills.map(b=>'<button class="'+(b.id===o.id?'primary':'')+'" data-act="openOrder" data-id="'+b.id+'">Bill '+b.billNo+(b.payer?' · '+esc(b.payer):'')+' · '+fmt(totals(b).total)+'</button>').join('')+'</div>':'')+
-    '<div class="row" style="margin-bottom:6px"><div><label>Waiter (assigned by the manager)</label><select id="orderWaiter" '+(isMgr()?'':'disabled ')+'style="min-width:150px;'+(o.waiterId?'':'border-color:#c0392b;')+'"><option value="">— choose —</option>'+S.waiters.map(x=>'<option value="'+x.id+'" '+(x.id===o.waiterId?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div><div><label>Guests</label><input id="guests" type="number" min="0" value="'+esc(o.guests)+'" style="width:80px"></div>'+
+    '<div class="row" style="margin-bottom:6px"><div><label>Waiter (assigned by the manager)</label><select id="orderWaiter" '+(canEditTab()?'':'disabled ')+'style="min-width:150px;'+(o.waiterId?'':'border-color:#c0392b;')+'"><option value="">— choose —</option>'+S.waiters.map(x=>'<option value="'+x.id+'" '+(x.id===o.waiterId?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div><div><label>Guests</label><input id="guests" type="number" min="0" value="'+esc(o.guests)+'" style="width:80px"></div>'+
     '<button data-act="moveModal" '+(o.tableId?'':'disabled')+'>Move table</button><button data-act="toggleBill" class="'+(o.billRequested?'primary':'')+'">'+(o.billRequested?'Bill requested ✓':'Request bill')+'</button></div>'+
     (readyN?'<div class="row" style="margin:6px 0"><button class="primary" data-act="serveAll">'+readyN+' item(s) ready — mark all served</button></div>':'')+
     '<div>'+lines+'</div>'+
@@ -638,7 +638,7 @@ function viewSetup(){
       S.items.map(i=>'<tr><td><input '+bind('item',i.id,'name')+' value="'+esc(i.name)+'"></td><td><select '+bind('item',i.id,'catId')+'>'+S.cats.map(c=>'<option value="'+c.id+'" '+(c.id===i.catId?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></td><td><input type="number" min="0" '+bind('item',i.id,'price','num')+' value="'+i.price+'"></td><td style="text-align:center"><input type="checkbox" '+bind('item',i.id,'track','bool')+' '+(i.track?'checked':'')+' style="width:auto"></td><td><input type="number" min="0" '+bind('item',i.id,'stock','num')+' value="'+i.stock+'" '+(i.track?'':'disabled')+'></td><td style="white-space:nowrap"><button class="sm" data-act="recvStock" data-id="'+i.id+'" '+(i.track?'':'disabled')+'>+ Receive</button> <button class="sm danger" data-act="delItem" data-id="'+i.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addItemRow">+ Add item</button></div></div>';
   } else if(setupTab==='waiters'){
     const tabOpts=w=>'<div class="tabpick">'+Object.keys(TAB_NAMES).map(k=>'<label><input type="checkbox" data-act="wTabToggle" data-id="'+w.id+'" data-k="'+k+'" '+(wTabs(w).includes(k)?'checked':'')+'> '+esc(TAB_NAMES[k])+'</label>').join('')+(wTabs(w).length?'':'<span class="muted" style="font-size:12px">tick one or more tabs</span>')+'</div>';
-    h+='<div class="panel"><p class="muted" style="margin-top:0">Everyone signs in with the same email and password, then chooses his name and types his PIN. The <b>manager</b> sees everything. Each <b>waiter</b> sees only the tabs you tick for him here (one or several), can record in them, and cannot change anything else.</p><table><thead><tr><th>Name</th><th style="width:300px">Tabs he can use</th><th style="width:210px">PIN</th><th style="width:70px"></th></tr></thead><tbody>'+
+    h+='<div class="panel"><p class="muted" style="margin-top:0">Everyone signs in with the same email and password, then chooses his name and types his PIN. The <b>manager</b> sees everything. Each <b>waiter</b> sees only the tabs you tick for him here (one or several), can <b>record, edit and delete everything inside them</b>, and cannot change anything else (Setup stays with the manager).</p><table><thead><tr><th>Name</th><th style="width:300px">Tabs he can use</th><th style="width:210px">PIN</th><th style="width:70px"></th></tr></thead><tbody>'+
       S.waiters.map(w=>w.manager?'<tr style="background:#f3efe2"><td><input '+bind('waiter',w.id,'name')+' value="'+esc(w.name)+'"> <span class="chip">manager</span></td><td class="muted">Everything</td><td style="white-space:nowrap">'+(S.settings.managerPin?'<b>●●●●</b> ':'<span class="muted">not set</span> ')+'<button class="sm" data-act="pinModal">'+(S.settings.managerPin?'Change':'Set')+' PIN</button></td><td></td></tr>'
       :'<tr><td><input '+bind('waiter',w.id,'name')+' value="'+esc(w.name)+'"></td><td>'+tabOpts(w)+'</td><td style="white-space:nowrap">'+(w.pin?'<b>'+esc(w.pin)+'</b> ':'<span class="muted">not set</span> ')+'<button class="sm" data-act="waiterPin" data-id="'+w.id+'">'+(w.pin?'Change':'Create')+' PIN</button></td><td><button class="sm danger" data-act="delWaiter" data-id="'+w.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addWaiter">+ Waiter</button></div>'+
       '<div class="row" style="margin-top:14px"><div><label>Lock the app after (minutes without touching it, 0 = never)</label><input '+bind('setting','s','lockMin','num')+' type="number" min="0" value="'+(S.settings.lockMin===undefined?15:S.settings.lockMin)+'" style="width:100px"></div></div>'+
@@ -689,7 +689,7 @@ const ACT={
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-act]'); if(!b||b.disabled) return; const f=ACT[b.dataset.act]; if(f) f(b.dataset); });
 document.addEventListener('change',e=>{
   const el=e.target;
-  if(!isMgr()&&(el.id==='orderWaiter'||(el.dataset&&el.dataset.e))){ toast('Only the manager can change this'); render(); return; }
+  if(!isMgr()&&((el.id==='orderWaiter'&&!canEditTab())||(el.id!=='orderWaiter'&&el.dataset&&el.dataset.e))){ toast('Only the manager can change this'); render(); return; }
   if(el.id==='orderWaiter'){ const o=order(curOrder); if(o&&o.status==='open'){ o.waiterId=el.value; save(); render(); } return; }
   if(el.id==='waiterSel'){ const w=waiter(el.value); if(!w){ S.waiter=''; save(); return; } const wp=w.manager?S.settings.managerPin:w.pin; if(wp){ const p=prompt('PIN for '+w.name); if(p!==wp){ toast('Wrong PIN'); render(); return; } } S.waiter=w.id; save(); return; }
   if(el.id==='repFrom'){ repFrom=el.value||repFrom; render(); return; } if(el.id==='repTo'){ repTo=el.value||repTo; render(); return; }
@@ -1684,8 +1684,8 @@ function dtRowHtml(r){
     (dtLock?'':locked?'<span class="muted" style="padding-bottom:8px">already repaid '+fmt(loanPaid(l))+' — see Debts &amp; Loans</span>':'<button class="sm danger" data-act="dtRowDel" data-rid="'+r.id+'" style="margin-bottom:4px">✕</button>')+'</div>';
 }
 function dailyFormHtml(){
-  const real=dtOf(dailyDate), saved=dtFresh?null:real, blocked=!!(dtFresh&&real); dtLock=!!(saved&&!isMgr()); const e=(dtLock?saved:(dtDraft?dtDraft:(saved||{}))), rows=(dtDraft&&!dtLock)?dtDraft.loans:dtRowsOf(e), v=k=>e[k]?e[k]:'', inp=(id,k,l)=>'<div><label>'+l+'</label><input id="'+id+'" class="dtin" type="number" min="0" inputmode="numeric" value="'+v(k)+'" placeholder="0" style="width:170px"'+(dtLock?' readonly':'')+'></div>';
-  const eNow=Object.assign({},e,{loans:rows}), list=daily().filter(x=>isMgr()||x.date>=addDays(today(),-2)).sort((a,b)=>a.date<b.date?1:-1).slice(0,62);
+  const real=dtOf(dailyDate), saved=dtFresh?null:real, blocked=!!(dtFresh&&real); dtLock=!!(saved&&!dtMgr()); const e=(dtLock?saved:(dtDraft?dtDraft:(saved||{}))), rows=(dtDraft&&!dtLock)?dtDraft.loans:dtRowsOf(e), v=k=>e[k]?e[k]:'', inp=(id,k,l)=>'<div><label>'+l+'</label><input id="'+id+'" class="dtin" type="number" min="0" inputmode="numeric" value="'+v(k)+'" placeholder="0" style="width:170px"'+(dtLock?' readonly':'')+'></div>';
+  const eNow=Object.assign({},e,{loans:rows}), list=daily().filter(x=>dtMgr()||x.date>=addDays(today(),-2)).sort((a,b)=>a.date<b.date?1:-1).slice(0,62);
   const T=k=>list.reduce((a,x)=>a+(x[k]||0),0), TL=list.reduce((a,x)=>a+dtLoanSum(x),0);
   return '<div class="panel" style="max-width:760px">'+(dtSaved?'<div style="background:#e3f4ea;border:1px solid '+PL_GREEN+';border-radius:8px;padding:10px 12px;margin-bottom:10px"><b style="color:'+PL_GREEN+'">✓ Saved for '+fdl(dtSaved.date)+'</b> — sales '+fmt(dtSaved.grand)+' RWF are now in the Reports. <button class="sm primary" data-act="dailyToReports" data-date="'+dtSaved.date+'">📊 See it in Reports</button></div>':'')+'<h3 style="margin-top:0">Daily takings — type what was taken in the day</h3>'+
     '<div class="row"><div><label>Date</label><input id="dtDate" type="date" value="'+dailyDate+'" max="'+addDays(today(),1)+'"></div><div class="muted" style="align-self:end;padding-bottom:8px">'+(blocked&&dtSaved?'Form cleared — choose a date for the next entry.':blocked&&dtSaved?'Form cleared — choose a date for the next entry.':blocked?'<b style="color:'+PL_RED+'">⚠ This date is already recorded (saved'+(real.by?' by '+esc(real.by):'')+'). Choose another date'+(isMgr()?', or press Edit in the list below to change it':'')+'.</b>':dtLock?'<b style="color:'+PL_RED+'">🔒 Closed — saved'+(saved.by?' by '+esc(saved.by):'')+'. Only the manager can change it.</b>':saved?(dtDraft&&dtDraft.fromDate!==dailyDate?'<b style="color:'+PL_RED+'">⚠ This date already has an entry — saving will replace it with what you typed.</b>':'✎ This date already has an entry — you are editing it.'):'New entry for this date.')+'</div></div>'+
@@ -1699,7 +1699,7 @@ function dailyFormHtml(){
     '<div class="row" style="margin-top:8px;justify-content:space-between;border-top:2px solid var(--ink);padding-top:6px"><b>TOTAL (received + on loan)</b><b id="dtTotal" style="font-size:20px">'+fmt(dtPaid(eNow))+'</b></div>'+
     '<div id="dtDiff" style="margin-top:6px">'+dtDiffHtml(dtGrand(e),dtPaid(eNow))+'</div>'+
     '<div style="margin-top:10px"><label>Note (optional)</label><input id="dtNote" value="'+esc(e.note||'')+'" style="width:100%"'+(dtLock?' readonly':'')+' placeholder="e.g. wedding party in the hall"></div>'+
-    '<div class="acts" style="justify-content:flex-start;flex-wrap:wrap">'+(dtLock||blocked?'':'<button class="primary" data-act="dailySave">'+(saved?'Save changes':'Save this day')+'</button>')+(saved&&isMgr()?'<button class="danger" data-act="dailyDel" data-id="'+saved.id+'">✕ Delete this day</button>':'')+(dtLock?'':'<button data-act="dailyClear">Clear</button>')+'</div>'+
+    '<div class="acts" style="justify-content:flex-start;flex-wrap:wrap">'+(dtLock||blocked?'':'<button class="primary" data-act="dailySave">'+(saved?'Save changes':'Save this day')+'</button>')+(saved&&dtMgr()?'<button class="danger" data-act="dailyDel" data-id="'+saved.id+'">✕ Delete this day</button>':'')+(dtLock?'':'<button data-act="dailyClear">Clear</button>')+'</div>'+
     '<p class="muted" style="font-size:12.5px;margin:6px 0 0">These amounts are added to the Reports (revenue, cash book, profit &amp; loss) together with any orders recorded in HaviGo. If a sale was already recorded as an order, do not type it here again.</p></div>'+
     '<h3>Entries already recorded</h3><div class="panel" style="overflow-x:auto"><table><thead><tr><th>Date</th><th class="num">Bar</th><th class="num">Kitchen</th><th class="num">Rooms</th><th class="num">Grand total</th><th class="num">Momo</th><th class="num">Cash</th><th class="num">POS</th><th class="num">Cheque/Bank</th><th class="num">Loan</th><th class="num">Total</th><th></th></tr></thead><tbody>'+
     (list.map(x=>'<tr><td>'+fdl(x.date)+dtBadge(x)+(x.note?'<br><span class="muted" style="font-size:12px">'+esc(x.note)+'</span>':'')+'</td><td class="num">'+fmt(x.bar||0)+'</td><td class="num">'+fmt(x.kitchen||0)+'</td><td class="num">'+fmt(x.rooms||0)+'</td><td class="num"><b>'+fmt(dtGrand(x))+'</b></td><td class="num">'+fmt(x.momo||0)+'</td><td class="num">'+fmt(x.cash||0)+'</td><td class="num">'+fmt(x.pos||0)+'</td><td class="num">'+fmt(x.bank||0)+'</td><td class="num">'+fmt(dtLoanSum(x))+(dtLoanLabel(x)?'<br><span class="muted" style="font-size:12px">'+dtLoanLabel(x)+'</span>':'')+'</td><td class="num"><b>'+fmt(dtPaid(x))+'</b></td><td style="white-space:nowrap">'+(isMgr()?'<button class="sm" data-act="dailyEdit" data-date="'+x.date+'">✎ Edit</button> <button class="sm danger" data-act="dailyDel" data-id="'+x.id+'">✕ Delete</button>':'<span class="muted" title="Closed — only the manager can change it">🔒 Closed</span>')+'</td></tr>').join('')||'<tr><td colspan="12" class="muted">Nothing typed yet.</td></tr>')+
@@ -1732,19 +1732,19 @@ function dtApplyLoans(x,rows,date){
 }
 function dailySaveGo(){
   const date=gv('dtDate'); if(!date){ toast('Choose the date'); return; }
-  if(!isMgr()&&dtOf(date)){ toast('This day is already recorded — only the manager can change it'); return; }
+  if(!dtMgr()&&dtOf(date)){ toast('This day is already recorded — only the manager can change it'); return; }
   const rows=dtReadRows().filter(r=>r.name||r.amount);
   if(rows.some(r=>r.amount>0&&!r.name)){ toast('Type the name of each person who owes — the loan must be assigned to someone'); return; }
   if(rows.some(r=>r.name&&!r.amount)){ toast('Type the amount for '+rows.find(r=>r.name&&!r.amount).name+' (or remove the row)'); return; }
   const e={bar:dtNum('dtBar'),kitchen:dtNum('dtKit'),rooms:dtNum('dtRoom'),momo:dtNum('dtMomo'),cash:dtNum('dtCash'),pos:dtNum('dtPos'),bank:dtNum('dtBank'),note:gv('dtNote').trim()};
   const ls=rows.reduce((a,r)=>a+r.amount,0);
   if(dtGrand(e)===0&&ls+e.momo+e.cash+e.pos+e.bank===0){ toast('Type at least one amount'); return; }
-  if(dtFresh&&dtOf(date)){ toast('This date is already recorded — choose another date'+(isMgr()?' or press Edit in the list':'')); return; }
+  if(dtFresh&&dtOf(date)){ toast('This date is already recorded — choose another date'+(dtMgr()?' or press Edit in the list':'')); return; }
   const x=dtOf(date), err=dtLoanCheck(x,rows); if(err){ toast(err); return; }
   const who=dtByName(); if(!who){ toast('Type the name of the person saving this day'); return; }
   if(!curUser()) LS.set('havigo.dtby',who);
   const loans=dtApplyLoans(x,rows,date); Object.assign(e,{loans,loan:loans.reduce((a,r)=>a+r.amount,0)});
-  if(x){ Object.assign(x,e); if(!x.by){ x.by=who; x.byId=(curUser()||{}).id||''; x.at=Date.now(); } else if(x.by!==who||isMgr()){ x.editedBy=who; x.editedAt=Date.now(); } }
+  if(x){ Object.assign(x,e); if(!x.by){ x.by=who; x.byId=(curUser()||{}).id||''; x.at=Date.now(); } else if(x.by!==who||dtMgr()){ x.editedBy=who; x.editedAt=Date.now(); } }
   else daily().push(Object.assign({id:uid(),date,by:who,byId:(curUser()||{}).id||'',at:Date.now()},e));
   dtSaved={date,grand:dtGrand(e)}; dtDraft=null; dtFresh=true; dailyDate=dtOf(today())?date:today();
   save(); render(); window.scrollTo(0,0); toast('Saved for '+fdl(date)+' — the form is ready for a new entry');
@@ -1773,7 +1773,7 @@ Object.assign(ACT,{
 document.addEventListener('input',e=>{ const t=e.target; if(t.classList&&t.classList.contains('dtin')||t.id==='dtNote'||t.id==='dtBy'){ dtTake(); dtRefresh(); } });
 document.addEventListener('change',e=>{ if(e.target.id==='dtDate'){ if(document.getElementById('dtBar')&&dtDraft) dtTake(); const keep=dtDraft; dtFresh=false; dailyDate=e.target.value||today(); dtDraft=keep; dtSaved=null; render(); } });
 
-document.addEventListener('change',e=>{ if(e.target.id!=='rptLogo') return; if(!isMgr()){ toast('Only the manager can change the logo'); return; } const f=e.target.files[0]; if(!f) return; const fr=new FileReader(); fr.onload=()=>{ const im=new Image(); im.onload=()=>{ const k=Math.min(1,320/Math.max(im.width,im.height)), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); S.settings.logo=c.toDataURL('image/png'); save(); (logoBack||reportModal)(); }; im.src=fr.result; }; fr.readAsDataURL(f); });
+document.addEventListener('change',e=>{ if(e.target.id!=='rptLogo') return; if(!canEditTab()){ toast('Only the manager can change the logo'); return; } const f=e.target.files[0]; if(!f) return; const fr=new FileReader(); fr.onload=()=>{ const im=new Image(); im.onload=()=>{ const k=Math.min(1,320/Math.max(im.width,im.height)), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); S.settings.logo=c.toDataURL('image/png'); save(); (logoBack||reportModal)(); }; im.src=fr.result; }; fr.readAsDataURL(f); });
 Object.assign(ACT,{ rptLogoDel:()=>{ S.settings.logo=''; save(); (logoBack||reportModal)(); } });
 
 /* ================= Split a bill: each guest pays his own items ================= */
@@ -1852,7 +1852,7 @@ function resLetterModal(id){
     '<div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="printLetter">⬇ Download PDF / Print</button></div>');
 }
 document.addEventListener('input',e=>{ if(e.target.id==='rlMail'){ const s=stay(rlId); if(s){ s.guest.email=e.target.value.trim(); save(); const d=document.getElementById('rlDoc'); if(d) d.innerHTML=resLetterBody(s); } return; }
-  if(!isMgr()&&e.target.id&&/^rl(In|Out|By|Role|Notes)$/.test(e.target.id)){ toast('Only the manager can change the letter settings'); return; } const m={rlIn:'ciTime',rlOut:'coTime',rlBy:'reportBy',rlRole:'reportRole',rlNotes:'resNotes'}[e.target.id]; if(!m) return; S.settings[m]=e.target.value; save(); const s=stay(rlId), d=document.getElementById('rlDoc'); if(s&&d) d.innerHTML=resLetterBody(s); });
+  if(!canEditTab()&&e.target.id&&/^rl(In|Out|By|Role|Notes)$/.test(e.target.id)){ toast('Only the manager can change the letter settings'); return; } const m={rlIn:'ciTime',rlOut:'coTime',rlBy:'reportBy',rlRole:'reportRole',rlNotes:'resNotes'}[e.target.id]; if(!m) return; S.settings[m]=e.target.value; save(); const s=stay(rlId), d=document.getElementById('rlDoc'); if(s&&d) d.innerHTML=resLetterBody(s); });
 function printLetter(){
   document.body.classList.remove('print-a4','print-roll'); document.body.classList.add('print-a4');
   let s=document.getElementById('pgStyle'); if(!s){ s=document.createElement('style'); s.id='pgStyle'; document.head.appendChild(s); }
@@ -1965,7 +1965,7 @@ function logoGreen(done){
     g.putImageData(d,0,0); S.settings.logo=c.toDataURL('image/png'); save(); (done||function(){})(); };
   im.src=src;
 }
-Object.assign(ACT,{ logoGreen:()=>{ if(!isMgr()){ toast('Only the manager can change the logo'); return; } logoGreen(()=>{ toast('Logo changed to green on white'); (logoBack||reportModal)(); }); } });
+Object.assign(ACT,{ logoGreen:()=>{ if(!canEditTab()){ toast('Only the manager can change the logo'); return; } logoGreen(()=>{ toast('Logo changed to green on white'); (logoBack||reportModal)(); }); } });
 
 /* --- guest-room rates in a foreign currency (e.g. USD per night) --- */
 const roomCur = ()=> (S.settings&&S.settings.roomCur)||'RWF';
@@ -2060,7 +2060,7 @@ let syncBusy=false, syncAgain=false, syncTimer=null, syncState='idle', syncErr='
 const signedIn = ()=> !!(AUTH.access && CL.biz);
 /* One shared email login. Inside the app each person unlocks with his own PIN: the manager sees everything,
    a waiter sees only the one tab the manager gave him. */
-const TAB_NAMES={front:'Front desk',floor:'Restaurant',kitchen:'Live orders (kitchen & bar)',daily:'Daily takings',expenses:'Expenses (purchases)',debts:'Debts & Loans (view)',reports:'Reports'};
+const TAB_NAMES={front:'Front desk',floor:'Restaurant',kitchen:'Live orders (kitchen & bar)',daily:'Daily takings',expenses:'Expenses (purchases)',debts:'Debts & Loans',reports:'Reports'};
 const TAB_VIEWS={front:['front','stay'],floor:['floor','order'],kitchen:['kitchen'],daily:['kitchen'],expenses:['expenses'],debts:['debts'],reports:['reports']};
 const tabView = t=> (TAB_VIEWS[t]||[t])[0];
 let WHO = LS.get('havigo.who') || null;          // {id, ts} who unlocked this device
@@ -2072,6 +2072,17 @@ const isMgr = ()=> myRole()==='manager'||myRole()==='viewer';   // the viewer SE
 const wTabs = w=> { const a=(w&&Array.isArray(w.tabs))?w.tabs:((w&&w.tab)?[w.tab]:[]); return Object.keys(TAB_NAMES).filter(k=>a.includes(k)); };   // the tabs the manager gave this person (one or several)
 const myTabs = ()=>{ const u=curUser(); const t=(u&&!u.manager)?wTabs(u):[]; return t.length?t:['front']; };
 const hasTab = k=> isMgr()||myTabs().includes(k);
+/* A waiter may change EVERYTHING inside a tab the manager gave him (record, edit, void, delete). Only the Setup
+   screens (menu, rooms, tables, waiters, PINs, currencies, data export/reset) stay with the manager. */
+const SETUP_ONLY=['resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','delCompany','addCompany','addCat','delCat','addGuestRoom','addGuestRooms','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','recvStock','importJson','downloadApp'];
+function tabHere(){
+  if(view==='front'||view==='stay') return 'front';
+  if(view==='floor'||view==='order') return 'floor';
+  if(view==='kitchen'){ if(kTab==='daily') return 'daily'; return myTabs().includes('kitchen')?'kitchen':'daily'; }
+  return ({expenses:'expenses',debts:'debts',reports:'reports'})[view]||'';
+}
+const canEditTab = ()=> !isViewer() && (isMgr() || (signedIn() && !!tabHere() && myTabs().includes(tabHere())));
+const dtMgr = ()=> isMgr() || (signedIn() && myTabs().includes('daily'));     // Daily takings: whoever has that tab may edit saved days
 const myViews = ()=>{ const v=[]; myTabs().forEach(t=>(TAB_VIEWS[t]||[t]).forEach(x=>{ if(!v.includes(x)) v.push(x); })); return v; };
 const waiterTab = ()=> myTabs()[0];
 const lockMinutes = ()=>{ const m=S&&S.settings?S.settings.lockMin:undefined; return (m===0||m==='0')?0:(Number(m)||15); };
@@ -2198,9 +2209,9 @@ function removedFromBusiness(){ toast('You were removed from this business'); si
 const MGR_ONLY=['reopenOrder','removeOrder','drillDo','voidCharge','editCharge','saveCharge','editPay','savePay','delPay','editGuest','saveGuest','deleteStay','restoreStay','undoCheckOut','cancelStay','loanVoid','repayDel','delExp','editExp','delCompany','addCompany','resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','addLoan','saveLoan','repayModal','saveRepay','extend','doExtend','roomChange','doRoomChange',
   'addCat','delCat','addGuestRoom','addGuestRooms','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','custPay','cpSave','cpAll','recvStock','drillEditDaily','drillEditExp','dailyDel','dailyEdit','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
 function applyRoleGuards(){
-  MGR_ONLY.forEach(n=>{ if(!ACT[n]||ACT[n].__guard) return; const f=ACT[n]; const g=function(d){ if(!isMgr()){ toast('Only the manager can do this'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
-  ['addExp'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ if(!isMgr()&&d.t&&d.t!=='expense'){ toast('Only the manager can record owner drawings or contributions'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
-  const se=ACT.saveExp; if(se&&!se.__guard){ const g=function(d){ if(!isMgr()&&(d.id||d.t!=='expense')){ toast('Only the manager can change a recorded entry'); return; } return se(d); }; g.__guard=true; ACT.saveExp=g; }
+  MGR_ONLY.forEach(n=>{ if(!ACT[n]||ACT[n].__guard) return; const f=ACT[n]; const g=function(d){ if(!(isMgr() || (!SETUP_ONLY.includes(n) && canEditTab()))){ toast('Only the manager can do this'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
+  ['addExp'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ if(!canEditTab()&&d.t&&d.t!=='expense'){ toast('Only the manager can record owner drawings or contributions'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
+  const se=ACT.saveExp; if(se&&!se.__guard){ const g=function(d){ if(!canEditTab()&&(d.id||d.t!=='expense')){ toast('Only the manager can change a recorded entry'); return; } return se(d); }; g.__guard=true; ACT.saveExp=g; }
   /* a waiter can only open the one tab he was given */
   const nv=ACT.nav; if(nv&&!nv.__guard){ const g=function(d){ if(signedIn()&&!isMgr()){ if(myViews().includes(d.v)){ cancelOrderIfEmpty(); view=d.v; curOrder=null; render(); } else toast('You can only use '+myTabs().map(t=>TAB_NAMES[t]).join(', ')); return; } return nv(d); }; g.__guard=true; ACT.nav=g; }
   /* a waiter's new orders carry his own name */
@@ -2237,7 +2248,7 @@ function viewerDress(){
 }
 function guardView(){ if(!signedIn()||isMgr()) return; if(!myViews().includes(view)){ view=myViews()[0]; curOrder=null; } }
 const _needMgr = needMgr;
-needMgr = function(then){ if(signedIn()&&isMgr()){ then(); return; } _needMgr(then); };
+needMgr = function(then){ if(signedIn()&&(isMgr()||canEditTab())){ then(); return; } _needMgr(then); };
 const _render = render;
 render = function(){ guardView(); _render(); if(signedIn()&&!isViewer()&&!curUser()&&!document.getElementById('lockGate')) showLock(); if(isViewer()) viewerDress(); };
 
