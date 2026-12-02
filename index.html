@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-02.38">
+<meta name="sb-build" content="havigo-2026-12-02.39">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -373,11 +373,11 @@ function payModal(){
   if(payMethod==='room' && !inHouseStays().length) payMethod='cash';
   if(o.lines.some(l=>l.status==='new')){ sendOrder(true); }
   const t=totals(o); const fxOn=(payMethod==='cash'||payMethod==='momo')&&payCur!=='RWF';
-  const hist = o.payments.map(p=>'<div class="row" style="justify-content:space-between"><span>'+esc(p.method.toUpperCase())+(p.fx?' <span class="muted" style="font-size:12px">· '+esc(fxTxt(p))+'</span>':'')+'</span><b class="num">'+fmt(p.amount)+'</b></div>').join('');
+  const hist = o.payments.map(p=>'<div class="row" style="justify-content:space-between"><span>'+esc(((pmCustom(p.method)||(S.settings.pmNames&&S.settings.pmNames[p.method]))?PM[p.method]:p.method).toUpperCase())+(p.fx?' <span class="muted" style="font-size:12px">· '+esc(fxTxt(p))+'</span>':'')+'</span><b class="num">'+fmt(p.amount)+'</b></div>').join('');
   modal('<h2>Payment — '+esc(orderLabel(o))+'</h2>'+
     '<div class="tot"><span>Total</span><b>'+fmt(t.total)+' RWF</b><span>Paid so far</span><span>'+fmt(t.paid)+'</span><span class="big">Still to pay</span><span class="big" id="dueTxt">'+fmt(t.due)+'</span></div>'+
     (hist?'<h3>Payments received</h3>'+hist:'')+
-    '<h3>Add a payment</h3><div class="methods">'+['momo','cash','debt'].concat(inHouseStays().length?['room']:[]).map(m=>'<button data-act="payMethod" data-m="'+m+'" class="'+(payMethod===m?'on':'')+'">'+({cash:'Cash / Bank',momo:'Mobile Money',debt:'Debt / Loan',room:'Charge to room'}[m])+'</button>').join('')+'</div>'+
+    '<h3>Add a payment</h3><div class="methods">'+['momo','cash'].concat(pmCustomIds(),['debt'],inHouseStays().length?['room']:[]).map(m=>'<button data-act="payMethod" data-m="'+m+'" class="'+(payMethod===m?'on':'')+'">'+esc({debt:'Debt / Loan',room:'Charge to room'}[m]||PM[m])+'</button>').join('')+'</div>'+
     (payMethod==='debt'?'<div class="panel" style="margin-bottom:8px"><div class="row"><div style="flex:2;min-width:180px"><label>Customer who will pay later</label><input id="dbName" list="custList" style="width:100%" placeholder="Name (new or existing)"></div><div style="flex:1;min-width:130px"><label>Phone</label><input id="dbPhone" style="width:100%"></div><div><label>Repay by</label><input id="dbDue" type="date"></div></div><datalist id="custList">'+S.customers.map(c=>'<option value="'+esc(c.name)+'">').join('')+'</datalist><div class="muted" style="font-size:12.5px;margin-top:6px">This bill is recorded as a debt in Debts & Loans and a debt receipt can be printed.</div></div>':'')+
     (payMethod==='room'?'<div class="row" style="margin-bottom:8px"><div style="flex:1"><label>Guest staying in room</label><select id="payStay" style="width:100%">'+inHouseStays().map(s=>'<option value="'+s.id+'">Room '+esc((hroom(s.roomId)||{}).no)+' — '+esc(s.guest.name)+'</option>').join('')+'</select></div></div>':'')+
     ((payMethod==='cash'||payMethod==='momo')?fxSelectHtml('order',payCur):'')+
@@ -601,7 +601,7 @@ function viewReports(){
   return '<h2>Reports</h2><div class="panel row" style="margin-bottom:14px"><div><label>From</label><input type="date" id="repFrom" value="'+repFrom+'"></div><div><label>To</label><input type="date" id="repTo" value="'+repTo+'"></div>'+
     '<button data-act="repToday">Today</button><button data-act="repMonth">This month</button><button data-act="repLastMonth">Last month</button><button data-act="repCsv">⬇ Export CSV</button><button class="primary" data-act="reportModal">🖨 Print / PDF report</button></div>'+
     plPanelHtml()+moneyReportHtml()+hotelReportHtml()+'<h3>Restaurant & bar</h3>'+'<div class="kpis"><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Sales</div><div class="v">'+fmt(sales)+'</div></div><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Orders</div><div class="v">'+os.length+'</div></div><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Average order</div><div class="v">'+fmt(os.length?sales/os.length:0)+'</div></div><div class="kpi click" data-act="drill" data-k="rovat"><div class="l">VAT in sales</div><div class="v">'+fmt(vat)+'</div></div><div class="kpi click" data-act="drill" data-k="rodisc"><div class="l">Discounts</div><div class="v">'+fmt(disc)+'</div></div><div class="kpi click" data-act="drill" data-k="void"><div class="l">Cancelled items</div><div class="v">'+voids+'</div></div></div>'+
-    '<div class="two"><div class="panel"><h3 style="margin-top:0">By payment method</h3><table><tbody>'+['momo','cash','debt','room'].map(m=>'<tr class="click" data-act="drill" data-k="pay" data-v="'+m+'"><td>'+({cash:'Cash / Bank',momo:'Mobile Money',debt:'On credit (Debt / Loan)',room:'Charged to guest room'})[m]+'</td><td class="num">'+fmt(meth[m]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
+    '<div class="two"><div class="panel"><h3 style="margin-top:0">By payment method</h3><table><tbody>'+['momo','cash'].concat(pmCustomIds(),['debt','room']).map(m=>'<tr class="click" data-act="drill" data-k="pay" data-v="'+m+'"><td>'+esc(({debt:'On credit (Debt / Loan)',room:'Charged to guest room'})[m]||PM[m])+'</td><td class="num">'+fmt(meth[m]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
     '<div class="panel"><h3 style="margin-top:0">By dining area</h3>'+tbl(byR,['Area','Orders','Sales'],'area')+'</div>'+
     '<div class="panel"><h3 style="margin-top:0">By waiter</h3>'+tbl(byW,['Waiter','Orders','Sales'],'waiter')+'</div>'+
     '<div class="panel"><h3 style="margin-top:0">Best sellers</h3>'+tbl(Object.fromEntries(Object.entries(byI).sort((a,b)=>b[1].s-a[1].s).slice(0,10)),['Item','Qty','Sales'],'item')+'</div></div>'+
@@ -619,8 +619,24 @@ function download(name,text,type){ const a=document.createElement('a'); a.href=U
 
 /* ---- setup ---- */
 const bind=(kind,id,f,t)=>'data-e="'+kind+'|'+id+'|'+f+'|'+(t||'str')+'"';
+function pmUsed(id){ return S.expenses.some(e=>e.method===id||e.loanVia===id)||S.loans.some(l=>l.method===id||l.repayments.some(r=>r.method===id))||S.orders.some(o=>o.payments.some(p=>p.method===id))||S.hotel.stays.some(st=>st.payments.some(p=>p.method===id)); }
+function payMethodsSetupHtml(){
+  const st=S.settings, cust=pmCustoms();
+  return '<div class="panel"><h3 style="margin-top:0">Payment methods</h3><p class="muted" style="margin-top:0">Rename the standard methods, or add your own (for example “Airtel Money”, “Bank of Kigali”, “Visa”). Each method you add counts in the cash book under the account you choose. They appear in the <b>Method</b> lists of expenses, loans, repayments and payments from guests.</p>'+
+    '<table style="max-width:640px"><thead><tr><th>Standard method</th><th>Name shown in the app</th></tr></thead><tbody>'+PM_EDITABLE.map(([id,def])=>'<tr><td class="muted">'+esc(def)+'</td><td><input data-pmn="'+id+'" value="'+esc((st.pmNames||{})[id]||'')+'" placeholder="'+esc(def)+'" style="width:260px"></td></tr>').join('')+'</tbody></table>'+
+    '<p class="muted" style="font-size:12.5px;margin:4px 0 0">Leave a name empty to go back to the standard name.</p>'+
+    '<h3>My own payment methods</h3>'+(cust.length?'<table style="max-width:760px"><thead><tr><th>Name</th><th>Counts in the cash book under</th><th></th></tr></thead><tbody>'+cust.map(c=>'<tr><td><input data-pmc="'+c.id+'" data-f="name" value="'+esc(c.name)+'" style="width:260px"></td><td><select data-pmc="'+c.id+'" data-f="group">'+CB_GROUPS.map(([g,n])=>'<option value="'+g+'"'+(c.group===g?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></td><td><button class="sm danger" data-act="pmDel" data-id="'+c.id+'">Delete</button></td></tr>').join('')+'</tbody></table>':'<p class="muted">None yet.</p>')+
+    '<div style="margin-top:10px"><button class="primary" data-act="pmAdd">+ Add a payment method</button></div></div>';
+}
+document.addEventListener('change',e=>{ const t=e.target; if(!t||!t.dataset) return;
+  if(t.dataset.pmn){ S.settings.pmNames=S.settings.pmNames||{}; const v=t.value.trim(); if(v) S.settings.pmNames[t.dataset.pmn]=v; else delete S.settings.pmNames[t.dataset.pmn]; save(); render(); }
+  else if(t.dataset.pmc){ const c=pmCustom(t.dataset.pmc); if(!c) return;
+    if(t.dataset.f==='name'){ const v=t.value.trim(); if(!v){ toast('Type a name'); render(); return; } if(PM_EDITABLE.some(([id])=>PM[id].toLowerCase()===v.toLowerCase())||pmCustoms().some(x=>x!==c&&x.name.toLowerCase()===v.toLowerCase())){ toast('There is already a method called “'+v+'”'); render(); return; } c.name=v; }
+    else c.group=t.value;
+    save(); render(); } });
+
 function viewSetup(){
-  const tabs=[['business','Business details'],['companies','Companies & partners'],['guestrooms','Guest rooms'],['rooms','Dining areas & tables'],['menu','Menu & stock'],['waiters','Waiters'],['currencies','Currencies & rates']].concat([['data','Backup']]);
+  const tabs=[['business','Business details'],['companies','Companies & partners'],['guestrooms','Guest rooms'],['rooms','Dining areas & tables'],['menu','Menu & stock'],['waiters','Waiters'],['paymethods','Payment methods'],['currencies','Currencies & rates']].concat([['data','Backup']]);
   let h='<h2>Setup</h2><div class="tabs">'+tabs.map(([k,n])=>'<button data-act="setupTab" data-id="'+k+'" class="'+(setupTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
   if(setupTab==='rooms'){
     h+=S.rooms.map(r=>{ const ts=S.tables.filter(t=>t.roomId===r.id);
@@ -643,6 +659,8 @@ function viewSetup(){
       :'<tr><td><input '+bind('waiter',w.id,'name')+' value="'+esc(w.name)+'"></td><td>'+tabOpts(w)+'</td><td style="white-space:nowrap">'+(w.pin?'<b>'+esc(w.pin)+'</b> ':'<span class="muted">not set</span> ')+'<button class="sm" data-act="waiterPin" data-id="'+w.id+'">'+(w.pin?'Change':'Create')+' PIN</button></td><td><button class="sm danger" data-act="delWaiter" data-id="'+w.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addWaiter">+ Waiter</button></div>'+
       '<div class="row" style="margin-top:14px"><div><label>Lock the app after (minutes without touching it, 0 = never)</label><input '+bind('setting','s','lockMin','num')+' type="number" min="0" value="'+(S.settings.lockMin===undefined?15:S.settings.lockMin)+'" style="width:100px"></div></div>'+
       '<p class="muted" style="font-size:12.5px">A waiter cannot sign in until he has a PIN and at least one tab. The PIN is shown here so you can tell it to him.</p></div>';
+  } else if(setupTab==='paymethods'){
+    h+=payMethodsSetupHtml();
   } else if(setupTab==='currencies'){
     h+=curSetupHtml();
   } else if(setupTab==='business'){
@@ -720,7 +738,8 @@ const nightsBetween = (a,b)=> Math.max(0, Math.round((new Date(b+'T12:00:00')-ne
 const fd = k=> k? new Date(k+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short'}) : '';
 const fdl = k=> k? new Date(k+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}) : '';
 const stayNo = s=> 'F-'+String(s.no).padStart(4,'0');
-const METH = {cash:'Cash / Bank',momo:'Mobile Money',card:'Card',bank:'Bank transfer',debt:'On credit (debt)',room:'Charged to room'};
+const METH_BASE = {cash:'Cash / Bank',momo:'Mobile Money',card:'Card',bank:'Bank transfer',debt:'On credit (debt)',room:'Charged to room'};
+const METH = new Proxy(METH_BASE,{get:(t,k)=> typeof k==='string'?pmName(k,t):t[k]});
 let frontTab='rack', calStart=today(), stayId=null, resFilter='upcoming', resSearch='';
 
 const inHouseStays = ()=> S.hotel.stays.filter(s=>s.status==='in');
@@ -887,7 +906,7 @@ let hpMethod='cash';
 function stayPayModal(id){
   const s=stay(id), f=folio(s);
   modal('<h2>Payment — '+esc(s.guest.name)+'</h2><div class="tot"><span>Bill total</span><b>'+fmt(f.total)+'</b><span>Paid so far</span><span>'+fmt(f.paid)+'</span><span class="big">Balance</span><span class="big">'+fmt(f.due)+'</span></div>'+
-    '<div class="methods">'+['momo','cash','debt'].map(m=>'<button data-act="hpMethod" data-m="'+m+'" data-id="'+id+'" class="'+(hpMethod===m?'on':'')+'">'+METH[m]+'</button>').join('')+'</div>'+
+    '<div class="methods">'+['momo','cash'].concat(pmCustomIds(),['debt']).map(m=>'<button data-act="hpMethod" data-m="'+m+'" data-id="'+id+'" class="'+(hpMethod===m?'on':'')+'">'+esc(METH[m])+'</button>').join('')+'</div>'+
     ((hpMethod==='cash'||hpMethod==='momo')?fxSelectHtml('stay',hpCur,id):'')+
     (hpMethod==='debt'?'<div class="panel" style="margin-bottom:8px"><div class="row"><div><label>Guest will repay by</label><input id="dbDue" type="date"></div></div><div class="muted" style="font-size:12.5px;margin-top:6px">Recorded as a debt of '+esc(s.guest.name)+' in Debts & Loans (debt receipt available).</div></div>':'')+((hpMethod==='cash'||hpMethod==='momo')&&hpCur!=='RWF'?fxRowsHtml(hpCur,null)+'<div class="row"><div style="flex:1"><label>Note</label><input id="hpNote" style="width:100%" placeholder="Deposit, reference…"></div></div>':'<div class="row"><div><label>Amount (a deposit is fine)</label><input id="hpAmt" type="number" min="0" value="'+Math.max(0,f.due)+'" style="width:160px"></div><div style="flex:1"><label>Note</label><input id="hpNote" style="width:100%" placeholder="Deposit, reference…"></div></div>')+
     '<div class="acts"><button data-act="closeModal">Close</button><button class="primary" data-act="doStayPay" data-id="'+id+'">Record payment</button></div>');
@@ -970,10 +989,19 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{ if(e.target.id==='bkRate'||e.target.id==='bkFx') bkRwfRefresh(); if(e.target.id==='resSearch'){ resSearch=e.target.value; const p=e.target.selectionStart; render(); const s=document.getElementById('resSearch'); if(s){ s.focus(); s.setSelectionRange(p,p); } } });
 
 /* ================= MONEY: payment methods, expenses, debts & loans ================= */
-const PM = {loan:'Loan',pos:'POS (card)',cash:'Cash / Bank',bank:'Bank',cheque:'Cheque',momo:'Mobile Money',card:'Card',debt:'Debt / Loan',room:'Charged to room',none:'No money moved'};
+/* Payment methods: the standard ones can be renamed and new ones added in Setup → Payment methods */
+const PM_BASE = {loan:'Loan',pos:'POS (card)',cash:'Cash / Bank',bank:'Bank',cheque:'Cheque',momo:'Mobile Money',card:'Card',debt:'Debt / Loan',room:'Charged to room',none:'No money moved'};
+const PM_EDITABLE = [['momo','Mobile Money'],['bank','Bank'],['cheque','Cheque'],['cash','Cash / Bank'],['card','Card']];
+const pmCustoms = ()=> (S&&S.settings&&Array.isArray(S.settings.payMethods))?S.settings.payMethods:[];
+const pmCustom = id=> pmCustoms().find(x=>x.id===id);
+const pmCustomIds = ()=> pmCustoms().map(x=>x.id);
+const pmName = (id,base)=>{ const n=S&&S.settings&&S.settings.pmNames&&S.settings.pmNames[id]; if(n) return n; const c=pmCustom(id); if(c) return c.name; return base[id]; };
+const PM = new Proxy(PM_BASE,{get:(t,k)=> typeof k==='string'?pmName(k,t):t[k]});
+/* <option>s for a Method dropdown: the standard ids given + every method the user added */
+const pmOpts = (ids,sel,pre)=> ids.concat(pmCustomIds().filter(x=>!ids.includes(x))).map(m=>'<option value="'+m+'"'+(sel===m?' selected':'')+'>'+(pre||'')+esc(PM[m]||m)+'</option>').join('');
 /* the cash book keeps five separate accounts: Mobile Money, Cheque / Bank, POS (card), Loan and Cash */
 const CB_GROUPS=[['momo','Mobile Money'],['bank','Cheque / Bank'],['pos','POS (card)'],['loan','Loan'],['cash','Cash']];
-const pmGroup = m=> m==='momo'?'momo':m==='cash'?'cash':(m==='card'||m==='pos')?'pos':(m==='debt'||m==='loan')?'loan':'bank';
+const pmGroup = m=> pmCustom(m)?pmCustom(m).group:m==='momo'?'momo':m==='cash'?'cash':(m==='card'||m==='pos')?'pos':(m==='debt'||m==='loan')?'loan':'bank';
 const myName = ()=> S.settings.name || 'This business';
 const loan = id=> S.loans.find(l=>l.id===id);
 const loanNo = l=> 'L-'+String(l.no).padStart(4,'0');
@@ -1057,11 +1085,11 @@ function loanFormModal(kind){
   if(kind==='customer'){
     body='<h2>Add a customer debt</h2><div class="row"><div style="flex:2;min-width:200px"><label>Customer</label><input id="lfName" list="partyList" style="width:100%" placeholder="Name (new or existing)"></div><div style="flex:1;min-width:140px"><label>Phone</label><input id="lfPhone" style="width:100%"></div></div>'+
       '<div class="row" style="margin-top:8px"><div><label>Amount (RWF)</label><input id="lfAmt" type="number" min="0" style="width:150px"></div><div><label>Date</label><input id="lfDate" type="date" value="'+t+'"></div><div><label>Repay by (optional)</label><input id="lfDue" type="date"></div></div>'+
-      '<div class="row" style="margin-top:8px"><div style="flex:2;min-width:200px"><label>What is it for?</label><input id="lfFor" style="width:100%" placeholder="Meals, drinks, cash advance…"></div><div><label>Money handed over now?</label><select id="lfMeth"><option value="none">No — on credit</option><option value="momo">Yes — Mobile Money</option><option value="cash">Yes — Cash / Bank</option></select></div></div>';
+      '<div class="row" style="margin-top:8px"><div style="flex:2;min-width:200px"><label>What is it for?</label><input id="lfFor" style="width:100%" placeholder="Meals, drinks, cash advance…"></div><div><label>Money handed over now?</label><select id="lfMeth"><option value="none">No — on credit</option>'+pmOpts(['momo','cash'],'','Yes — ')+'</select></div></div>';
   } else {
     const lab=kind==='inter'?['We sent money to another company','We received money from another company','Other company']:['We lent money to someone','We borrowed money from someone','Other person / organisation'];
     body='<h2>'+(kind==='inter'?'Inter-company transfer':'Add a loan')+'</h2><div class="row"><div style="flex:1;min-width:220px"><label>Direction</label><select id="lfDir"><option value="lent">'+lab[0]+'</option><option value="borrowed">'+lab[1]+'</option></select></div><div style="flex:1;min-width:200px"><label>'+lab[2]+'</label><input id="lfName" list="partyList" style="width:100%"></div></div>'+
-      '<div class="row" style="margin-top:8px"><div><label>Amount (RWF)</label><input id="lfAmt" type="number" min="0" style="width:150px"></div><div><label>Date</label><input id="lfDate" type="date" value="'+t+'"></div><div><label>Repay by (optional)</label><input id="lfDue" type="date"></div><div><label>Paid by</label><select id="lfMeth"><option value="momo">Mobile Money</option><option value="cash">Cash / Bank</option><option value="cheque">Cheque</option></select></div></div>'+
+      '<div class="row" style="margin-top:8px"><div><label>Amount (RWF)</label><input id="lfAmt" type="number" min="0" style="width:150px"></div><div><label>Date</label><input id="lfDate" type="date" value="'+t+'"></div><div><label>Repay by (optional)</label><input id="lfDue" type="date"></div><div><label>Paid by</label><select id="lfMeth">'+pmOpts(['momo','cash','cheque'])+'</select></div></div>'+
       '<div style="margin-top:8px"><label>Purpose / note</label><input id="lfFor" style="width:100%" placeholder="Working capital, stock purchase, fuel…"></div>'+
       '<h3>'+(kind==='inter'?'Details of the other company (all required)':'Details of the other party (optional)')+'</h3><div class="row"><div><label>TIN</label><input id="lfTin" style="width:150px"></div><div style="flex:1;min-width:200px"><label>Address</label><input id="lfAddr" style="width:100%"></div></div><div class="row" style="margin-top:8px"><div><label>Tel</label><input id="lfTel" style="width:150px"></div><div style="flex:1;min-width:200px"><label>Email</label><input id="lfMail" style="width:100%"></div></div><div style="margin-top:8px"><label>Contact person name(s)</label><input id="lfContact" style="width:100%" placeholder="Manager / director / accountant"></div>';
   }
@@ -1118,7 +1146,7 @@ function loanDeleteGo(id){
 }
 function repayEditModal(id,rid){
   const l=loan(id), r=l&&l.repayments.find(x=>x.id===rid); if(!r) return; const max=loanBal(l)+r.amount;
-  modal('<h2>Edit payment '+repNo(r)+' — '+loanNo(l)+'</h2><div class="row"><div><label>Amount paid</label><input id="reAmt" type="number" min="1" value="'+r.amount+'" style="width:160px"></div><div><label>Date</label><input id="reDate" type="date" value="'+r.date+'"></div><div><label>Cashier</label><input id="reBy" value="'+esc(r.by||'')+'" style="width:140px"></div><div><label>Method</label><select id="reMeth">'+[...new Set(['momo','cash','cheque',r.method])].map(m=>'<option value="'+m+'"'+(r.method===m?' selected':'')+'>'+esc(PM[m]||m)+'</option>').join('')+'</select></div></div>'+
+  modal('<h2>Edit payment '+repNo(r)+' — '+loanNo(l)+'</h2><div class="row"><div><label>Amount paid</label><input id="reAmt" type="number" min="1" value="'+r.amount+'" style="width:160px"></div><div><label>Date</label><input id="reDate" type="date" value="'+r.date+'"></div><div><label>Cashier</label><input id="reBy" value="'+esc(r.by||'')+'" style="width:140px"></div><div><label>Method</label><select id="reMeth">'+pmOpts([...new Set(['momo','cash','cheque',r.method])],r.method)+'</select></div></div>'+
     '<div class="row" style="margin-top:8px"><div style="flex:1"><label>Note</label><input id="reNote" value="'+esc(r.note||'')+'" style="width:100%"></div></div><p class="muted">At most '+fmt(max)+' (the balance plus this payment).</p>'+
     '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="repayEditSave" data-id="'+id+'" data-r="'+rid+'">Save changes</button></div>');
 }
@@ -1138,7 +1166,7 @@ function loanOpenModal(id){
 function repayModal(id){
   const l=loan(id); if(!l) return; const bal=loanBal(l);
   modal('<h2>Repayment — '+loanNo(l)+'</h2><div class="tot"><span>'+esc(l.from)+' → '+esc(l.to)+'</span><span></span><span>Original amount</span><span>'+fmt(l.amount)+'</span><span>Repaid so far</span><span>'+fmt(loanPaid(l))+'</span><span class="big">Balance</span><span class="big">'+fmt(bal)+'</span></div>'+
-    '<div class="row" style="margin-top:12px"><div><label>Amount paid now</label><input id="rpAmt" type="number" min="0" value="'+bal+'" style="width:160px"></div><div><label>Date</label><input id="rpDate" type="date" value="'+today()+'"></div><div><label>Cashier</label><input id="rpBy" value="'+esc(cashierDefault())+'" placeholder="Name" style="width:140px"></div><div><label>Method</label><select id="rpMeth"><option value="momo">Mobile Money</option><option value="cash">Cash / Bank</option><option value="cheque">Cheque</option></select></div></div>'+
+    '<div class="row" style="margin-top:12px"><div><label>Amount paid now</label><input id="rpAmt" type="number" min="0" value="'+bal+'" style="width:160px"></div><div><label>Date</label><input id="rpDate" type="date" value="'+today()+'"></div><div><label>Cashier</label><input id="rpBy" value="'+esc(cashierDefault())+'" placeholder="Name" style="width:140px"></div><div><label>Method</label><select id="rpMeth">'+pmOpts(['momo','cash','cheque'])+'</select></div></div>'+
     '<div class="row" style="margin-top:8px"><div style="flex:1"><label>Note</label><input id="rpNote" style="width:100%" placeholder="Reference, who paid…"></div></div><p class="muted">Pay part now (partial) or the whole balance. The rest stays as the balance.</p>'+
     '<div class="acts"><button data-act="closeModal">Cancel</button><button data-act="rpFull" data-id="'+id+'">Pay full balance</button><button class="primary" data-act="saveRepay" data-id="'+id+'">Save & show receipt</button></div>');
 }
@@ -1164,7 +1192,7 @@ function viewExpenses(){
     '<div class="tabs">'+[['all','All'],['expense','Expenses'],['drawing','Owner drawing'],['contribution','Owner contribution']].map(([k,n])=>'<button data-act="expTab" data-id="'+k+'" class="'+(expTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
   const row=e=>'<tr><td>'+fd(e.date)+'</td><td>'+esc(e.desc)+(e.items&&e.items.length>1?' <span class="muted" style="font-size:12px">('+e.items.length+' items)</span>':'')+(e.category&&e.type==='expense'?'<br><span class="muted" style="font-size:12px">'+esc(e.category)+'</span>':'')+'</td><td>'+esc(PM[e.method]||e.method)+(e.ref?'<br><span class="muted" style="font-size:12px">'+esc(e.ref)+'</span>':'')+'</td><td class="num" style="color:'+(expIn(e)?'var(--green)':'inherit')+'">'+(expIn(e)?'+':'')+fmt(e.amount)+'</td><td style="white-space:nowrap"><button class="sm" data-act="expReceipt" data-id="'+e.id+'" title="Receipt / voucher">🧾 Receipt</button> <button class="sm" data-act="editExp" data-id="'+e.id+'">✎</button> <button class="sm danger" data-act="delExp" data-id="'+e.id+'">✕</button></td></tr>';
   if(expTab==='drawing'||expTab==='contribution'){
-    ['momo','bank','cheque','cash'].forEach(m=>{ const rs=list.filter(e=>e.method===m); if(!rs.length&&m==='cash') return;
+    ['momo','bank','cheque','cash'].concat(pmCustomIds()).forEach(m=>{ const rs=list.filter(e=>e.method===m); if(!rs.length&&(m==='cash'||pmCustom(m))) return;
       h+='<div class="panel" style="margin-bottom:12px"><h3 style="margin-top:0">'+PM[m]+' <span class="muted" style="font-weight:400">— '+fmt(rs.reduce((s,e)=>s+e.amount,0))+'</span></h3><table><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th class="num">Amount</th><th></th></tr></thead><tbody>'+(rs.map(row).join('')||'<tr><td colspan="5" class="muted">Nothing.</td></tr>')+'</tbody></table></div>'; });
   } else {
     h+='<div class="panel"><table><thead><tr>'+['Date','Description','Method','Amount',''].map((c,i)=>'<th'+(i===3?' class="num"':'')+'>'+c+'</th>').join('')+'</tr></thead><tbody>'+(list.map(e=>row(e).replace('<td>'+fd(e.date)+'</td>','<td>'+fd(e.date)+'<br><span class="muted" style="font-size:12px">'+EXP_TYPES[e.type]+'</span></td>')).join('')||'<tr><td colspan="5" class="empty">No entries in this period.</td></tr>')+'</tbody></table></div>';
@@ -1212,7 +1240,7 @@ document.addEventListener('input',e=>{ if(e.target.matches&&e.target.matches('.e
 document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-act=exItemDel]'); if(!b) return; const row=b.closest('.exi'), box=document.getElementById('exItems'); if(box&&box.querySelectorAll('.exi').length>1) row.remove(); else row.querySelectorAll('input').forEach(i=>{ i.value=''; }); exItemsSync(); });
 function expModal(type,id){
   const e=id?S.expenses.find(x=>x.id===id):null; type=e?e.type:type;
-  const meths=type==='expense'?['momo','bank','cheque','cash','debt']:['momo','bank','cheque','cash'];
+  const meths=(type==='expense'?['momo','bank','cheque','cash'].concat(pmCustomIds(),['debt']):['momo','bank','cheque','cash'].concat(pmCustomIds()));
   modal('<h2>'+(e?'Edit ':'New ')+EXP_TYPES[type].toLowerCase()+'</h2><div class="row"><div><label>Date</label><input id="exDate" type="date" value="'+(e?e.date:today())+'"></div><div><label>Amount (RWF)</label><input id="exAmt" type="number" min="0" value="'+(e?e.amount:'')+'" style="width:150px"></div><div><label>Method</label><select id="exMeth">'+meths.map(m=>'<option value="'+m+'" '+(e&&e.method===m?'selected':'')+'>'+(m==='debt'?'Debt / Loan (bought on credit)':PM[m])+'</option>').join('')+'</select></div></div>'+
     (type==='expense'?exItemsBlock(e):'')+
     (type==='expense'?'<div class="row" style="margin-top:8px"><div style="flex:1;min-width:200px"><label>Category</label><input id="exCat" list="expCats" style="width:100%" value="'+esc(e?e.category:'')+'"></div></div><datalist id="expCats">'+EXP_CATS.map(c=>'<option value="'+c+'">').join('')+'</datalist>':'')+
@@ -1347,7 +1375,7 @@ function drillBuild(c){
   if(k==='ro') return ['Closed orders',drillOrders(ords)];
   if(k==='rovat') return ['Orders with VAT',drillOrders(ords.filter(o=>totals(o).vat>0),'VAT',o=>totals(o).vat)];
   if(k==='rodisc') return ['Orders with a discount',drillOrders(ords.filter(o=>totals(o).disc>0),'Discount',o=>totals(o).disc)];
-  if(k==='pay'){ const mm=p=>(p.method==='card'?'cash':p.method)===v; return ['Paid by '+({cash:'Cash / Bank',momo:'Mobile Money',debt:'On credit (Debt / Loan)',room:'Charged to guest room'})[v],drillOrders(ords.filter(o=>o.payments.some(mm)),'Amount',o=>o.payments.filter(mm).reduce((a,p)=>a+p.amount,0))]; }
+  if(k==='pay'){ const mm=p=>(p.method==='card'?'cash':p.method)===v; return ['Paid by '+(({debt:'On credit (Debt / Loan)',room:'Charged to guest room'})[v]||PM[v]),drillOrders(ords.filter(o=>o.payments.some(mm)),'Amount',o=>o.payments.filter(mm).reduce((a,p)=>a+p.amount,0))]; }
   if(k==='area') return ['Dining area: '+v,drillOrders(ords.filter(o=>{ const t0=o.tableId&&table(o.tableId); return (t0?(room(t0.roomId)||{name:'—'}).name:'Takeaway')===v; }))];
   if(k==='waiter') return ['Waiter: '+v,drillOrders(ords.filter(o=>((waiter(o.waiterId)||{}).name||'—')===v))];
   if(k==='item') return ['Sold: '+v,drillOrders(ords.filter(o=>liveLines(o).some(l=>l.name===v)),'Qty × price',o=>liveLines(o).filter(l=>l.name===v).reduce((a,l)=>a+l.qty*l.price,0))];
@@ -1450,7 +1478,7 @@ function saveCharge(id,cid){
 function editPayModal(id,pid){
   const s=stay(id), p=s&&s.payments.find(x=>x.id===pid); if(!p) return;
   if(p.loanId){ toast('This payment was put on credit — delete it and record it again to change it'); return; }
-  modal('<h2>Edit payment</h2><div class="row">'+(p.fx?'<div><label>Amount received ('+esc(p.fx.cur)+')</label><input id="epFxAmt" type="number" step="any" min="0" value="'+p.fx.amt+'" style="width:130px"></div><div><label>Rate (RWF for 1 '+esc(p.fx.cur)+')</label><input id="epFxRate" type="number" step="any" min="0" value="'+p.fx.rate+'" style="width:120px"></div>':'<div><label>Amount (RWF)</label><input id="epAmt" type="number" min="0" value="'+p.amount+'" style="width:150px"></div>')+'<div><label>Method</label><select id="epMeth">'+['momo','cash','bank','card'].map(m=>'<option value="'+m+'" '+(p.method===m?'selected':'')+'>'+METH[m]+'</option>').join('')+'</select></div><div style="flex:1"><label>Note</label><input id="epNote" value="'+esc(p.note||'')+'" style="width:100%"></div></div>'+
+  modal('<h2>Edit payment</h2><div class="row">'+(p.fx?'<div><label>Amount received ('+esc(p.fx.cur)+')</label><input id="epFxAmt" type="number" step="any" min="0" value="'+p.fx.amt+'" style="width:130px"></div><div><label>Rate (RWF for 1 '+esc(p.fx.cur)+')</label><input id="epFxRate" type="number" step="any" min="0" value="'+p.fx.rate+'" style="width:120px"></div>':'<div><label>Amount (RWF)</label><input id="epAmt" type="number" min="0" value="'+p.amount+'" style="width:150px"></div>')+'<div><label>Method</label><select id="epMeth">'+['momo','cash','bank','card'].concat(pmCustomIds()).map(m=>'<option value="'+m+'" '+(p.method===m?'selected':'')+'>'+esc(METH[m])+'</option>').join('')+'</select></div><div style="flex:1"><label>Note</label><input id="epNote" value="'+esc(p.note||'')+'" style="width:100%"></div></div>'+
     '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="savePay" data-id="'+id+'" data-p="'+pid+'">Save</button></div>');
 }
 function savePay(id,pid){
@@ -2096,7 +2124,7 @@ function custPayModal(name){
   const open=custOpen(name); if(!open.length){ toast(name+' owes nothing'); return; }
   const total=open.reduce((s,l)=>s+loanBal(l),0);
   modal('<h2>Payment from '+esc(name)+'</h2><div class="tot"><span>Total owed now</span><b>'+fmt(total)+' RWF</b><span>Open debts</span><span>'+open.length+'</span></div>'+
-    '<div class="row" style="margin-top:12px"><div><label>Amount he pays now (RWF)</label><input id="cpAmt" type="number" min="0" style="width:170px" placeholder="0"></div><div><label>Date</label><input id="cpDate" type="date" value="'+today()+'"></div><div><label>Cashier</label><input id="cpBy" value="'+esc(cashierDefault())+'" placeholder="Name" style="width:140px"></div><div><label>Method</label><select id="cpMeth"><option value="momo">Mobile Money</option><option value="cash">Cash / Bank</option><option value="cheque">Cheque</option></select></div><button data-act="cpAll" data-name="'+esc(name)+'" style="align-self:end">Pay everything</button></div>'+
+    '<div class="row" style="margin-top:12px"><div><label>Amount he pays now (RWF)</label><input id="cpAmt" type="number" min="0" style="width:170px" placeholder="0"></div><div><label>Date</label><input id="cpDate" type="date" value="'+today()+'"></div><div><label>Cashier</label><input id="cpBy" value="'+esc(cashierDefault())+'" placeholder="Name" style="width:140px"></div><div><label>Method</label><select id="cpMeth">'+pmOpts(['momo','cash','cheque'])+'</select></div><button data-act="cpAll" data-name="'+esc(name)+'" style="align-self:end">Pay everything</button></div>'+
     '<div class="row" style="margin-top:8px"><div style="flex:1"><label>Note</label><input id="cpNote" style="width:100%" placeholder="Reference, who paid…"></div></div>'+
     '<h3 style="margin-bottom:4px">How it is shared — oldest debt first (FIFO)</h3><div style="overflow-x:auto"><table><thead><tr><th>No.</th><th>Date</th><th>For</th><th class="num">Balance</th><th class="num">Paid now</th><th class="num">Left</th><th></th></tr></thead><tbody id="cpRows" data-name="'+esc(name)+'">'+cpTable(name,0)+'</tbody></table></div>'+
     '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="cpSave" data-name="'+esc(name)+'">Save & show receipt</button></div>');
@@ -2164,7 +2192,7 @@ const myTabs = ()=>{ const u=curUser(); const t=(u&&!u.manager)?wTabs(u):[]; ret
 const hasTab = k=> isMgr()||myTabs().includes(k);
 /* A waiter may change EVERYTHING inside a tab the manager gave him (record, edit, void, delete). Only the Setup
    screens (menu, rooms, tables, waiters, PINs, currencies, data export/reset) stay with the manager. */
-const SETUP_ONLY=['resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','delCompany','addCompany','addCat','delCat','addGuestRoom','addGuestRooms','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','recvStock','importJson','downloadApp'];
+const SETUP_ONLY=['resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','delCompany','addCompany','addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','recvStock','importJson','downloadApp'];
 function tabHere(){
   if(view==='front'||view==='stay') return 'front';
   if(view==='floor'||view==='order') return 'floor';
@@ -2296,8 +2324,12 @@ function flushRender(){
 function removedFromBusiness(){ toast('You were removed from this business'); signOutNow(true); }
 
 /* ---------- roles ---------- */
+Object.assign(ACT,{
+  pmAdd:()=>{ S.settings.payMethods=pmCustoms().slice(); let n=S.settings.payMethods.length+1, nm; do{ nm='New method '+n++; }while(S.settings.payMethods.some(x=>x.name===nm)); S.settings.payMethods.push({id:'pm_'+uid().slice(0,6),name:nm,group:'bank'}); save(); render(); const i=[...document.querySelectorAll('[data-pmc][data-f=name]')].pop(); if(i){ i.focus(); i.select(); } },
+  pmDel:d=>{ const c=pmCustom(d.id); if(!c) return; if(pmUsed(c.id)){ toast('“'+c.name+'” is already used in records — rename it instead of deleting'); return; } if(!confirm('Delete the payment method “'+c.name+'”?')) return; S.settings.payMethods=pmCustoms().filter(x=>x.id!==c.id); save(); render(); }
+});
 const MGR_ONLY=['reopenOrder','removeOrder','drillDo','voidCharge','editCharge','saveCharge','editPay','savePay','delPay','editGuest','saveGuest','deleteStay','restoreStay','undoCheckOut','cancelStay','loanVoid','repayDel','loanEdit','loanEditSave','loanDelete','repayEdit','repayEditSave','drillRepayEdit','delExp','editExp','delCompany','addCompany','resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','addLoan','saveLoan','repayModal','saveRepay','extend','doExtend','roomChange','doRoomChange',
-  'addCat','delCat','addGuestRoom','addGuestRooms','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','custPay','cpSave','cpAll','recvStock','drillEditDaily','drillEditExp','dailyDel','dailyEdit','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
+  'addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','custPay','cpSave','cpAll','recvStock','drillEditDaily','drillEditExp','dailyDel','dailyEdit','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
 function applyRoleGuards(){
   MGR_ONLY.forEach(n=>{ if(!ACT[n]||ACT[n].__guard) return; const f=ACT[n]; const g=function(d){ if(!(isMgr() || (!SETUP_ONLY.includes(n) && canEditTab()))){ toast('Only the manager can do this'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
   ['addExp'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ if(!canEditTab()&&d.t&&d.t!=='expense'){ toast('Only the manager can record owner drawings or contributions'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
