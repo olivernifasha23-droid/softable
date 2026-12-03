@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-02.42">
+<meta name="sb-build" content="havigo-2026-12-03.43">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#1f4d3d">
@@ -1756,18 +1756,12 @@ Object.assign(ACT,{
 
 /* ================= Kitchen, Bar & Rooms: the manager types the daily takings ================= */
 const daily = ()=> S.daily || (S.daily=[]);
-let dtSeenDay=today(), kTab='daily', dailyDate=today(), dtDraft=null, dtSaved=null, dtLock=false, dtFresh=false, dtShift=1, dtSeenKey='';   // dtFresh: after a save the form comes back blank, ready for the next entry
+let dtSeenDay=today(), kTab='daily', dailyDate=today(), dtDraft=null, dtSaved=null, dtLock=false, dtFresh=false;   // dtFresh: after a save the form comes back blank, ready for the next entry
 const dtByName = ()=>{ const u=curUser(); return u?u.name:(gv('dtBy')||'').trim(); };
 const dtWhen = ts=> new Date(ts).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 const dtBadge = x=> x.by?'<br><span class="muted" style="font-size:12px">Saved by <b>'+esc(x.by)+'</b>'+(x.at?' · '+dtWhen(x.at):'')+'</span>'+(x.editedBy?'<br><span class="muted" style="font-size:12px">✎ changed by '+esc(x.editedBy)+(x.editedAt?' · '+dtWhen(x.editedAt):'')+'</span>':''):'<br><span class="muted" style="font-size:12px">Saved by —</span>';
 const dtNum = id=> Math.max(0,Math.round(Number(gv(id))||0));
-/* Waiters work in shifts: every shift of a day is its own entry (Shift 1, Shift 2 …). The day = the sum of its shifts.
-   A waiter closes his shift ("hand over"); his colleague starts the next shift of the same day — or of an earlier day that was left open. */
-const dtShiftOf = x=> x.shift||1;
-const dtDay = d=> daily().filter(e=>e.date===d).sort((a,b)=>dtShiftOf(a)-dtShiftOf(b));
-const dtOf = (d,sh)=> daily().find(e=>e.date===d&&dtShiftOf(e)===(sh==null?dtShift:sh));
-const dtNextShift = d=> dtDay(d).reduce((m,e)=>Math.max(m,dtShiftOf(e)),0)+1;
-function dtPickShift(d){ const a=dtDay(d); if(!a.length) return 1; const last=a[a.length-1], me=(curUser()||{}).name||''; return (!last.closed&&(!me||!last.by||last.by===me))?dtShiftOf(last):dtNextShift(d); }
+const dtOf = d=> daily().find(e=>e.date===d);
 const dtGrand = e=> (e.bar||0)+(e.kitchen||0)+(e.rooms||0);
 const dtLoanSum = e=> (e.loans&&e.loans.length)?e.loans.reduce((a,r)=>a+(r.amount||0),0):(e.loan||0);
 const dtPaid = e=> (e.momo||0)+(e.cash||0)+(e.bank||0)+(e.pos||0)+dtLoanSum(e);
@@ -1783,8 +1777,8 @@ function dailyFormHtml(){
   const eNow=Object.assign({},e,{loans:rows}), list=daily().filter(x=>dtMgr()||x.date>=addDays(today(),-2)).sort((a,b)=>a.date<b.date?1:-1).slice(0,62);
   const T=k=>list.reduce((a,x)=>a+(x[k]||0),0), TL=list.reduce((a,x)=>a+dtLoanSum(x),0);
   return '<div class="panel" style="max-width:760px">'+(dtSaved?'<div style="background:#e3f4ea;border:1px solid '+PL_GREEN+';border-radius:8px;padding:10px 12px;margin-bottom:10px"><b style="color:'+PL_GREEN+'">✓ Saved for '+fdl(dtSaved.date)+'</b> — sales '+fmt(dtSaved.grand)+' RWF are now in the Reports. <button class="sm primary" data-act="dailyToReports" data-date="'+dtSaved.date+'">📊 See it in Reports</button></div>':'')+'<h3 style="margin-top:0">Daily takings — type what was taken in the day</h3>'+
-    '<div class="row"><div><label>Date</label><input id="dtDate" type="date" value="'+dailyDate+'" max="'+addDays(today(),1)+'"></div><div class="muted" style="align-self:end;padding-bottom:8px">'+(blocked&&dtSaved?'Form cleared — choose a date for the next entry.':blocked&&dtSaved?'Form cleared — choose a date for the next entry.':blocked?'<b style="color:'+PL_RED+'">⚠ This date is already recorded (saved'+(real.by?' by '+esc(real.by):'')+'). Choose another date'+(isMgr()?', or press Edit in the list below to change it':'')+'.</b>':dtLock?'<b style="color:'+PL_RED+'">🔒 Closed — saved'+(saved.by?' by '+esc(saved.by):'')+'. Only the manager can change it.</b>':saved?(dtDraft&&dtDraft.fromDate!==dailyDate?'<b style="color:'+PL_RED+'">⚠ This shift already has an entry — saving will replace it with what you typed.</b>':'✎ You are editing Shift '+dtShift+'.'):(dtDay(dailyDate).length?'New shift (Shift '+dtShift+') — type only what was taken in YOUR shift.':'New entry for this date.'))+'</div></div>'+
-    dtShiftPanel()+(curUser()?'<div class="muted" style="margin-top:6px">Saved by: <b>'+esc(curUser().name)+'</b> — recorded automatically from the PIN used to unlock this device.</div>':(dtLock?'':'<div class="row"><div><label>Saved by (type your name)</label><input id="dtBy" class="dtin" value="'+esc((dtDraft&&dtDraft.by!=null?dtDraft.by:((saved&&saved.by)||'')))+'" placeholder="Name of the person typing" style="width:260px"></div></div>'))+'<h4 style="margin:14px 0 4px">Sales</h4><div class="row">'+inp('dtBar','bar','Amount from Bar')+inp('dtKit','kitchen','Amount from Kitchen')+inp('dtRoom','rooms','Amount from Rooms')+'</div>'+
+    '<div class="row"><div><label>Date</label><input id="dtDate" type="date" value="'+dailyDate+'" max="'+addDays(today(),1)+'"></div><div class="muted" style="align-self:end;padding-bottom:8px">'+(blocked&&dtSaved?'Form cleared — choose a date for the next entry.':blocked&&dtSaved?'Form cleared — choose a date for the next entry.':blocked?'<b style="color:'+PL_RED+'">⚠ This date is already recorded (saved'+(real.by?' by '+esc(real.by):'')+'). Choose another date'+(isMgr()?', or press Edit in the list below to change it':'')+'.</b>':dtLock?'<b style="color:'+PL_RED+'">🔒 Closed — saved'+(saved.by?' by '+esc(saved.by):'')+'. Only the manager can change it.</b>':saved?(dtDraft&&dtDraft.fromDate!==dailyDate?'<b style="color:'+PL_RED+'">⚠ This date already has an entry — saving will replace it with what you typed.</b>':'✎ This date already has an entry — you are editing it.'):'New entry for this date.')+'</div></div>'+
+    (curUser()?'<div class="muted" style="margin-top:6px">Saved by: <b>'+esc(curUser().name)+'</b> — recorded automatically from the PIN used to unlock this device.</div>':(dtLock?'':'<div class="row"><div><label>Saved by (type your name)</label><input id="dtBy" class="dtin" value="'+esc((dtDraft&&dtDraft.by!=null?dtDraft.by:((saved&&saved.by)||'')))+'" placeholder="Name of the person typing" style="width:260px"></div></div>'))+'<h4 style="margin:14px 0 4px">Sales</h4><div class="row">'+inp('dtBar','bar','Amount from Bar')+inp('dtKit','kitchen','Amount from Kitchen')+inp('dtRoom','rooms','Amount from Rooms')+'</div>'+
     '<div class="row" style="margin-top:8px;justify-content:space-between;border-top:2px solid var(--ink);padding-top:6px"><b>GRAND TOTAL (sales)</b><b id="dtGrand" style="font-size:20px">'+fmt(dtGrand(e))+'</b></div>'+
     '<h4 style="margin:14px 0 4px">How it was received</h4><div class="row">'+inp('dtMomo','momo','Amount in Mobile Money')+inp('dtCash','cash','Amount in Cash')+inp('dtPos','pos','Amount in POS (card)')+inp('dtBank','bank','Amount in Cheque / Bank')+'</div>'+
     '<h4 style="margin:14px 0 4px;color:'+PL_RED+'">Loan — who owes it</h4><div id="dtRows">'+rows.map(dtRowHtml).join('')+'</div>'+
@@ -1794,40 +1788,21 @@ function dailyFormHtml(){
     '<div class="row" style="margin-top:8px;justify-content:space-between;border-top:2px solid var(--ink);padding-top:6px"><b>TOTAL (received + on loan)</b><b id="dtTotal" style="font-size:20px">'+fmt(dtPaid(eNow))+'</b></div>'+
     '<div id="dtDiff" style="margin-top:6px">'+dtDiffHtml(dtGrand(e),dtPaid(eNow))+'</div>'+
     '<div style="margin-top:10px"><label>Note (optional)</label><input id="dtNote" value="'+esc(e.note||'')+'" style="width:100%"'+(dtLock?' readonly':'')+' placeholder="e.g. wedding party in the hall"></div>'+
-    '<div class="acts" style="justify-content:flex-start;flex-wrap:wrap">'+(dtLock||blocked?'':'<button class="primary" data-act="dailySave">'+(saved?'Save changes':'Save shift')+'</button><button data-act="dailyClose" title="Saves this shift and hands over to the next waiter">🔚 Close my shift &amp; hand over</button>')+(saved&&dtMgr()?'<button class="danger" data-act="dailyDel" data-id="'+saved.id+'">✕ Delete this day</button>':'')+(dtLock?'':'<button data-act="dailyClear">Clear</button>')+'</div>'+
+    '<div class="acts" style="justify-content:flex-start;flex-wrap:wrap">'+(dtLock||blocked?'':'<button class="primary" data-act="dailySave">'+(saved?'Save changes':'Save this day')+'</button>')+(saved&&dtMgr()?'<button class="danger" data-act="dailyDel" data-id="'+saved.id+'">✕ Delete this day</button>':'')+(dtLock?'':'<button data-act="dailyClear">Clear</button>')+'</div>'+
     '<p class="muted" style="font-size:12.5px;margin:6px 0 0">These amounts are added to the Reports (revenue, cash book, profit &amp; loss) together with any orders recorded in HaviGo. If a sale was already recorded as an order, do not type it here again.</p></div>'+
     '<h3>Entries already recorded</h3><div class="panel" style="overflow-x:auto"><table><thead><tr><th>Date</th><th class="num">Bar</th><th class="num">Kitchen</th><th class="num">Rooms</th><th class="num">Grand total</th><th class="num">Momo</th><th class="num">Cash</th><th class="num">POS</th><th class="num">Cheque/Bank</th><th class="num">Loan</th><th class="num">Total</th><th></th></tr></thead><tbody>'+
-    (list.map(x=>'<tr><td>'+fdl(x.date)+'<br><b>Shift '+dtShiftOf(x)+'</b> '+(x.closed?'<span class="muted">✓ closed'+(x.closedBy?' by '+esc(x.closedBy):'')+'</span>':'<span style="color:'+PL_RED+'">● open</span>')+dtBadge(x)+(x.note?'<br><span class="muted" style="font-size:12px">'+esc(x.note)+'</span>':'')+'</td><td class="num">'+fmt(x.bar||0)+'</td><td class="num">'+fmt(x.kitchen||0)+'</td><td class="num">'+fmt(x.rooms||0)+'</td><td class="num"><b>'+fmt(dtGrand(x))+'</b></td><td class="num">'+fmt(x.momo||0)+'</td><td class="num">'+fmt(x.cash||0)+'</td><td class="num">'+fmt(x.pos||0)+'</td><td class="num">'+fmt(x.bank||0)+'</td><td class="num">'+fmt(dtLoanSum(x))+(dtLoanLabel(x)?'<br><span class="muted" style="font-size:12px">'+dtLoanLabel(x)+'</span>':'')+'</td><td class="num"><b>'+fmt(dtPaid(x))+'</b></td><td style="white-space:nowrap">'+(dtMgr()?'<button class="sm" data-act="dailyEdit" data-id="'+x.id+'" data-date="'+x.date+'">✎ Edit</button> <button class="sm danger" data-act="dailyDel" data-id="'+x.id+'">✕ Delete</button>':'<span class="muted" title="Closed — only the manager can change it">🔒 Closed</span>')+'</td></tr>').join('')||'<tr><td colspan="12" class="muted">Nothing typed yet.</td></tr>')+
+    (list.map(x=>'<tr><td>'+fdl(x.date)+dtBadge(x)+(x.note?'<br><span class="muted" style="font-size:12px">'+esc(x.note)+'</span>':'')+'</td><td class="num">'+fmt(x.bar||0)+'</td><td class="num">'+fmt(x.kitchen||0)+'</td><td class="num">'+fmt(x.rooms||0)+'</td><td class="num"><b>'+fmt(dtGrand(x))+'</b></td><td class="num">'+fmt(x.momo||0)+'</td><td class="num">'+fmt(x.cash||0)+'</td><td class="num">'+fmt(x.pos||0)+'</td><td class="num">'+fmt(x.bank||0)+'</td><td class="num">'+fmt(dtLoanSum(x))+(dtLoanLabel(x)?'<br><span class="muted" style="font-size:12px">'+dtLoanLabel(x)+'</span>':'')+'</td><td class="num"><b>'+fmt(dtPaid(x))+'</b></td><td style="white-space:nowrap">'+(dtMgr()?'<button class="sm" data-act="dailyEdit" data-date="'+x.date+'">✎ Edit</button> <button class="sm danger" data-act="dailyDel" data-id="'+x.id+'">✕ Delete</button>':'<span class="muted" title="Closed — only the manager can change it">🔒 Closed</span>')+'</td></tr>').join('')||'<tr><td colspan="12" class="muted">Nothing typed yet.</td></tr>')+
     (list.length?'<tr style="border-top:2px solid var(--ink)"><td><b>Total ('+list.length+' day(s))</b></td><td class="num"><b>'+fmt(T('bar'))+'</b></td><td class="num"><b>'+fmt(T('kitchen'))+'</b></td><td class="num"><b>'+fmt(T('rooms'))+'</b></td><td class="num"><b>'+fmt(T('bar')+T('kitchen')+T('rooms'))+'</b></td><td class="num"><b>'+fmt(T('momo'))+'</b></td><td class="num"><b>'+fmt(T('cash'))+'</b></td><td class="num"><b>'+fmt(T('pos'))+'</b></td><td class="num"><b>'+fmt(T('bank'))+'</b></td><td class="num"><b>'+fmt(TL)+'</b></td><td class="num"><b>'+fmt(T('momo')+T('cash')+T('pos')+T('bank')+TL)+'</b></td><td></td></tr>':'')+'</tbody></table></div>';
 }
 const dailyFormHtml0=dailyFormHtml;
 dailyFormHtml=function(){
   if(dtSeenDay!==today()){ dtSeenDay=today(); dailyDate=today(); dtDraft=null; dtSaved=null; dtFresh=false; }   // a screen left open overnight comes back on TODAY, not on yesterday
-  const key=today()+'|'+((curUser()||{}).id||''); if(dtSeenKey!==key){ dtSeenKey=key; dtShift=dtPickShift(dailyDate); dtDraft=null; }   // a colleague unlocking the device picks up the next shift
-  const h=dailyFormHtml0(); if(!dtLock) return dtOpenBanner()+h;
+  const h=dailyFormHtml0(); if(!dtLock) return h;
   const s=dtOf(dailyDate), i=h.indexOf('<h3>Entries already recorded</h3>');   // a closed day: no figures, just the notice
   return '<div class="panel" style="max-width:760px"><h3 style="margin-top:0">Daily takings — type what was taken in the day</h3><div class="row"><div><label>Date</label><input id="dtDate" type="date" value="'+dailyDate+'" max="'+addDays(today(),1)+'"></div></div>'+
     '<p style="color:'+PL_RED+';margin:12px 0 4px"><b>🔒 This day is closed'+(s&&s.by?' — saved by '+esc(s.by):'')+'.</b></p><p class="muted" style="margin:0 0 4px">Only the manager can change it. To record another day, choose its date above'+(dailyDate<today()?' (today is '+fdl(today())+')':'')+'.</p>'+
     '<div class="acts" style="justify-content:flex-start"><button class="primary" data-act="dtToday">Go to today</button></div></div>'+(i>=0?h.slice(i):'');
 };
-function dtShiftPanel(){
-  const a=dtDay(dailyDate), cur=dtShift, has=a.some(x=>dtShiftOf(x)===cur);
-  let o=a.map(x=>'<option value="'+dtShiftOf(x)+'"'+(dtShiftOf(x)===cur?' selected':'')+'>Shift '+dtShiftOf(x)+' — '+esc(x.by||'—')+(x.closed?' (closed)':' (open)')+'</option>').join('');
-  o+=has?'<option value="new">＋ Start a new shift</option>':'<option value="'+cur+'" selected>Shift '+cur+' — new</option>';
-  let h='<div class="row" style="margin-top:8px"><div><label>Shift</label><select id="dtShiftSel">'+o+'</select></div></div>';
-  if(a.length){
-    const sales=a.reduce((t,x)=>t+dtGrand(x),0), rec=a.reduce((t,x)=>t+dtPaid(x),0);
-    h+='<div style="margin-top:8px;background:#f3efe2;border-radius:8px;padding:8px 10px;font-size:13.5px">'+(has?'':'<b>Handover — you continue from here.</b> Type only the amounts of YOUR shift; the day total adds all the shifts.<br>')+
-      a.map(x=>'Shift '+dtShiftOf(x)+' — <b>'+esc(x.by||'—')+'</b> · '+(x.closed?'closed '+dtWhen(x.closedAt||x.at):'<span style="color:'+PL_RED+'">still open</span>')+' · sales '+fmt(dtGrand(x))+' · received '+fmt(dtPaid(x))).join('<br>')+
-      '<br><b>Day so far: sales '+fmt(sales)+' · received '+fmt(rec)+'</b></div>';
-  }
-  return h;
-}
-function dtOpenBanner(){
-  const t=today(), dates=[...new Set(daily().filter(e=>e.date<t&&e.date>=addDays(t,-3)).map(e=>e.date))].sort().reverse();
-  for(const d of dates){ const a=dtDay(d), last=a[a.length-1]; if(last&&!last.closed&&dailyDate!==d) return '<div style="background:#fff4d6;border:1px solid #e0b100;border-radius:8px;padding:10px 12px;margin-bottom:10px;max-width:760px">⏳ <b>Shift '+dtShiftOf(last)+' of '+fdl(d)+'</b> ('+esc(last.by||'—')+') was not closed. <button class="sm primary" data-act="dtGoDate" data-date="'+d+'">Continue '+fdl(d)+'</button></div>'; }
-  return '';
-}
 function dtDiffHtml(g,p){ if(!g&&!p) return ''; if(g===p) return '<span style="color:'+PL_GREEN+'">✓ Sales and amounts received agree.</span>'; return '<span style="color:'+PL_RED+'">⚠ Difference of '+fmt(Math.abs(g-p))+' — '+(p<g?'less received than sold':'more received than sold')+'. You can still save.</span>'; }
 function dtReadRows(){ return [...document.querySelectorAll('#dtRows .dtl')].map(el=>({id:el.dataset.rid,name:el.querySelector('.dtl-n').value.trim(),amount:Math.max(0,Math.round(Number(el.querySelector('.dtl-a').value)||0)),loanId:el.dataset.loan||''})); }
 function dtRefresh(){ const rows=dtReadRows(), ls=rows.reduce((a,r)=>a+r.amount,0), g=dtNum('dtBar')+dtNum('dtKit')+dtNum('dtRoom'), p=dtNum('dtMomo')+dtNum('dtCash')+dtNum('dtPos')+dtNum('dtBank')+ls; const a=document.getElementById('dtGrand'); if(!a) return; a.textContent=fmt(g); document.getElementById('dtLoanTot').textContent=fmt(ls); document.getElementById('dtTotal').textContent=fmt(p); document.getElementById('dtDiff').innerHTML=dtDiffHtml(g,p); }
@@ -1844,29 +1819,24 @@ function dtApplyLoans(x,rows,date){
     else { if(l) l.void=true; const nl=createDebtFromSale({name:r.name,phone:'',due:'',amount:r.amount,purpose:'Daily takings '+date}); nl.date=date; out.push({id:r.id,name:r.name,amount:r.amount,loanId:nl.id}); } });
   return out;
 }
-function dailySaveGo(closeShift){
+function dailySaveGo(){
   const date=gv('dtDate'); if(!date){ toast('Choose the date'); return; }
-  if(!dtMgr()&&dtOf(date)){ toast('This shift is already recorded — only the manager can change it'); return; }
+  if(!dtMgr()&&dtOf(date)){ toast('This day is already recorded — only the manager can change it'); return; }
   const rows=dtReadRows().filter(r=>r.name||r.amount);
   if(rows.some(r=>r.amount>0&&!r.name)){ toast('Type the name of each person who owes — the loan must be assigned to someone'); return; }
   if(rows.some(r=>r.name&&!r.amount)){ toast('Type the amount for '+rows.find(r=>r.name&&!r.amount).name+' (or remove the row)'); return; }
   const e={bar:dtNum('dtBar'),kitchen:dtNum('dtKit'),rooms:dtNum('dtRoom'),momo:dtNum('dtMomo'),cash:dtNum('dtCash'),pos:dtNum('dtPos'),bank:dtNum('dtBank'),note:gv('dtNote').trim()};
   const ls=rows.reduce((a,r)=>a+r.amount,0);
   if(dtGrand(e)===0&&ls+e.momo+e.cash+e.pos+e.bank===0){ toast('Type at least one amount'); return; }
-  if(dtFresh&&dtOf(date)){ toast('This shift is already recorded — choose another shift'+(dtMgr()?' or press Edit in the list':'')); return; }
+  if(dtFresh&&dtOf(date)){ toast('This date is already recorded — choose another date'+(dtMgr()?' or press Edit in the list':'')); return; }
   const x=dtOf(date), err=dtLoanCheck(x,rows); if(err){ toast(err); return; }
-  const who=dtByName(); if(!who){ toast('Type the name of the person saving this shift'); return; }
+  const who=dtByName(); if(!who){ toast('Type the name of the person saving this day'); return; }
   if(!curUser()) LS.set('havigo.dtby',who);
   const loans=dtApplyLoans(x,rows,date); Object.assign(e,{loans,loan:loans.reduce((a,r)=>a+r.amount,0)});
-  let ent=x;
-  if(x){ Object.assign(x,e); if(!x.by){ x.by=who; x.byId=(curUser()||{}).id||''; x.at=Date.now(); } else if(x.by!==who){ x.editedBy=who; x.editedAt=Date.now(); } }
-  else { ent=Object.assign({id:uid(),date,shift:dtShift,by:who,byId:(curUser()||{}).id||'',at:Date.now()},e); daily().push(ent); }
-  if(closeShift){ ent.closed=true; ent.closedBy=who; ent.closedAt=Date.now(); }
-  dtSaved={date,grand:dtGrand(e),shift:dtShiftOf(ent),closed:!!ent.closed}; dtDraft=null; dtFresh=false; dailyDate=date;
-  dtShift=closeShift?dtNextShift(date):dtShiftOf(ent);
-  const day=dtDay(date), sales=day.reduce((t,y)=>t+dtGrand(y),0), rec=day.reduce((t,y)=>t+dtPaid(y),0);
-  save(); render(); window.scrollTo(0,0);
-  toast(closeShift?'Shift '+dtShiftOf(ent)+' closed — day so far: sales '+fmt(sales)+', received '+fmt(rec)+'. Your colleague continues from here.':'Saved Shift '+dtShiftOf(ent)+' of '+fdl(date));
+  if(x){ Object.assign(x,e); if(!x.by){ x.by=who; x.byId=(curUser()||{}).id||''; x.at=Date.now(); } else if(x.by!==who||dtMgr()){ x.editedBy=who; x.editedAt=Date.now(); } }
+  else daily().push(Object.assign({id:uid(),date,by:who,byId:(curUser()||{}).id||'',at:Date.now()},e));
+  dtSaved={date,grand:dtGrand(e)}; dtDraft=null; dtFresh=true; dailyDate=dtOf(today())?date:today();
+  save(); render(); window.scrollTo(0,0); toast('Saved for '+fdl(date)+' — the form is ready for a new entry');
 }
 function delDailyGo(id){ const x=daily().find(e=>e.id===id); if(!x) return;
   const blocked=(x.loans||[]).find(r=>{ const l=r.loanId&&loan(r.loanId); return l&&!l.void&&l.repayments.length; }); if(blocked){ toast(blocked.name+' already repaid part of this loan — cancel those repayments in Debts & Loans first'); return; }
@@ -1881,17 +1851,16 @@ function drillDailySection(field){
   return '<div class="row" style="margin-bottom:12px"><div class="tabs" style="margin:0"><button data-act="kTab" data-id="daily" class="'+(kTab==='daily'?'on':'')+'">Daily takings</button><button data-act="kTab" data-id="live" class="'+(kTab==='live'?'on':'')+'">Live orders (kitchen &amp; bar)</button></div></div>'+(kTab==='daily'?dailyFormHtml():vk());
 }; }
 Object.assign(ACT,{
-  kTab:d=>{ kTab=d.id; render(); }, dtToday:()=>{ dailyDate=today(); dtSeenDay=today(); dtShift=dtPickShift(today()); dtDraft=null; dtSaved=null; dtFresh=false; render(); window.scrollTo(0,0); }, dailySave:()=>dailySaveGo(), dailyClose:()=>dailySaveGo(true), dtGoDate:d=>{ dailyDate=d.date; dtFresh=false; dtDraft=null; dtSaved=null; dtShift=dtPickShift(d.date); render(); window.scrollTo(0,0); }, dailyDel:d=>delDailyGo(d.id),
+  kTab:d=>{ kTab=d.id; render(); }, dtToday:()=>{ dailyDate=today(); dtSeenDay=today(); dtDraft=null; dtSaved=null; dtFresh=false; render(); window.scrollTo(0,0); }, dailySave:()=>dailySaveGo(), dailyDel:d=>delDailyGo(d.id),
   dailyClear:()=>{ dtFresh=false; dtDraft=null; dtSaved=null; render(); document.querySelectorAll('.dtin').forEach(i=>{ i.value=''; }); const n=document.getElementById('dtNote'); if(n) n.value=''; document.querySelectorAll('#dtRows .dtl').forEach(r=>r.remove()); dtRefresh(); },
   dailyToReports:d=>{ repFrom=repTo=d.date; view='reports'; render(); window.scrollTo(0,0); },
   dtRowAdd:()=>{ dtTake(); dtDraft.loans.push({id:uid(),name:'',amount:0,loanId:''}); render(); const n=[...document.querySelectorAll('#dtRows .dtl-n')].pop(); if(n) n.focus(); },
   dtRowDel:d=>{ dtTake(); dtDraft.loans=dtDraft.loans.filter(r=>r.id!==d.rid); render(); },
-  dailyEdit:d=>{ dtFresh=false; const x=d.id&&daily().find(e=>e.id===d.id); dailyDate=x?x.date:d.date; dtShift=x?dtShiftOf(x):dtPickShift(dailyDate); dtDraft=null; dtSaved=null; render(); window.scrollTo(0,0); },
-  drillEditDaily:d=>{ const x=daily().find(e=>e.id===d.id); if(!x) return; dtFresh=false; closeModal(); dailyDate=x.date; dtShift=dtShiftOf(x); dtDraft=null; dtSaved=null; kTab='daily'; view='kitchen'; render(); window.scrollTo(0,0); }
+  dailyEdit:d=>{ dtFresh=false; dailyDate=d.date; dtDraft=null; dtSaved=null; render(); window.scrollTo(0,0); },
+  drillEditDaily:d=>{ const x=daily().find(e=>e.id===d.id); if(!x) return; dtFresh=false; closeModal(); dailyDate=x.date; dtDraft=null; dtSaved=null; kTab='daily'; view='kitchen'; render(); window.scrollTo(0,0); }
 });
 document.addEventListener('input',e=>{ const t=e.target; if(t.classList&&t.classList.contains('dtin')||t.id==='dtNote'||t.id==='dtBy'){ dtTake(); dtRefresh(); } });
-document.addEventListener('change',e=>{ if(e.target.id==='dtDate'){ if(document.getElementById('dtBar')&&dtDraft) dtTake(); const keep=dtDraft; dtFresh=false; dailyDate=e.target.value||today(); dtShift=dtPickShift(dailyDate); dtDraft=keep; dtSaved=null; render(); }
-  else if(e.target.id==='dtShiftSel'){ const v=e.target.value; dtDraft=null; dtSaved=null; dtFresh=false; dtShift=v==='new'?dtNextShift(dailyDate):Number(v); render(); } });
+document.addEventListener('change',e=>{ if(e.target.id==='dtDate'){ if(document.getElementById('dtBar')&&dtDraft) dtTake(); const keep=dtDraft; dtFresh=false; dailyDate=e.target.value||today(); dtDraft=keep; dtSaved=null; render(); } });
 
 document.addEventListener('change',e=>{ if(e.target.id!=='rptLogo') return; if(!canEditTab()){ toast('Only the manager can change the logo'); return; } const f=e.target.files[0]; if(!f) return; const fr=new FileReader(); fr.onload=()=>{ const im=new Image(); im.onload=()=>{ const k=Math.min(1,320/Math.max(im.width,im.height)), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); S.settings.logo=c.toDataURL('image/png'); save(); (logoBack||reportModal)(); }; im.src=fr.result; }; fr.readAsDataURL(f); });
 Object.assign(ACT,{ rptLogoDel:()=>{ S.settings.logo=''; save(); (logoBack||reportModal)(); } });
@@ -2345,7 +2314,7 @@ function applyRoleGuards(){
 }
 /* ---------- the app owner: view only ---------- */
 const VIEW_OK=['nav','back','backFront','frontTab','kst','kTab','expTab','expMonth','catTab','roomTab','debtTab','debtFilter','debtSearchSet','resFilter','calMove','calToday','repMonth','repToday','repLastMonth','reportModal','rdrill','printReport','repCsv','rpFull','drill','receipt','expReceipt','loanReceipt','repayReceipt','custPayReceipt','drillReceipt','drillLoanReceipt','drillRepayReceipt','drillExpReceipt','drillOpenStay','openStay','openOrder','printIt','printLetter','resLetter','folioPrint','closeModal','acct','signOut','syncNowBtn','setupTab','dailyToReports','checkUpdate','updateNow','updateLater','installApp','recallFind','recallModal','recallOpen','lockBack','dtToday','loanOpen'];
-const VIEW_SKIP_EV=['search','debtSearch','resSearch','repFrom','repTo','dtDate','dtShiftSel','importFile'];
+const VIEW_SKIP_EV=['search','debtSearch','resSearch','repFrom','repTo','dtDate','importFile'];
 function viewerGuards(){
   if(window.__vg) return; window.__vg=1;
   /* 1) every button that is not a "look" button is stopped before it runs */
