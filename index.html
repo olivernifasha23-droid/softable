@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-04.58">
+<meta name="sb-build" content="havigo-2026-12-04.60">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -1949,12 +1949,12 @@ function reportDocHtml(){
   if(full>-1) rows+='<div class="rrow one">'+num[full]+'</div>';
   rows+=deptSec;
   const rc=p.cash<0?PL_RED:'#5a4300', cIn_=p.cIn, cOut_=p.cOut, rw=(k,v,sg,dir,src)=>v?'<tr'+(src?' class="click" data-act="rdrill" data-k="cash" data-g="all" data-dir="'+dir+'" data-v="'+esc(src)+'" title="Click to see where it is recorded — you can confirm, edit or delete it there"':'')+'><td>'+k+'</td><td class="num">'+sg+' '+money(v)+'</td></tr>':'';
-  const ybox=(p.rev||p.exp||p.loans||p.drawings||p.contrib||cIn_.total||cOut_.total)?'<div class="ybox"><div class="yh">CASH BALANCE <span>money received on sales, less money paid out</span></div><div class="yb"><table class="yt"><tbody>'+
-    '<tr class="click" data-act="rdrill" data-k="cash" data-g="all" data-dir="in" data-v="Restaurant &amp; bar sales|Guest room payments|Daily takings (typed)" title="Click to see where it is recorded"><td>Money received on sales <span class="muted">(sales on credit / loan are not counted until repaid)</span></td><td class="num" style="color:'+PL_GREEN+'">'+money(cIn_.sales)+'</td></tr>'+
-    rw('Add: Loans repaid to us',cIn_.repay,'+','in','Repayments received')+
-    rw('Add: Owner contributions',cIn_.contrib,'+','in','Owner contribution')+rw('Add: Loans received',cIn_.loanIn,'+','in','Loans received')+rw('Add: Loan taken to pay expenses <span class="muted">(to be repaid)</span>',cIn_.onBehalf,'+','in','Loan taken to pay expenses')+rw('Add: Other money received',cIn_.other,'+')+
-    rw('Less: Expenses paid',cOut_.exp,'−','out','Expenses')+rw('Less: Owner drawings',cOut_.draw,'−','out','Owner drawing')+rw('Less: Loans / debts given out',cOut_.loanOut,'−','out','Loans / debts given')+rw('Less: Loans we repaid',cOut_.repaid,'−','out','Repayments paid')+rw('Less: Other payments',cOut_.other,'−')+
-    '</tbody></table><div class="yv" style="color:'+rc+'">'+(p.cash<0?'− ':'')+money(Math.abs(p.cash))+' <small>RWF</small></div></div></div>':'';
+  const ybox=(p.rev||p.exp||p.loans||p.drawings||p.contrib||cIn_.total||cOut_.total)?'<div class="ybox"><div class="yh">CASH BALANCE <span>total money in, less total money out</span></div><div class="yb"><table class="yt"><tbody>'+
+    '<tr class="yhd"><td colspan="2">MONEY IN</td></tr><tr class="click" data-act="rdrill" data-k="cash" data-g="all" data-dir="in" data-v="Restaurant &amp; bar sales|Guest room payments|Daily takings (typed)" title="Click to see where it is recorded"><td>Money received on sales <span class="muted">(sales on credit / loan are not counted until repaid)</span></td><td class="num" style="color:'+PL_GREEN+'">'+money(cIn_.sales)+'</td></tr>'+
+    rw('Loans repaid to us',cIn_.repay,'','in','Repayments received')+
+    rw('Owner contributions',cIn_.contrib,'','in','Owner contribution')+rw('Loans received',cIn_.loanIn,'','in','Loans received')+rw('Loan taken to pay expenses <span class="muted">(to be repaid)</span>',cIn_.onBehalf,'','in','Loan taken to pay expenses')+rw('Other money received',cIn_.other,'')+'<tr class="ytot"><td>TOTAL MONEY IN</td><td class="num">'+money(cIn_.total)+'</td></tr><tr class="yhd"><td colspan="2">MONEY OUT</td></tr>'+
+    rw('Expenses paid',cOut_.exp,'','out','Expenses')+rw('Owner drawings',cOut_.draw,'','out','Owner drawing')+rw('Loans / debts given out',cOut_.loanOut,'','out','Loans / debts given')+rw('Loans we repaid',cOut_.repaid,'','out','Repayments paid')+rw('Other payments',cOut_.other,'')+'<tr class="ytot"><td>TOTAL MONEY OUT</td><td class="num">'+money(cOut_.total)+'</td></tr>'+
+    '</tbody></table><div class="yv" style="color:'+rc+'"><span class="ylab">BALANCE <small style="font-size:10px;font-weight:700;letter-spacing:0">(money in − money out)</small></span>'+(p.cash<0?'− ':'')+money(Math.abs(p.cash))+' <small>RWF</small></div></div></div>':'';
   // key insights
   const top=parts.slice().sort((x,y)=>y.v-x.v)[0], good=[], act=[];
   if(p.rev) good.push('Total revenue for this period is <b>'+money(p.rev)+' RWF</b>.');
@@ -2006,7 +2006,7 @@ document.addEventListener('input',e=>{ const m={rptBy:'reportBy',rptRole:'report
 '.rptdoc .pie{display:flex;gap:18px;align-items:center;justify-content:center;padding:10px}.rptdoc .leg div{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:12.5px}.rptdoc .leg i{width:12px;height:12px;border-radius:50%;display:inline-block}'+
 '.rptdoc .ins{display:grid;grid-template-columns:1fr 1fr;gap:6px 26px;padding:10px 14px}.rptdoc ul{list-style:none;margin:0;padding:0}.rptdoc li{margin:5px 0 5px 22px;position:relative}.rptdoc ul.ok li:before{content:"✓";position:absolute;left:-22px;top:0;width:16px;height:16px;border-radius:50%;background:#1e7a46;color:#fff;font-size:11px;text-align:center;line-height:16px}.rptdoc ul.go li:before{content:"→";position:absolute;left:-22px;top:0;width:16px;height:16px;border-radius:50%;background:#12462f;color:#fff;font-size:11px;text-align:center;line-height:16px}'+
 '.rptdoc .rfoot2{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid #bbb;padding-top:8px;margin-top:6px;font-size:12px}.rptdoc .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:34px}'+
-'.rptdoc .ybox{border:2.5px solid #e0a800;border-radius:10px;background:#fff3b0;margin-bottom:12px;overflow:hidden;break-inside:avoid;box-shadow:0 2px 6px rgba(224,168,0,.35)}.rptdoc .yh{background:#f5c400;color:#3d2e00;font-weight:800;font-size:15px;letter-spacing:.04em;padding:7px 12px}.rptdoc .yh span{font-weight:600;font-size:11.5px;letter-spacing:0;margin-left:8px}.rptdoc .yb{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 14px}.rptdoc .yt{flex:1;border-collapse:collapse}.rptdoc .yt td{padding:3px 0}.rptdoc .yt .num{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;padding-left:18px}.rptdoc .yv{font-size:30px;font-weight:900;white-space:nowrap;border-left:2px solid #e0a800;padding-left:18px;font-variant-numeric:tabular-nums}.rptdoc .yv small{font-size:15px}'+
+'.rptdoc .ybox{border:2.5px solid #e0a800;border-radius:10px;background:#fff3b0;margin-bottom:12px;overflow:hidden;break-inside:avoid;box-shadow:0 2px 6px rgba(224,168,0,.35)}.rptdoc .yh{background:#f5c400;color:#3d2e00;font-weight:800;font-size:15px;letter-spacing:.04em;padding:7px 12px}.rptdoc .yh span{font-weight:600;font-size:11.5px;letter-spacing:0;margin-left:8px}.rptdoc .yb{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 14px}.rptdoc .yt{flex:1;border-collapse:collapse}.rptdoc .yt td{padding:3px 0}.rptdoc .yt .num{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;padding-left:18px}.rptdoc .yv{font-size:30px;font-weight:900;white-space:nowrap;border-left:2px solid #e0a800;padding-left:18px;font-variant-numeric:tabular-nums}.rptdoc .yv small{font-size:15px}.rptdoc .yv .ylab{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;color:#7a5a00}.rptdoc .yt tr.yhd td{font-weight:800;font-size:11px;letter-spacing:.08em;color:#7a5a00;padding-top:6px}.rptdoc .yt tr.ytot td{font-weight:800;border-top:1.5px solid #b98a00;padding-top:4px;padding-bottom:5px;font-size:1.04em}'+
 '@media print{.rptdoc .yv{font-size:25px}.rptdoc{border:0;border-radius:0;padding:0 0 34px;font-size:10.5px;min-height:272mm}.rptdoc .rt2t th,.rptdoc .rt2t td{padding:4px 8px}.rptdoc .k4v{font-size:22px}.rptdoc .rname{font-size:21px}.rptdoc .note{margin:6px;padding:6px 8px;font-size:11px}.rptdoc .rrow,.rptdoc .kpis4{margin-bottom:9px}.rptdoc li{margin:3px 0 3px 22px}.rptdoc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.rptdoc .rsec,.rptdoc .k4{break-inside:avoid}.rptdoc .wave{position:fixed;bottom:0}}'; document.head.appendChild(st); })();
 
 /* ================= Guest room: out-of-service card → put back in service / delete the room ================= */
@@ -2734,8 +2734,8 @@ function viewTruck(){
       (rows.length?'<tr style="border-top:2px solid var(--navy);background:#eaf2fb"><td colspan="3"><b>Total income</b></td><td class="num"><b>'+fmt(tkSum(rows,'amount'))+'</b></td><td colspan="2"></td></tr>':'')+'</tbody></table></div>';
   } else {
     const rows=x.exp.filter(r=>(!tkCatF||r.cat===tkCatF)&&tf(r)), tot=tkSum(rows,'amount');
-    body='<h3 class="sh">Expenses <span style="font-weight:400;font-size:13px;opacity:.85">'+rows.length+' record'+(rows.length===1?'':'s')+'</span></h3><div class="panel" style="overflow:auto"><div class="row" style="margin-bottom:8px;align-items:flex-end"><div><label>Show category</label><select id="tkCatF"><option value="">All categories</option>'+T.cats.map(c=>'<option'+(c===tkCatF?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div>'+tripSel(tkTripF)+'<span style="flex:1"></span><span class="muted">One list for every truck expense — each line has its trip, category and item.</span></div><table><thead><tr><th>Date</th><th>Trip</th><th>Category</th><th>Description</th><th class="num">Liters</th><th class="num">Amount</th><th>By</th><th></th></tr></thead><tbody>'+
-      (rows.map(r=>'<tr><td style="white-space:nowrap">'+fd(r.date)+'<div class="muted" style="font-size:11px">'+tkYear(r.date)+'</div></td><td>'+tkTripCell(r)+'</td><td><span class="tkcatb">'+esc(r.cat||'')+'</span>'+(r.item?'<div class="muted" style="font-size:12px">'+esc(r.item)+'</div>':'')+'</td><td style="min-width:160px">'+esc(r.desc||'')+'</td><td class="num">'+(Number(r.liters)>0?Number(r.liters).toLocaleString('en-US'):'')+'</td><td class="num"><b>'+fmt(r.amount)+'</b></td><td class="muted">'+esc(r.by||'')+'</td>'+tkAct('exp',r.id)+'</tr>').join('')||'<tr><td colspan="8" class="empty">No expenses in this period. Press “+ Expense”.</td></tr>')+
+    body='<h3 class="sh">Expenses <span style="font-weight:400;font-size:13px;opacity:.85">'+rows.length+' record'+(rows.length===1?'':'s')+'</span></h3><div class="panel" style="overflow:auto"><div class="row" style="margin-bottom:8px;align-items:flex-end"><div><label>Show category</label><select id="tkCatF"><option value="">All categories</option>'+T.cats.map(c=>'<option'+(c===tkCatF?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div>'+tripSel(tkTripF)+'<span style="flex:1"></span><span class="muted">One list for every truck expense — each line has its trip, category and item description.</span></div><table><thead><tr><th>Date</th><th>Trip</th><th>Category</th><th>Item description</th><th class="num">Liters</th><th class="num">Amount</th><th>By</th><th></th></tr></thead><tbody>'+
+      (rows.map(r=>'<tr><td style="white-space:nowrap">'+fd(r.date)+'<div class="muted" style="font-size:11px">'+tkYear(r.date)+'</div></td><td>'+tkTripCell(r)+'</td><td><span class="tkcatb">'+esc(r.cat||'')+'</span></td><td style="min-width:200px">'+esc([r.item,r.desc].filter(Boolean).join(' — '))+'</td><td class="num">'+(Number(r.liters)>0?Number(r.liters).toLocaleString('en-US'):'')+'</td><td class="num"><b>'+fmt(r.amount)+'</b></td><td class="muted">'+esc(r.by||'')+'</td>'+tkAct('exp',r.id)+'</tr>').join('')||'<tr><td colspan="8" class="empty">No expenses in this period. Press “+ Expense”.</td></tr>')+
       (rows.length?'<tr style="border-top:2px solid var(--navy);background:#eaf2fb"><td colspan="5"><b>Total'+(tkCatF?' — '+esc(tkCatF):' expenses')+'</b></td><td class="num"><b>'+fmt(tot)+'</b></td><td colspan="2"></td></tr>':'')+'</tbody></table></div>';
   }
   const lo=x.loan;
@@ -2750,24 +2750,28 @@ function tkTripSel(val,isExp){
   const T=TK(), trips=T.tr.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.no||0)-(a.no||0));
   return '<select id="tkTrip" class="tktrip" style="width:100%">'+(isExp?'<option value="">General — not for a trip</option>':(val?'':'<option value="">— choose the trip —</option>'))+trips.map(t=>'<option value="'+t.id+'"'+(t.id===val?' selected':'')+'>'+esc(tkTripLabel(t))+'</option>').join('')+'<option value="__new">＋ New trip…</option></select><input id="tkTripNew" placeholder="Name of the trip — e.g. Kigali to Huye" style="display:none;margin-top:4px;width:100%">';
 }
-const tkItemOpts=(cat,sel)=>{ const L=(TK().items[cat]||[]).slice(); if(sel&&L.indexOf(sel)<0) L.push(sel); return '<option value="">— none —</option>'+L.map(i=>'<option'+(i===sel?' selected':'')+'>'+esc(i)+'</option>').join('')+'<option value="__new">＋ New item…</option>'; };
+const tkItemList=cat=>{ const T=TK(), seen={}, out=[]; (T.items[cat]||[]).concat(T.exp.filter(r=>r.cat===cat&&r.item).map(r=>r.item)).forEach(v=>{ const k=v.toLowerCase(); if(!seen[k]){ seen[k]=1; out.push(v); } }); return out.slice(0,60).map(v=>'<option value="'+esc(v)+'"></option>').join(''); };
+let tkRowN=0;
+function tkItemRow(cat,r){
+  const id='tkr'+(tkRowN++);
+  return '<div class="tkir row" id="'+id+'" style="align-items:center;margin-bottom:6px"><input class="tkid" value="'+esc(r?(r.item||r.desc||''):'')+'" placeholder="Item description" style="flex:2;min-width:200px" autocomplete="off"><input class="tkia" type="number" min="0" value="'+(r&&r.amount?r.amount:'')+'" placeholder="Amount" style="width:130px"><input class="tkil" type="number" min="0" step="any" value="'+(r&&r.liters?r.liters:'')+'" placeholder="Liters" style="width:90px;'+(TK_FUEL(cat)?'':'display:none')+'"><button class="sm danger" data-act="tkItemDel" data-id="'+id+'" title="Remove this item">✕</button></div>';
+}
 function tkLineHtml(i,r){
   const T=TK(), cat=r?r.cat:'';
   const sel='<select id="tkC'+i+'" class="tkcat" style="width:100%">'+(cat?'':'<option value="">— choose category —</option>')+T.cats.map(c=>'<option'+(c===cat?' selected':'')+'>'+esc(c)+'</option>').join('')+'<option value="__new">＋ New category…</option></select>';
-  return '<div class="tkline row" style="align-items:flex-end;margin-bottom:8px;padding-bottom:8px;border-bottom:1px dashed #d9d9d9"><div style="min-width:190px;flex:1"><label>Category <span style="color:var(--red)">*</span></label>'+sel+'<input id="tkNC'+i+'" class="tknc" placeholder="Name of the new category" style="display:none;margin-top:4px;width:100%"></div>'+
-    '<div style="min-width:170px;flex:1"><label>Item <span class="tkreq" style="color:var(--red)">'+(TK_NEEDITEM.indexOf(cat)>=0?'*':'')+'</span></label><select id="tkI'+i+'" class="tkitem" style="width:100%">'+tkItemOpts(cat,r?r.item||'':'')+'</select><input id="tkNI'+i+'" class="tkni" placeholder="Name of the new item" style="display:none;margin-top:4px;width:100%"></div>'+
-    '<div><label>Amount (RWF) <span style="color:var(--red)">*</span></label><input id="tkA'+i+'" type="number" min="0" value="'+(r&&r.amount?r.amount:'')+'" placeholder="0" style="width:130px"></div>'+
-    '<div class="tkl" style="'+(TK_FUEL(cat)?'':'display:none')+'"><label>Liters</label><input id="tkL'+i+'" type="number" min="0" step="any" value="'+(r&&r.liters?r.liters:'')+'" placeholder="0" style="width:80px"></div>'+
-    '<div style="flex:2;min-width:200px"><label>Description</label><input id="tkD'+i+'" style="width:100%" value="'+esc(r?r.desc||'':'')+'" placeholder="Optional details"></div></div>';
+  return '<div class="tkline" data-i="'+i+'" style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px dashed #d9d9d9"><div class="row" style="align-items:flex-end;margin-bottom:6px"><div style="min-width:250px;flex:1"><label>Category <span style="color:var(--red)">*</span></label>'+sel+'<input id="tkNC'+i+'" class="tknc" placeholder="Name of the new category" style="display:none;margin-top:4px;width:100%"></div><div class="muted tksub" style="align-self:center">Subtotal: <b>0</b></div></div>'+
+    '<datalist id="tkDL'+i+'">'+tkItemList(cat)+'</datalist><label style="margin-top:0">Items — describe each item and its amount</label><div class="tkitems">'+tkItemRow(cat,r)+(r?'':tkItemRow(cat,null))+'</div><button class="sm" data-act="tkItemAdd" data-i="'+i+'">+ Add item</button></div>';
+}
+function tkTotals(){
+  let g=0; document.querySelectorAll('#tkLinesBox .tkline').forEach(bl=>{ let t=0; bl.querySelectorAll('.tkia').forEach(a=>{ t+=Math.round(Number(a.value)||0); }); g+=t; const e=bl.querySelector('.tksub b'); if(e) e.textContent=fmt(t); });
+  const e=document.getElementById('tkGrand'); if(e) e.textContent=fmt(g);
 }
 function tkLineSync(row,fromCat){
   if(!row) return; const s=row.querySelector('.tkcat'), n=row.querySelector('.tknc'), isNew=s.value==='__new', cat=isNew?n.value.trim():s.value;
   n.style.display=isNew?'':'none'; if(isNew&&fromCat&&document.activeElement===s) n.focus();
-  row.querySelector('.tkl').style.display=TK_FUEL(cat)?'':'none';
-  if(fromCat){ const it=row.querySelector('.tkitem'); it.innerHTML=tkItemOpts(isNew?'':s.value,''); row.querySelector('.tkni').style.display='none'; }
-  const rq=row.querySelector('.tkreq'); if(rq) rq.textContent=TK_NEEDITEM.indexOf(cat)>=0?'*':'';
+  row.querySelectorAll('.tkil').forEach(l=>{ l.style.display=TK_FUEL(cat)?'':'none'; });
+  if(fromCat){ const dl=row.querySelector('datalist'); if(dl) dl.innerHTML=isNew?'':tkItemList(s.value); }
 }
-function tkItemSync(row){ const it=row.querySelector('.tkitem'), ni=row.querySelector('.tkni'), isNew=it.value==='__new'; ni.style.display=isNew?'':'none'; if(isNew) ni.focus(); }
 let tkLines=0;
 function tkModal(k,id,date){
   const T=TK(), r=id?({inc:T.inc,exp:T.exp,loan:T.loans,rep:T.rep}[k]).find(x=>x.id===id):null; if(id&&!r) return;
@@ -2776,8 +2780,8 @@ function tkModal(k,id,date){
   if(k==='inc'){
     h='<h2>'+(r?'Edit':'New')+' income</h2><div class="row"><div style="min-width:260px;flex:1"><label>Trip <span style="color:var(--red)">*</span></label>'+tkTripSel(tripDef,false)+'</div><div><label>Date</label><input id="tkDate" type="date" value="'+dt+'"></div><div><label>Amount earned (RWF) <span style="color:var(--red)">*</span></label><input id="tkAmt" type="number" min="0" value="'+(r&&r.amount?r.amount:'')+'" placeholder="0" style="width:170px"></div></div><div style="margin-top:8px"><label>Description (optional)</label><input id="tkDesc" style="width:100%" value="'+esc(r?r.desc||'':'')+'" placeholder="Customer, load… e.g. Sand for Mr X"></div>';
   } else if(k==='exp'){
-    const n=r?1:3; let ls=''; for(let i=0;i<n;i++) ls+=tkLineHtml(tkLines++,r);
-    h='<h2>'+(r?'Edit expense':'Record expenses')+'</h2><div class="row" style="margin-bottom:8px"><div style="min-width:260px;flex:1"><label>Trip</label>'+tkTripSel(tripDef,true)+'</div><div><label>Date</label><input id="tkDate" type="date" value="'+dt+'"></div></div>'+(r?'':'<p class="muted" style="margin:0 0 8px">One line per expense — leave unused lines empty. Need another category or item? Choose “＋ New …” in the list. Not linked to a trip (insurance, salary…)? Keep “General”.</p>')+'<div id="tkLinesBox">'+ls+'</div>'+(r?'':'<button data-act="tkLine">+ Add another line</button>');
+    let ls=tkLineHtml(tkLines++,r);
+    h='<h2>'+(r?'Edit expense':'Record expenses')+'</h2><div class="row" style="margin-bottom:8px"><div style="min-width:260px;flex:1"><label>Trip</label>'+tkTripSel(tripDef,true)+'</div><div><label>Date</label><input id="tkDate" type="date" value="'+dt+'"></div></div>'+(r?'':'<p class="muted" style="margin:0 0 8px">Choose the category, then write each item and its amount — like “Brake pads — 5,000”. Need another category? Choose “＋ New category…”. Not linked to a trip (insurance, salary…)? Keep “General”.</p>')+'<div id="tkLinesBox">'+ls+'</div><div class="row" style="justify-content:space-between;align-items:center">'+(r?'<span></span>':'<button data-act="tkLine">+ Add another category</button>')+'<span>GRAND TOTAL: <b id="tkGrand" style="font-size:20px">0</b> RWF</span></div>';
   } else if(k==='loan'){
     h='<h2>'+(r?'Edit':'New')+' truck loan</h2><div class="row"><div><label>Date received</label><input id="tkDate" type="date" value="'+dt+'"></div><div style="flex:1;min-width:220px"><label>Lender / source <span style="color:var(--red)">*</span></label><input id="tkLender" style="width:100%" value="'+esc(r?r.lender||'':'')+'" placeholder="Bank, SACCO, person…"></div><div><label>Amount (RWF) <span style="color:var(--red)">*</span></label><input id="tkAmt" type="number" min="0" value="'+(r&&r.amount?r.amount:'')+'" placeholder="0" style="width:160px"></div><div><label>Interest rate % (optional)</label><input id="tkRate" value="'+esc(r?r.rate||'':'')+'" placeholder="e.g. 14" style="width:120px"></div></div><div style="margin-top:8px"><label>Purpose / note</label><input id="tkDesc" style="width:100%" value="'+esc(r?r.desc||'':'')+'" placeholder="e.g. Purchase of the truck, engine overhaul"></div>';
   } else {
@@ -2786,6 +2790,7 @@ function tkModal(k,id,date){
     h='<h2>'+(r?'Edit':'New')+' loan repayment</h2><div class="row"><div style="flex:1;min-width:260px"><label>Loan <span style="color:var(--red)">*</span></label><select id="tkLoan" style="width:100%">'+T.loans.slice().sort(tkSort).map(l=>'<option value="'+l.id+'"'+(r&&r.loanId===l.id?' selected':'')+'>'+esc(l.lender)+' · '+fd(l.date)+' '+tkYear(l.date)+' · balance '+fmt(bal(l))+'</option>').join('')+'</select></div><div><label>Date paid</label><input id="tkDate" type="date" value="'+dt+'"></div></div><div class="row" style="margin-top:8px"><div><label>Principal paid (RWF)</label><input id="tkPrin" type="number" min="0" value="'+(r&&r.principal?r.principal:'')+'" placeholder="0" style="width:170px"></div><div><label>Interest paid (RWF)</label><input id="tkInt" type="number" min="0" value="'+(r&&r.interest?r.interest:'')+'" placeholder="0" style="width:170px"></div><div style="flex:1;min-width:200px"><label>Note</label><input id="tkDesc" style="width:100%" value="'+esc(r?r.desc||'':'')+'" placeholder="Optional"></div></div><p class="muted" style="margin-bottom:0">The interest is counted as a truck expense; the principal reduces the loan balance.</p>';
   }
   modal(h+tkByField(r)+'<div class="acts"><button data-act="closeModal">Cancel</button>'+((r||k==='loan'||k==='rep')?'':'<button data-act="tkSave" data-k="'+k+'" data-id="" data-more="1">Save &amp; add another</button>')+'<button class="primary" data-act="tkSave" data-k="'+k+'" data-id="'+(id||'')+'">Save</button></div>');
+  tkTotals();
 }
 function tkSave(k,id,more){
   const T=TK(), n=i=>Math.round(Number(gv(i))||0), date=gv('tkDate'), by=(curUser()?curUser().name:gv('tkBy')).trim();
@@ -2803,16 +2808,19 @@ function tkSave(k,id,more){
     if(n('tkAmt')<=0){ toast('Enter the amount earned'); return; }
     recs.push({amount:n('tkAmt'),desc:gv('tkDesc').trim()});
   } else if(k==='exp'){
-    for(const row of [...document.querySelectorAll('#tkLinesBox .tkline')]){
-      const i=row.querySelector('.tkcat').id.slice(3), s=gv('tkC'+i), amt=n('tkA'+i), desc=gv('tkD'+i).trim(), lit=Number(gv('tkL'+i))||0, iv=gv('tkI'+i);
-      if(!amt&&!desc&&(!s||s==='__new')&&!gv('tkNC'+i).trim()&&!iv) continue;       /* empty line */
-      let cat=s; if(s==='__new'){ cat=gv('tkNC'+i).trim(); if(!cat){ toast('Type the name of the new category'); return; } const ex=T.cats.find(c=>c.toLowerCase()===cat.toLowerCase()); if(ex) cat=ex; else if(newCats.indexOf(cat)<0) newCats.push(cat); }
-      if(!cat){ toast('Choose the category of each expense line'); return; }
-      if(amt<=0){ toast('Enter the amount of “'+cat+'”'); return; }
-      let item=iv; if(iv==='__new'){ item=gv('tkNI'+i).trim(); if(!item){ toast('Type the name of the new item'); return; } const ex=(T.items[cat]||[]).find(c=>c.toLowerCase()===item.toLowerCase()); if(ex) item=ex; else newItems.push([cat,item]); }
-      if(TK_NEEDITEM.indexOf(cat)>=0&&!item){ toast('Choose the item of “'+cat+'” (e.g. '+((T.items[cat]||[])[0]||'Tyres')+')'); return; }
-      if(TK_NEEDDESC.indexOf(cat)>=0&&!desc){ toast('Say what “'+cat+'” was for'); return; }
-      recs.push({cat:cat,item:item||'',amount:amt,desc:desc,liters:TK_FUEL(cat)?lit:0});
+    for(const bl of [...document.querySelectorAll('#tkLinesBox .tkline')]){
+      const i=bl.dataset.i, sv=gv('tkC'+i);
+      const rows=[...bl.querySelectorAll('.tkir')].map(rw=>({d:rw.querySelector('.tkid').value.trim(),a:Math.round(Number(rw.querySelector('.tkia').value)||0),l:Number(rw.querySelector('.tkil').value)||0})).filter(x=>x.d||x.a);
+      if(!rows.length&&(!sv||sv==='__new')&&!gv('tkNC'+i).trim()) continue;       /* empty block */
+      let cat=sv; if(sv==='__new'){ cat=gv('tkNC'+i).trim(); if(!cat){ toast('Type the name of the new category'); return; } const ex=T.cats.find(c=>c.toLowerCase()===cat.toLowerCase()); if(ex) cat=ex; else if(newCats.indexOf(cat)<0) newCats.push(cat); }
+      if(!cat){ toast('Choose the category of each block'); return; }
+      if(!rows.length){ toast('Write at least one item and its amount for “'+cat+'”'); return; }
+      for(const x of rows){
+        if(x.a<=0){ toast('Enter the amount of “'+(x.d||cat)+'”'); return; }
+        if((TK_NEEDITEM.indexOf(cat)>=0||TK_NEEDDESC.indexOf(cat)>=0)&&!x.d){ toast('Describe the item for “'+cat+'” (e.g. '+((T.items[cat]||[])[0]||'what it was for')+')'); return; }
+        recs.push({cat:cat,item:x.d,desc:'',amount:x.a,liters:TK_FUEL(cat)?x.l:0});
+        if(x.d&&!(T.items[cat]||[]).some(z=>z.toLowerCase()===x.d.toLowerCase())&&!newItems.some(z=>z[0]===cat&&z[1].toLowerCase()===x.d.toLowerCase())) newItems.push([cat,x.d]);
+      }
     }
     if(!recs.length){ toast('Enter at least one expense'); return; }
   } else if(k==='loan'){
@@ -2860,8 +2868,8 @@ function tkTripEditModal(id){
 /* ---- expense categories and their items: add / rename / remove ---- */
 function tkCatsModal(){
   const T=TK(), used=n=>T.exp.filter(r=>r.cat===n).length;
-  modal('<h2>Expense categories &amp; items</h2><p class="muted" style="margin-top:0">The categories are the headings of the expenses in the statement. Under a category you can keep <b>items</b> — e.g. <i>Mechanical issues</i> → Tyres, Brakes… and <i>Fines &amp; penalties</i> → Road penalty, Traffic ticket… The statement shows the total of every item and of the category. A category that already has expenses can be renamed but not deleted.</p>'+
-    T.cats.map((c,i)=>'<div style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #eee"><div class="row" style="align-items:center;margin-bottom:4px"><input id="tcN'+i+'" value="'+esc(c)+'" style="flex:1;min-width:200px;font-weight:700"><span class="muted" style="min-width:78px">'+used(c)+' entr'+(used(c)===1?'y':'ies')+'</span><button class="sm" data-act="tkCatRen" data-i="'+i+'">Save</button><button class="sm danger" data-act="tkCatDel" data-i="'+i+'">✕</button></div><input id="tcI'+i+'" value="'+esc((T.items[c]||[]).join(', '))+'" placeholder="Items, separated by commas — e.g. Tyres, Brakes, Battery" style="width:100%;font-size:13px"></div>').join('')+
+  modal('<h2>Expense categories &amp; items</h2><p class="muted" style="margin-top:0">The categories are the headings of the expenses in the statement. When you record an expense you describe each <b>item</b> and its amount — e.g. <i>Mechanical issues</i> → Brake pads 5,000, Battery 8,000. The statement shows each item and the total of the category. Here you can keep <b>suggested items</b> that appear as you type. A category that already has expenses can be renamed but not deleted.</p>'+
+    T.cats.map((c,i)=>'<div style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #eee"><div class="row" style="align-items:center;margin-bottom:4px"><input id="tcN'+i+'" value="'+esc(c)+'" style="flex:1;min-width:200px;font-weight:700"><span class="muted" style="min-width:78px">'+used(c)+' entr'+(used(c)===1?'y':'ies')+'</span><button class="sm" data-act="tkCatRen" data-i="'+i+'">Save</button><button class="sm danger" data-act="tkCatDel" data-i="'+i+'">✕</button></div><input id="tcI'+i+'" value="'+esc((T.items[c]||[]).join(', '))+'" placeholder="Suggested items, separated by commas — e.g. Tyres, Brakes, Battery" style="width:100%;font-size:13px"></div>').join('')+
     '<div class="row" style="align-items:flex-end;margin-top:12px;padding-top:10px;border-top:1px solid #ddd"><div style="flex:1;min-width:220px"><label>New category</label><input id="tcNew" style="width:100%" placeholder="e.g. Tyres, Road toll, Washing"></div><button class="primary" data-act="tkCatAdd">+ Add category</button></div><div class="acts"><button data-act="closeModal">Close</button></div>');
 }
 const tkCatDup=(name,except)=>TK().cats.some((c,i)=>i!==except&&c.toLowerCase()===name.toLowerCase());
@@ -2893,14 +2901,14 @@ function tkReportModal(){
 function tkPrint(){ document.body.classList.remove('print-a4','print-roll'); document.body.classList.add('print-a4'); let s=document.getElementById('pgStyle'); if(!s){ s=document.createElement('style'); s.id='pgStyle'; document.head.appendChild(s); } s.textContent='@page{size:A4 landscape;margin:8mm}'; window.print(); }
 document.addEventListener('input',e=>{ const el=e.target;
   if(el.classList&&el.classList.contains('tknc')) tkLineSync(el.closest('.tkline'),false);
+  if(el.classList&&el.classList.contains('tkia')) tkTotals();
   if(el.id==='tkSearch'){ tkQ=el.value; const p=el.selectionStart; render(); const s=document.getElementById('tkSearch'); if(s){ s.focus(); s.setSelectionRange(p,p); } return; }
   const m={tkRBy:'reportBy',tkRRole:'reportRole'}[el.id]; if(!m) return; S.settings[m]=el.value; save(); const d=document.getElementById('tkDoc'); if(d) d.innerHTML=tkReportHtml(); });
 document.addEventListener('change',e=>{ const el=e.target;
   if(el.id==='tkCatF'){ tkCatF=el.value; render(); return; } if(el.id==='tkTripF'){ tkTripF=el.value; render(); return; }
   if(el.id==='tkRDaily'||el.id==='tkRTrips'||el.id==='tkRItems'){ if(el.id==='tkRDaily') tkRD=el.checked; else if(el.id==='tkRItems') tkRI=el.checked; else tkRT=el.checked; const d=document.getElementById('tkDoc'); if(d) d.innerHTML=tkReportHtml(); return; }
   if(el.id==='tkTrip'){ const n=document.getElementById('tkTripNew'); if(n){ n.style.display=el.value==='__new'?'':'none'; if(el.value==='__new') n.focus(); } return; }
-  if(el.classList&&el.classList.contains('tkcat')) tkLineSync(el.closest('.tkline'),true);
-  if(el.classList&&el.classList.contains('tkitem')) tkItemSync(el.closest('.tkline')); });
+  if(el.classList&&el.classList.contains('tkcat')) tkLineSync(el.closest('.tkline'),true); });
 (function(){ const st=document.createElement('style'); st.textContent='.modal:has(.tkdoc){max-width:1180px}.modal:has(.tkline){max-width:960px}.tkdoc .kpis4 .k4v{font-size:21px}'+
  '.tkst{width:100%;border-collapse:collapse}.tkst th{background:#e7f1e0;text-align:left;padding:6px 10px;font-size:12.5px;border-bottom:1px solid #c9d6c2;color:#12462f}.tkst td{padding:5px 10px;border-bottom:1px solid #e6e6e6}.tkst .num{text-align:right;font-variant-numeric:tabular-nums}'+
  '.tkst tr.stH td{background:#12462f;color:#fff;font-weight:800;letter-spacing:.05em;font-size:12px;padding:5px 10px}.tkst tr.rtot td{background:#e7f1e0;font-weight:800}.tkst tr.tkres td{background:#fff2a8;font-weight:800;font-size:15px;border-top:2px solid #12462f;padding:8px 10px}'+
@@ -2909,7 +2917,9 @@ document.addEventListener('change',e=>{ const el=e.target;
  '@media print{.rptdoc.tkdoc{min-height:0;padding-bottom:30px}.tkdoc .rsb{overflow:visible}.tkdoc .tkst tr.tkres td{font-size:14px;padding:5px 8px}.tkdoc .rsec .tkst td{padding:1px 8px;font-size:11px}.tkdoc .rsec .tkst tr.tkit td{font-size:10.5px}.tkdoc .rsec .tkst tr.tkres td{padding:4px 8px}.tkdoc .rfoot2{margin-top:4px}.tkdoc .k4{padding:6px 10px}.tkdoc .kpis4 .k4v{font-size:17px;margin-top:2px}.tkdoc .k4u{font-size:12px}.tkdoc .rrow{margin-bottom:6px}.tkdoc .rline{margin:6px 0}}'; document.head.appendChild(st); })();
 Object.assign(ACT,{
   tkAdd:d=>{ if(d.k==='loan'||d.k==='rep') needMgr(()=>tkModal(d.k,'')); else tkModal(d.k,''); }, tkEdit:d=>tkModal(d.k,d.id), tkSave:d=>tkSave(d.k,d.id,d.more==='1'), tkDel:d=>tkDel(d.k,d.id), tkInfo:()=>tkInfoModal(),
-  tkLine:()=>{ const b=document.getElementById('tkLinesBox'); if(!b) return; b.insertAdjacentHTML('beforeend',tkLineHtml(tkLines++,null)); const s=b.querySelectorAll('.tkcat'); s[s.length-1].focus(); },
+  tkLine:()=>{ const b=document.getElementById('tkLinesBox'); if(!b) return; b.insertAdjacentHTML('beforeend',tkLineHtml(tkLines++,null)); const s=b.querySelectorAll('.tkcat'); s[s.length-1].focus(); tkTotals(); },
+  tkItemAdd:d=>{ const bl=document.querySelector('#tkLinesBox .tkline[data-i="'+d.i+'"]'); if(!bl) return; const s=bl.querySelector('.tkcat'), n=bl.querySelector('.tknc'); const cat=s.value==='__new'?n.value.trim():s.value; bl.querySelector('.tkitems').insertAdjacentHTML('beforeend',tkItemRow(cat,null)); const r=bl.querySelectorAll('.tkid'); r[r.length-1].focus(); },
+  tkItemDel:d=>{ const row=document.getElementById(d.id); if(!row) return; const box=row.parentElement; if(box.children.length<=1){ row.querySelectorAll('input').forEach(i=>{ i.value=''; }); } else row.remove(); tkTotals(); },
   tkTab:d=>{ tkTab=d.id; render(); },
   tkTripStmt:d=>{ tkTripF=d.id; tkTab='stmt'; render(); window.scrollTo(0,0); },
   tkToggle:d=>{ if(tkOpen.has(d.id)) tkOpen.delete(d.id); else tkOpen.add(d.id); render(); },
