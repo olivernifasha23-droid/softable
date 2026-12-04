@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-04.45">
+<meta name="sb-build" content="havigo-2026-12-04.47">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -169,7 +169,7 @@ button{border-color:var(--rule2)} button:hover{border-color:var(--green)}
 #bar .per svg{width:22px;height:22px;color:var(--navy)}
 #bar .per select{border:0;background:transparent;font-weight:600;padding:4px 2px;color:var(--ink);cursor:pointer}
 #clock{font-variant-numeric:tabular-nums;color:var(--soft)}
-#bar button.acct{background:#fff;border:1px solid var(--rule2);border-radius:999px;padding:6px 14px;font-size:14px}
+#bar button.acct{background:#fff;color:#12703a;font-weight:700;border:1.5px solid #1b8f4f;border-radius:999px;padding:7px 16px;font-size:15px;white-space:nowrap}#bar button.acct:hover{background:#eaf7ef}
 #app{margin-left:var(--sbw);padding:18px 22px;max-width:none}
 body.sbHide{--sbw:0px} body.sbHide #top{transform:translateX(-100%)}
 .sbback{display:none}
@@ -188,7 +188,7 @@ body.sbHide{--sbw:0px} body.sbHide #top{transform:translateX(-100%)}
 .ico svg{width:55%;height:55%}
 .ico.blue{background:#1f6fb5}.ico.green{background:#1b8f4f}.ico.orange{background:#f08a24}.ico.navy{background:var(--navy)}.ico.red{background:#c0392b}.ico.gold{background:#c08a28}
 /* section header bars: every heading that sits directly on the page becomes a navy bar joined to its panel */
-#app>h3,h3.sh{display:flex;align-items:center;gap:10px;margin:18px 0 0;padding:11px 16px;font-size:17px;color:#fff;background:linear-gradient(90deg,var(--navy),var(--navy2));border-radius:12px 12px 0 0}
+#app>h3,h3.sh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 0;padding:11px 16px;font-size:17px;color:#fff;background:linear-gradient(90deg,var(--navy),var(--navy2));border-radius:12px 12px 0 0}
 #app>h3::before,h3.sh::before{content:'';width:22px;height:22px;flex:none;background:rgba(255,255,255,.95);-webkit-mask:var(--hic) center/contain no-repeat;mask:var(--hic) center/contain no-repeat}
 #app>h3+.panel,#app>h3+.two,#app>h3+.kpis,h3.sh+.panel{border-top-left-radius:0;border-top-right-radius:0}
 #app>h3+.panel,h3.sh+.panel{border-top:0}
@@ -1384,19 +1384,35 @@ function viewDash(){
   '<div class="panel"><h3 style="margin-top:0">Latest closed orders</h3><table><tbody>'+(ords.map(o=>'<tr><td>#'+o.no+'</td><td>'+dkey(o.paidAt)+' '+tm(o.paidAt)+'<br><span class="muted" style="font-size:12px">'+esc(orderLabel(o))+'</span></td><td class="num">'+fmt(totals(o).total)+'</td></tr>').join('')||'<tr><td class="muted">Nothing yet.</td></tr>')+'</tbody></table></div></div>';
 }
 function viewExpenses(){
+  if(expTab==='drawing'||expTab==='contribution') expTab='owner';
   const inRange=S.expenses.filter(e=>e.date>=expFrom&&e.date<=expTo);
-  const tot=t=>inRange.filter(e=>e.type===t).reduce((s,e)=>s+e.amount,0);
-  const list=inRange.filter(e=>expTab==='all'||e.type===expTab).sort((a,b)=>b.date.localeCompare(a.date)||b.no-a.no);
-  let h=pageHead('expenses','Expenses &amp; owner money','Record what was spent, by department')+'<div class="panel row" style="margin-bottom:12px"><div><label>From</label><input type="date" id="expFrom" value="'+expFrom+'"></div><div><label>To</label><input type="date" id="expTo" value="'+expTo+'"></div><button data-act="expMonth">This month</button><button data-act="expToday">Today</button><span style="flex:1"></span><button class="primary" data-act="addExp" data-t="expense">+ Expense</button><button data-act="addExp" data-t="drawing">+ Owner drawing</button><button data-act="addExp" data-t="contribution">+ Owner contribution</button></div>'+
-    '<div class="kpis"><div class="kpi"><div class="l">Expenses</div><div class="v">'+fmt(tot('expense'))+'</div></div><div class="kpi"><div class="l">Owner drawings (out)</div><div class="v">'+fmt(tot('drawing'))+'</div></div><div class="kpi"><div class="l">Owner contributions (in)</div><div class="v">'+fmt(tot('contribution'))+'</div></div></div>'+
-    (function(){ const t={Bar:0,Kitchen:0,Rooms:0,Shared:0,None:0}; inRange.filter(e=>e.type==='expense').forEach(e=>{ const a=expAlloc(e); Object.keys(t).forEach(k=>t[k]+=a[k]); }); return (t.Bar+t.Kitchen+t.Rooms+t.Shared+t.None)?'<p class="muted" style="margin:-4px 0 12px">Expenses by department — <b>Kitchen</b> '+fmt(t.Kitchen)+' · <b>Bar</b> '+fmt(t.Bar)+' · <b>Rooms</b> '+fmt(t.Rooms)+' · <b>Shared</b> '+fmt(t.Shared)+(t.None?' · <b style="color:var(--red)">Not assigned '+fmt(t.None)+'</b>':'')+'</p>':''; })()+
-    '<div class="tabs">'+[['all','All'],['expense','Expenses'],['drawing','Owner drawing'],['contribution','Owner contribution']].map(([k,n])=>'<button data-act="expTab" data-id="'+k+'" class="'+(expTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
-  const row=e=>'<tr><td>'+fd(e.date)+'</td><td>'+esc(e.desc)+(e.items&&e.items.length>1?' <span class="muted" style="font-size:12px">('+e.items.length+' items)</span>':'')+(e.type==='expense'?'<br><span class="muted" style="font-size:12px">'+(e.category?esc(e.category)+' · ':'')+'</span><span class="chip" style="font-size:11px;padding:1px 7px'+(expDeptLabel(e)==='Not assigned'?';border-color:var(--red);color:var(--red)':'')+'">'+esc(expDeptLabel(e))+'</span>':'')+'</td><td>'+esc(PM[e.method]||e.method)+(e.ref?'<br><span class="muted" style="font-size:12px">'+esc(e.ref)+'</span>':'')+'</td><td class="num" style="color:'+(expIn(e)?'var(--green)':'inherit')+'">'+(expIn(e)?'+':'')+fmt(e.amount)+'</td><td style="white-space:nowrap"><button class="sm" data-act="expReceipt" data-id="'+e.id+'" title="Receipt / voucher">🧾 Receipt</button> <button class="sm" data-act="editExp" data-id="'+e.id+'">✎</button> <button class="sm danger" data-act="delExp" data-id="'+e.id+'">✕</button></td></tr>';
-  if(expTab==='drawing'||expTab==='contribution'){
-    ['momo','bank','cheque','cash'].concat(pmCustomIds()).forEach(m=>{ const rs=list.filter(e=>e.method===m); if(!rs.length&&(m==='cash'||pmCustom(m))) return;
-      h+='<div class="panel" style="margin-bottom:12px"><h3 style="margin-top:0">'+PM[m]+' <span class="muted" style="font-weight:400">— '+fmt(rs.reduce((s,e)=>s+e.amount,0))+'</span></h3><table><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th class="num">Amount</th><th></th></tr></thead><tbody>'+(rs.map(row).join('')||'<tr><td colspan="5" class="muted">Nothing.</td></tr>')+'</tbody></table></div>'; });
-  } else {
-    h+='<div class="panel"><table><thead><tr>'+['Date','Description','Method','Amount',''].map((c,i)=>'<th'+(i===3?' class="num"':'')+'>'+c+'</th>').join('')+'</tr></thead><tbody>'+(list.map(e=>row(e).replace('<td>'+fd(e.date)+'</td>','<td>'+fd(e.date)+'<br><span class="muted" style="font-size:12px">'+EXP_TYPES[e.type]+'</span></td>')).join('')||'<tr><td colspan="5" class="empty">No entries in this period.</td></tr>')+'</tbody></table></div>';
+  const tot=t=>inRange.filter(e=>e.type===t).reduce((x,e)=>x+e.amount,0);
+  const byNew=(a,b)=>b.date.localeCompare(a.date)||b.no-a.no;
+  const exps=inRange.filter(e=>e.type==='expense').sort(byNew), owner=inRange.filter(e=>e.type!=='expense').sort(byNew);
+  const d={Kitchen:0,Bar:0,Rooms:0,Shared:0,None:0}; exps.forEach(e=>{ const a=expAlloc(e); Object.keys(d).forEach(k=>d[k]+=a[k]); });
+  const kc=(i,cls,l,v,extra)=>'<div class="kpi ic">'+icoSpan(i,cls)+'<div><div class="l">'+l+'</div><div class="v"'+(extra||'')+'>'+v+'</div></div></div>';
+  const btn=(t,txt,pri)=>'<button'+(pri?' class="primary"':'')+' data-act="addExp" data-t="'+t+'">'+txt+'</button>';
+  const ref=e=>e.ref?'<span class="muted" style="font-size:12px">'+esc(e.ref)+'</span>':'';
+  const acts=e=>'<td style="white-space:nowrap"><button class="sm" data-act="expReceipt" data-id="'+e.id+'" title="Receipt / voucher">🧾 Receipt</button> <button class="sm" data-act="editExp" data-id="'+e.id+'">✎</button> <button class="sm danger" data-act="delExp" data-id="'+e.id+'">✕</button></td>';
+  const expRow=e=>'<tr><td>'+fd(e.date)+'</td><td>'+esc(e.desc)+(e.items&&e.items.length>1?' <span class="muted" style="font-size:12px">('+e.items.length+' items)</span>':'')+'<br><span class="muted" style="font-size:12px">'+(e.category?esc(e.category)+' · ':'')+'</span><span class="chip" style="font-size:11px;padding:1px 7px'+(expDeptLabel(e)==='Not assigned'?';border-color:var(--red);color:var(--red)':'')+'">'+esc(expDeptLabel(e))+'</span></td><td>'+esc(PM[e.method]||e.method)+(e.ref?'<br>'+ref(e):'')+'</td><td class="num">'+fmt(e.amount)+'</td>'+acts(e)+'</tr>';
+  const ownRow=e=>'<tr><td>'+fd(e.date)+'</td><td><span class="chip" style="margin:0;'+(e.type==='contribution'?'border-color:var(--green);color:var(--green)':'border-color:var(--gold);color:var(--gold)')+'">'+(e.type==='contribution'?'Put in':'Taken out')+'</span></td><td>'+esc(e.desc)+(e.who?'<br><span class="muted" style="font-size:12px">'+(e.type==='contribution'?'from ':'to ')+esc(e.who)+'</span>':'')+'</td><td>'+ref(e)+'</td><td class="num" style="color:'+(expIn(e)?'var(--green)':'inherit')+'">'+(expIn(e)?'+ ':'− ')+fmt(e.amount)+'</td>'+acts(e)+'</tr>';
+  let h=pageHead('expenses','Expenses &amp; owner money','What the business spent, by department — and money the owner takes out or puts in')+
+    '<div class="panel row" style="margin-bottom:12px"><div><label>From</label><input type="date" id="expFrom" value="'+expFrom+'"></div><div><label>To</label><input type="date" id="expTo" value="'+expTo+'"></div><button data-act="expMonth">This month</button><button data-act="expToday">Today</button></div>'+
+    '<div class="tabs">'+[['all','All'],['expense','Expenses'],['owner','Owner money']].map(([k,n])=>'<button data-act="expTab" data-id="'+k+'" class="'+(expTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
+  if(expTab==='all'||expTab==='expense'){
+    h+='<h3 class="sh">Expenses <span style="flex:1"></span><button class="primary" data-act="addExp" data-t="expense" style="background:#fff;color:var(--navy);border-color:#fff">+ Expense</button></h3><div class="panel"><div class="kpis" style="margin-bottom:12px">'+
+      kc('expenses','orange','Total expenses',fmt(tot('expense')))+kc('chef','green','Kitchen',fmt(d.Kitchen))+kc('bar','blue','Bar',fmt(d.Bar))+kc('bed','orange','Rooms',fmt(d.Rooms))+kc('building','navy','Shared',fmt(d.Shared))+(d.None?kc('alert','red','Not assigned',fmt(d.None),' style="color:var(--red)"'):'')+'</div>'+
+      (d.None?'<div class="note-or" style="margin-bottom:12px">'+exps.filter(e=>expAlloc(e).None>0.5).length+' expense(s) have no department yet. Press ✎ on them and choose Kitchen, Bar, Rooms or Shared so each department’s statement is right.</div>':'')+
+      '<table><thead><tr><th>Date</th><th>Description</th><th>Method</th><th class="num">Amount</th><th></th></tr></thead><tbody>'+(exps.map(expRow).join('')||'<tr><td colspan="5" class="empty">No expenses in this period.</td></tr>')+'</tbody></table></div>';
+  }
+  if(expTab==='all'||expTab==='owner'){
+    const dr=tot('drawing'), co=tot('contribution'), net=co-dr;
+    h+='<h3 class="sh">Owner money <span style="flex:1"></span><button data-act="addExp" data-t="drawing" style="background:#fff;color:var(--navy);border-color:#fff">+ Owner drawing</button><button data-act="addExp" data-t="contribution" style="background:#fff;color:var(--navy);border-color:#fff;margin-left:6px">+ Owner contribution</button></h3><div class="panel"><div class="kpis" style="margin-bottom:12px">'+
+      kc('user','gold','Owner drawings (taken out)',fmt(dr))+kc('coins','green','Owner contributions (put in)',fmt(co))+kc('debts','navy','Net — put in less taken out',(net<0?'− ':'')+fmt(Math.abs(net)),' style="color:'+(net<0?'var(--red)':'var(--green)')+'"')+'</div>';
+    const groups=['momo','bank','cheque','cash'].concat(pmCustomIds()).map(m=>({m,rs:owner.filter(e=>e.method===m)})).filter(g=>g.rs.length);
+    h+=groups.map(g=>{ const i=g.rs.filter(expIn).reduce((x,e)=>x+e.amount,0), o=g.rs.filter(e=>!expIn(e)).reduce((x,e)=>x+e.amount,0);
+      return '<h4 style="margin:14px 0 6px;color:var(--navy)">'+esc(PM[g.m]||g.m)+' <span class="muted" style="font-weight:400;font-size:13px">— put in '+fmt(i)+' · taken out '+fmt(o)+'</span></h4><table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Reference</th><th class="num">Amount</th><th></th></tr></thead><tbody>'+g.rs.map(ownRow).join('')+'</tbody></table>'; }).join('')||'<p class="empty" style="padding:14px">No owner drawings or contributions in this period.</p>';
+    h+='</div>';
   }
   return h;
 }
@@ -2570,7 +2586,7 @@ function chipHtml(){
   const dot={ok:'#2e9b5a',syncing:'#c9a227',offline:'#c9a227',error:'#c0392b',idle:'#999',off:'#c0392b'}[syncState]||'#999', u=curUser();
   if(isOwner()) return '<button class="acct" data-act="acct" title="'+esc(AUTH.email)+'"><span style="color:'+dot+'">●</span> 🛠 App owner</button>';
   if(isViewer()) return '<button class="acct" data-act="acct" title="'+esc(AUTH.email)+'"><span style="color:'+dot+'">●</span> 👁 App owner · view only</button>';
-  return '<button class="acct" data-act="acct" title="'+esc(AUTH.email)+(u&&!u.manager?' — tap to lock':'')+'"><span style="color:'+dot+'">●</span> 🔒 '+(u?(u.manager?'Manager':esc(u.name)+' · Waiter'):'Locked')+(cloudDirty&&syncState!=='syncing'?' · not saved online':'')+'</button>';
+  return '<button class="acct" data-act="acct" title="'+esc(AUTH.email)+(u&&!u.manager?' — tap to lock':'')+'"><span style="color:'+dot+'">●</span> 🔒 '+(u?(u.manager?(u.name&&u.name!=='Manager'?esc(u.name)+' · Manager':'Manager'):esc(u.name)+' · Waiter'):'Locked')+(cloudDirty&&syncState!=='syncing'?' · not saved online':'')+'</button>';
 }
 function updateChip(){ const c=document.getElementById('acctChip'); if(c) c.innerHTML=chipHtml(); }
 function acctModal(){
