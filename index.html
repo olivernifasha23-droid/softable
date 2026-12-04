@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-04.44">
+<meta name="sb-build" content="havigo-2026-12-04.45">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
-<meta name="theme-color" content="#1f4d3d">
+<meta name="theme-color" content="#0b3b66">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HaviGo">
@@ -19,11 +19,6 @@
   --green:#1f4d3d; --green2:#2d6a54; --gold:#c08a28; --red:#b3372f; --blue:#2c5f8a;
   --free:#fffdf8; --occ:#fbeccb; --ready:#d5ecd9; --bill:#d6e4f3;
   --r:10px; --shadow:0 1px 2px rgba(30,40,35,.08),0 4px 14px rgba(30,40,35,.06);
-}
-@media (prefers-color-scheme:dark){
-  :root{ --bg:#14201b; --panel:#1c2b24; --ink:#eef1ea; --soft:#9db0a5; --rule:#2f4339; --rule2:#41584b;
-    --green:#3f8a6c; --green2:#4da07e; --gold:#e0a944; --red:#e0665c; --blue:#6aa6d6;
-    --free:#1c2b24; --occ:#4a3c1c; --ready:#1f4a31; --bill:#1e3b55; --shadow:0 1px 2px rgba(0,0,0,.4); }
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -43,27 +38,7 @@ h2{margin:0 0 12px;font-size:20px}
 h3{margin:18px 0 8px;font-size:15px;color:var(--green)}
 .muted{color:var(--soft)}
 .num{font-variant-numeric:tabular-nums;text-align:right}
-#top{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--green);color:#fff;position:sticky;top:0;z-index:20;flex-wrap:wrap}
-#top .brand{font-weight:700;font-size:18px;letter-spacing:.2px}
-#top .brand small{display:block;font-weight:400;font-size:11px;opacity:.75;letter-spacing:.05em}
-#top nav{display:flex;gap:4px;flex:1;flex-wrap:wrap}
-#top nav button{background:transparent;border:0;color:#fff;opacity:.8;padding:8px 14px;border-radius:8px}
-#top nav button.on{background:rgba(255,255,255,.18);opacity:1;font-weight:600}
-@media (max-width:700px){
-#top{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px 8px;padding:8px 10px}
-#top .brand{grid-column:1;grid-row:1}
-#top #acctChip{grid-column:2;grid-row:1}
-#top #clock{grid-column:3;grid-row:1;font-size:13px;opacity:.85}
-#top nav{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px}
-#top nav button{display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;min-height:44px;padding:6px 8px;font-size:14px;line-height:1.2;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.07);opacity:1;border-radius:10px;white-space:normal}
-#top nav button.on{background:#fff;color:var(--green);border-color:#fff}
-#top nav button.on .chip{border-color:var(--green)!important;color:var(--green)!important}
-}
 .tabpick{display:flex;flex-wrap:wrap;gap:4px 12px}.tabpick label{display:flex;align-items:center;gap:5px;font-size:13px;text-transform:none;letter-spacing:0;color:var(--ink);white-space:nowrap;margin:0}.tabpick input{width:auto;margin:0}
-#top select{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.35)}
-#top select option{color:#000}
-#clock{font-variant-numeric:tabular-nums;opacity:.85}
-#app{padding:16px;max-width:1500px;margin:0 auto}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
 .tabs button{border-radius:999px;padding:7px 16px}
 .tabs button.on{background:var(--green);color:#fff;border-color:var(--green)}
@@ -161,10 +136,101 @@ td input,td select{width:100%;padding:5px 7px}
   body.print-roll .receipt{max-width:72mm;width:72mm;font-size:9.5pt;padding:0}
 }
 .receipt .big-title{display:none;text-align:center;font-size:15pt;letter-spacing:.2em;font-weight:700;margin-bottom:6px}
+
+/* ===== new look: navy sidebar, light-blue pages, green accents ===== */
+:root{ --bg:#e9f2fb; --panel:#fff; --ink:#142a3e; --soft:#5d7388; --rule:#dbe6f1; --rule2:#c3d3e3;
+  --green:#1b8f4f; --green2:#16783f; --navy:#0b3b66; --navy2:#124f86; --blue:#1f6fb5; --gold:#c08a28; --red:#c0392b;
+  --free:#fff; --occ:#fdf0d2; --ready:#d7f0df; --bill:#d9e8f7; --r:12px; --sbw:232px;
+  --shadow:0 1px 2px rgba(11,59,102,.08),0 6px 18px rgba(11,59,102,.07); }
+body{background:var(--bg);background-image:linear-gradient(180deg,#e3effb 0,#eef5fc 260px)}
+h2{font-size:22px;color:var(--navy)}
+th{background:#eaf2fb;color:var(--navy);border-bottom:2px solid var(--rule2)}
+.kpi{border-radius:var(--r);box-shadow:var(--shadow)}
+.panel{border-color:var(--rule);box-shadow:var(--shadow)}
+button{border-color:var(--rule2)} button:hover{border-color:var(--green)}
+#top{position:fixed;left:0;top:0;bottom:0;width:var(--sbw);display:flex;flex-direction:column;padding:16px 0 12px;background:linear-gradient(180deg,#07325a 0%,#0a4a7c 58%,#0b3a63 100%);color:#fff;z-index:30;overflow:auto;transition:transform .22s}
+#top .brand{display:flex;flex-direction:column;align-items:center;font-weight:800;font-size:27px;letter-spacing:.2px;padding:2px 10px 16px}
+#top .brand small{display:block;font-weight:400;font-size:13px;opacity:.85;letter-spacing:.02em}
+#top .brand .lg{width:46px;height:46px;margin-bottom:2px}
+#top nav{display:flex;flex-direction:column;gap:3px;padding:12px 10px;border-top:1px solid rgba(255,255,255,.14);flex:1}
+#top nav button{display:flex;align-items:center;gap:13px;width:100%;background:transparent;border:0;color:#e4eef9;opacity:.95;padding:11px 14px;border-radius:10px;text-align:left;font-size:15px}
+#top nav button:hover{background:rgba(255,255,255,.1)}
+#top nav button.on{background:#1fa05a;color:#fff;opacity:1;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+#top nav button svg{width:22px;height:22px;flex:none}
+#top .sbfoot{padding:8px 12px}
+#top .help{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:12px;padding:12px 8px;font-size:14px}
+#top .help small{font-size:12px;opacity:.85}
+#top .help svg{width:26px;height:26px}
+#bar{position:sticky;top:0;z-index:20;margin-left:var(--sbw);display:flex;align-items:center;gap:12px;padding:10px 20px;background:rgba(255,255,255,.96);border-bottom:2px solid #1fa05a;backdrop-filter:blur(6px)}
+#bar .burger{border:0;background:transparent;padding:6px;color:var(--navy);line-height:0}
+#bar .burger svg{width:26px;height:26px}
+#bar .sp{flex:1}
+#bar .per{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+#bar .per svg{width:22px;height:22px;color:var(--navy)}
+#bar .per select{border:0;background:transparent;font-weight:600;padding:4px 2px;color:var(--ink);cursor:pointer}
+#clock{font-variant-numeric:tabular-nums;color:var(--soft)}
+#bar button.acct{background:#fff;border:1px solid var(--rule2);border-radius:999px;padding:6px 14px;font-size:14px}
+#app{margin-left:var(--sbw);padding:18px 22px;max-width:none}
+body.sbHide{--sbw:0px} body.sbHide #top{transform:translateX(-100%)}
+.sbback{display:none}
+@media (max-width:1000px){
+  :root{--sbw:0px} #top{transform:translateX(-100%);width:250px} body.sbOpen #top{transform:none;box-shadow:0 0 40px rgba(0,0,0,.4)}
+  body.sbOpen .sbback{display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:25} #app{padding:14px 12px} #bar{padding:8px 12px}
+  #bar .per span.lbl{display:none} .kpi .v{font-size:19px}
+}
+.phead{display:flex;align-items:center;gap:16px;margin:0 0 14px;flex-wrap:wrap}
+.phead .ico{width:62px;height:62px}
+.phead h1{margin:0;font-size:30px;line-height:1.1;color:var(--navy)}
+.phead p{margin:2px 0 0;color:var(--soft);font-size:15px}
+.phead .tag{margin-left:auto;padding:14px 26px;border-radius:999px;background:linear-gradient(90deg,#e1f1e6,#d9ecf8);color:#1c5b3a;font-style:italic;font-size:15px}
+@media (max-width:700px){ .phead h1{font-size:24px} .phead .ico{width:48px;height:48px} .phead .tag{display:none} }
+.ico{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex:none;color:#fff;width:44px;height:44px;background:var(--green)}
+.ico svg{width:55%;height:55%}
+.ico.blue{background:#1f6fb5}.ico.green{background:#1b8f4f}.ico.orange{background:#f08a24}.ico.navy{background:var(--navy)}.ico.red{background:#c0392b}.ico.gold{background:#c08a28}
+/* section header bars: every heading that sits directly on the page becomes a navy bar joined to its panel */
+#app>h3,h3.sh{display:flex;align-items:center;gap:10px;margin:18px 0 0;padding:11px 16px;font-size:17px;color:#fff;background:linear-gradient(90deg,var(--navy),var(--navy2));border-radius:12px 12px 0 0}
+#app>h3::before,h3.sh::before{content:'';width:22px;height:22px;flex:none;background:rgba(255,255,255,.95);-webkit-mask:var(--hic) center/contain no-repeat;mask:var(--hic) center/contain no-repeat}
+#app>h3+.panel,#app>h3+.two,#app>h3+.kpis,h3.sh+.panel{border-top-left-radius:0;border-top-right-radius:0}
+#app>h3+.panel,h3.sh+.panel{border-top:0}
+.two>.panel{border-radius:var(--r)}
+.dgrid{display:grid;gap:14px;align-items:stretch}
+.g2{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)} .g3{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+@media (max-width:900px){.g2{grid-template-columns:1fr}}
+.netbox{height:100%;position:relative;overflow:hidden;border-radius:16px;padding:22px 24px;background:linear-gradient(135deg,#dff1e4,#c9e8d3);border:1px solid #b5dcc3;display:flex;align-items:center;gap:18px;min-height:150px}
+.netbox.loss{background:linear-gradient(135deg,#fbe6e3,#f5d0cb);border-color:#eab8b2}
+.netbox .ico{width:92px;height:92px;background:#1b8f4f}.netbox.loss .ico{background:#c0392b}
+.netbox .nl{font-size:22px;font-weight:700;color:var(--navy)}
+.netbox .nv{font-size:44px;font-weight:800;color:#12462f;line-height:1.1;font-variant-numeric:tabular-nums}.netbox.loss .nv{color:#a02a20}
+.netbox .nv small{font-size:22px;font-weight:700;color:#1b8f4f;margin-left:4px}.netbox.loss .nv small{color:#c0392b}
+.netbox .vs{display:inline-block;margin-top:8px;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.7);font-size:14px;color:#1c5b3a}
+.netbox.loss .vs{color:#a02a20}
+.netbox>div:nth-child(2){position:relative;z-index:1}
+.netbox .bars5{position:absolute;right:24px;bottom:16px;display:flex;align-items:flex-end;gap:7px;height:100px;opacity:.85}
+.netbox .bars5 i{display:block;width:18px;border-radius:3px 3px 0 0;background:#2faa66}.netbox.loss .bars5 i{background:#d9776c}
+@media (max-width:700px){ .netbox .bars5{display:none} .netbox .ico{width:64px;height:64px} .netbox .nv{font-size:34px} }
+.dcard{padding:0;overflow:hidden}
+.dcard>.dh{display:flex;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(90deg,#e4eefa,#f2f7fd);border-bottom:1px solid var(--rule)}
+.dcard>.dh b{flex:1;font-size:16px;color:var(--navy)} .dcard>.dh span.u{font-size:12px;font-weight:700;color:var(--navy)}
+.dcard .ico{width:42px;height:42px}
+.dcard table{margin:0} .dcard td{padding:7px 14px}
+.dcard tr.res td{border-top:2px solid var(--navy)}
+tr.res-p td{background:#d9f0df;color:#136b3a} tr.res-l td{background:#fbe0dc;color:#a02a20}
+.note-or{display:flex;gap:10px;align-items:flex-start;background:#fdeed8;border:1px solid #f1cf9d;color:#7a4a08;border-radius:10px;padding:10px 14px;font-size:12.5px;line-height:1.5}
+.note-or::before{content:'!';flex:none;width:24px;height:24px;border-radius:50%;background:#f08a24;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+.cobal{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:0 0 12px 12px;font-weight:700;font-size:17px}
+.cobal.p{background:#d9f0df;color:#136b3a}.cobal.l{background:#fbe0dc;color:#a02a20}
+.cobal .v{margin-left:auto;padding:8px 20px;border-radius:8px;color:#fff;font-size:22px}
+.cobal.p .v{background:#0e5a2f}.cobal.l .v{background:#a02a20}
+.kpi{display:flex;flex-direction:column;gap:2px}
+.kpi.ic{flex-direction:row;align-items:center;gap:14px}
+.kpi.ic .ico{width:48px;height:48px}
+.kpi.ic .l{margin:0}.kpi .v{white-space:nowrap}.netbox .vs{max-width:62%}
+#app>h3,h3.sh{--hic:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 20V10h4v10zM10 20V4h4v16zM16 20v-7h4v7z'/></svg>")}
 </style>
 </head>
 <body>
-<div id="top"></div>
+<div id="top"></div><div class="sbback" id="sbback"></div>
+<div id="bar"></div>
 <main id="app"></main>
 <div id="modalRoot"></div>
 <div id="toast"></div>
@@ -249,7 +315,7 @@ function needMgr(then){
 }
 
 /* ================= UI state ================= */
-let view='front', roomTab='all', curOrder=null, catTab='all', search='', kStation='All', setupTab='business';
+let view='dash', roomTab='all', curOrder=null, catTab='all', search='', kStation='All', setupTab='business';
 let repFrom=dkey(Date.now()), repTo=dkey(Date.now());
 
 /* ================= modal ================= */
@@ -469,21 +535,55 @@ function printNow(){
 }
 function receiptModal(oid){ const o=order(oid); if(!o) return; modal('<div class="no-print"><h2>Receipt</h2></div>'+receiptHtml(o)+'<div class="acts no-print">'+printSizeSel()+o.payments.filter(p=>p.loanId).map(p=>'<button data-act="loanReceipt" data-id="'+p.loanId+'">Debt receipt</button>').join('')+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
 
+/* ================= new look: icons, page heads, sidebar ================= */
+const IC={
+ dash:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+ front:'<path d="M5 18h14M7 18a5 5 0 0110 0M12 7V5M10 5h4"/><path d="M4 21h16"/>',
+ floor:'<path d="M7 3v7a2 2 0 004 0V3M9 3v18M17 21V3c-2.2 1.2-3 4-3 7h3"/>',
+ kitchen:'<path d="M4 11h16v6a3 3 0 01-3 3H7a3 3 0 01-3-3zM8 8V5M12 8V3M16 8V5"/>',
+ reports:'<path d="M5 21V11M12 21V4M19 21v-7"/>',
+ debts:'<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.8 0-3 .9-3 2.1s1.2 1.8 3 2.2 3 1 3 2.2-1.2 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/>',
+ expenses:'<path d="M3 8a2 2 0 012-2h13v3M3 8v10a2 2 0 002 2h14a1 1 0 001-1V9a1 1 0 00-1-1H3zM16 14.5h2"/>',
+ setup:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+ logout:'<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>',
+ menu:'<path d="M4 6h16M4 12h16M4 18h16"/>', cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+ bar:'<path d="M4 4h16l-8 9zM12 13v7M8 20h8"/>', chef:'<path d="M7 15V10a3.5 3.5 0 013-5 3.5 3.5 0 014 0 3.5 3.5 0 013 5v5zM7 19h10"/>', bed:'<path d="M3 19V6M3 15h18v4M21 15v-2a3 3 0 00-3-3h-7v5"/><circle cx="7" cy="11" r="1.6"/>',
+ trend:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', building:'<path d="M4 21V5l8-2v18M12 9h8v12M7 9h2M7 13h2M7 17h2M15 13h2M15 17h2"/>',
+ coins:'<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3 3 7 3s7-1.3 7-3v-5"/>',
+ users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-5.5 6.5-5.5s6.5 1.9 6.5 5.5M16 4.5a3.5 3.5 0 010 7M21.5 20c0-2.7-1.6-4.4-4-5.1"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7z"/>', help:'<path d="M4 14v-2a8 8 0 0116 0v2M4 14h3v5H5a1 1 0 01-1-1zM20 14h-3v5h2a1 1 0 001-1zM17 19c0 1.5-2 2-5 2"/>',
+ orders:'<path d="M7 3h10a1 1 0 011 1v17l-3-2-3 2-3-2-3 2V4a1 1 0 011-1zM9 8h6M9 12h6"/>', alert:'<path d="M12 3l10 18H2zM12 10v5M12 18v.5"/>'
+};
+const ic=(n,sw)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(sw||2)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(IC[n]||'')+'</svg>';
+const icoSpan=(n,cls)=>'<span class="ico '+(cls||'')+'">'+ic(n)+'</span>';
+function pageHead(icon,title,sub,tag){ return '<div class="phead">'+icoSpan(icon,'green')+'<div><h1>'+title+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div>'+(tag?'<div class="tag">'+tag+'</div>':'')+'</div>'; }
+const PERIODS=[['today','Today'],['month','This month'],['last','Last month'],['year','This year']];
+function periodRange(k){ const n=new Date(), t=dkey(Date.now()); if(k==='today') return [t,t]; if(k==='month') return [dkey(new Date(n.getFullYear(),n.getMonth(),1)),t]; if(k==='last'){ const a=new Date(n.getFullYear(),n.getMonth()-1,1), b=new Date(n.getFullYear(),n.getMonth(),0); return [dkey(a),dkey(b)]; } return [dkey(new Date(n.getFullYear(),0,1)),t]; }
+function periodKey(){ for(const [k] of PERIODS){ const r=periodRange(k); if(r[0]===repFrom&&r[1]===repTo) return k; } return 'custom'; }
+function toggleSb(){ const b=document.body; if(window.innerWidth<=1000) b.classList.toggle('sbOpen'); else { b.classList.toggle('sbHide'); try{ localStorage.setItem('havigo.sbhide',b.classList.contains('sbHide')?'1':'0'); }catch(e){} } }
+try{ if(localStorage.getItem('havigo.sbhide')==='1') document.body.classList.add('sbHide'); }catch(e){}
+function helpModal(){ modal('<h2>Need help?</h2><p>Tell the person who set up HaviGo for you what you were doing and what you saw on the screen. Quote this version so they know exactly which copy you have:</p><p><b>'+esc((document.querySelector('meta[name=sb-build]')||{}).content||'')+'</b></p><p class="muted" style="font-size:13px">If something looks old after an update, close the app, open it again and press Ctrl + Shift + R (or pull down to refresh on a phone).</p><div class="acts"><button class="primary" data-act="closeModal">Close</button></div>'); }
+
 /* ================= views ================= */
 function renderTop(){
-  const tabs0=[['front','Front desk'],['floor','Restaurant'],['kitchen','Kitchen, Bar & Rooms'],['expenses','Expenses'],['debts','Debts & Loans'],['reports','Reports'],['setup','Setup']]; const kName=()=>hasTab('daily')&&hasTab('kitchen')?'Daily takings & Live orders':hasTab('daily')?'Daily takings':'Live orders (kitchen & bar)';
+  const tabs0=[['dash','Dashboard'],['front','Front Desk'],['floor','Restaurant'],['kitchen','Kitchen, Bar & Rooms'],['reports','Reports'],['debts','Debts & Loans'],['expenses','Expenses'],['setup','Setup']]; const kName=()=>hasTab('daily')&&hasTab('kitchen')?'Daily takings & Live orders':hasTab('daily')?'Daily takings':'Live orders (kitchen & bar)';
   const tabs=isMgr()?tabs0:myViews().map(v=>[v,v==='kitchen'?kName():(tabs0.find(t=>t[0]===v)||[v,v])[1]]).filter(t=>t[0]!=='stay'&&t[0]!=='order');
   const readyCount = S.orders.filter(o=>o.status==='open').reduce((n,o)=>n+o.lines.filter(l=>l.status==='sent'||l.status==='preparing').length,0);
+  const logo='<svg class="lg" viewBox="0 0 48 48" fill="none"><path d="M6 36l12-12 8 8 16-18" stroke="#4ad07a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 14h10v10" stroke="#4ad07a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   document.getElementById('top').innerHTML=
-    '<div class="brand">HaviGo<small>Eat. Stay. Explore.</small></div>'+
-    '<nav>'+tabs.map(([k,n])=>'<button data-act="nav" data-v="'+k+'" class="'+((view===k||(k==='floor'&&view==='order')||(k==='front'&&view==='stay'))?'on':'')+'">'+n+(k==='kitchen'&&readyCount&&hasTab('kitchen')?' <span class="chip" style="border-color:#fff;color:#fff">'+readyCount+'</span>':'')+'</button>').join('')+'</nav>'+
-    
-    '<span id="acctChip">'+chipHtml()+'</span><span id="clock">'+tm(Date.now())+'</span>';
+    '<div class="brand">'+logo+'HaviGo<small>Grow Smarter</small></div>'+
+    '<nav>'+tabs.map(([k,n])=>'<button data-act="nav" data-v="'+k+'" class="'+((view===k||(k==='floor'&&view==='order')||(k==='front'&&view==='stay'))?'on':'')+'">'+ic(k)+'<span>'+n+'</span>'+(k==='kitchen'&&readyCount&&hasTab('kitchen')?' <span class="chip" style="border-color:#fff;color:#fff">'+readyCount+'</span>':'')+'</button>').join('')+
+    ((HG_ACCOUNTS||signedIn())?'<button data-act="acct" title="Account — lock, switch user or sign out">'+ic('logout')+'<span>Logout</span></button>':'')+'</nav>'+
+    '<div class="sbfoot"><button class="help" data-act="helpModal">'+ic('help')+'<b>Need Help?</b><small>Contact Support</small></button></div>';
+  document.getElementById('bar').innerHTML=
+    '<button class="burger" data-act="toggleSb" title="Menu">'+ic('menu')+'</button><span class="sp"></span>'+
+    ((view==='reports'||view==='dash')?'<label class="per no-print" style="margin:0;text-transform:none;letter-spacing:0">'+ic('cal')+'<span class="lbl">Current Period:</span><select id="periodSel">'+PERIODS.map(([k,n])=>'<option value="'+k+'"'+(periodKey()===k?' selected':'')+'>'+n+'</option>').join('')+(periodKey()==='custom'?'<option value="custom" selected>Custom dates</option>':'')+'</select></label>':'')+
+    '<span id="clock">'+tm(Date.now())+'</span><span id="acctChip">'+chipHtml()+'</span>';
 }
 function render(){
   renderTop();
   const app=document.getElementById('app');
-  app.innerHTML = ({expenses:viewExpenses,debts:viewDebts,front:viewFront,stay:viewStay,floor:viewFloor,order:viewOrder,kitchen:viewKitchen,reports:viewReports,setup:viewSetup}[view]||viewFront)();
+  app.innerHTML = ({dash:viewDash,expenses:viewExpenses,debts:viewDebts,front:viewFront,stay:viewStay,floor:viewFloor,order:viewOrder,kitchen:viewKitchen,reports:viewReports,setup:viewSetup}[view]||viewFront)();
 }
 
 /* ---- floor ---- */
@@ -598,7 +698,7 @@ function viewReports(){
   const maxH=Math.max(1,...hours);
   const tbl=(obj,cols,kind)=>'<table><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+(Object.keys(obj).length?Object.entries(obj).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>'<tr class="click" data-act="drill" data-k="'+kind+'" data-v="'+esc(k)+'"><td>'+esc(k)+'</td><td class="num">'+(v.n!=null?v.n:v.q)+'</td><td class="num">'+fmt(v.s)+'</td></tr>').join(''):'<tr><td colspan="3" class="muted">No sales.</td></tr>')+'</tbody></table>';
   const low=S.items.filter(i=>i.track&&i.stock<=10).sort((a,b)=>a.stock-b.stock);
-  return '<h2>Reports</h2><div class="panel row" style="margin-bottom:14px"><div><label>From</label><input type="date" id="repFrom" value="'+repFrom+'"></div><div><label>To</label><input type="date" id="repTo" value="'+repTo+'"></div>'+
+  return pageHead('reports','Reports','Financial and operational reports at a glance','Better insights. Stronger decisions.')+'<div class="panel row" style="margin-bottom:14px"><div><label>From</label><input type="date" id="repFrom" value="'+repFrom+'"></div><div><label>To</label><input type="date" id="repTo" value="'+repTo+'"></div>'+
     '<button data-act="repToday">Today</button><button data-act="repMonth">This month</button><button data-act="repLastMonth">Last month</button><button data-act="repCsv">⬇ Export CSV</button><button class="primary" data-act="reportModal">🖨 Print / PDF report</button></div>'+
     plPanelHtml()+deptReportHtml()+moneyReportHtml()+hotelReportHtml()+'<h3>Restaurant & bar</h3>'+'<div class="kpis"><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Sales</div><div class="v">'+fmt(sales)+'</div></div><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Orders</div><div class="v">'+os.length+'</div></div><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Average order</div><div class="v">'+fmt(os.length?sales/os.length:0)+'</div></div><div class="kpi click" data-act="drill" data-k="rovat"><div class="l">VAT in sales</div><div class="v">'+fmt(vat)+'</div></div><div class="kpi click" data-act="drill" data-k="rodisc"><div class="l">Discounts</div><div class="v">'+fmt(disc)+'</div></div><div class="kpi click" data-act="drill" data-k="void"><div class="l">Cancelled items</div><div class="v">'+voids+'</div></div></div>'+
     '<div class="two"><div class="panel"><h3 style="margin-top:0">By payment method</h3><table><tbody>'+['momo','cash'].concat(pmCustomIds(),['debt','room']).map(m=>'<tr class="click" data-act="drill" data-k="pay" data-v="'+m+'"><td>'+esc(({debt:'On credit (Debt / Loan)',room:'Charged to guest room'})[m]||PM[m])+'</td><td class="num">'+fmt(meth[m]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
@@ -637,7 +737,7 @@ document.addEventListener('change',e=>{ const t=e.target; if(!t||!t.dataset) ret
 
 function viewSetup(){
   const tabs=[['business','Business details'],['companies','Companies & partners'],['guestrooms','Guest rooms'],['rooms','Dining areas & tables'],['menu','Menu & stock'],['waiters','Waiters'],['paymethods','Payment methods'],['currencies','Currencies & rates']].concat([['data','Backup']]);
-  let h='<h2>Setup</h2><div class="tabs">'+tabs.map(([k,n])=>'<button data-act="setupTab" data-id="'+k+'" class="'+(setupTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
+  let h=pageHead('setup','Setup','Business details, rooms, menu, people')+'<div class="tabs">'+tabs.map(([k,n])=>'<button data-act="setupTab" data-id="'+k+'" class="'+(setupTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
   if(setupTab==='rooms'){
     h+=S.rooms.map(r=>{ const ts=S.tables.filter(t=>t.roomId===r.id);
       return '<div class="panel" style="margin-bottom:12px"><div class="row" style="margin-bottom:8px"><div style="flex:1;min-width:200px"><label>Dining area name</label><input '+bind('room',r.id,'name')+' value="'+esc(r.name)+'" style="width:100%"></div><button class="danger" data-act="delRoom" data-id="'+r.id+'">Delete area</button></div>'+
@@ -677,6 +777,7 @@ function viewSetup(){
 
 /* ================= events ================= */
 const ACT={
+  toggleSb, helpModal,
   nav:d=>{ if(d.v==='setup'||d.v==='reports'){ needMgr(()=>{ cancelOrderIfEmpty(); view=d.v; curOrder=null; render(); }); } else { cancelOrderIfEmpty(); view=d.v; curOrder=null; render(); } },
   roomTab:d=>{ roomTab=d.id; render(); }, openTable:d=>openTable(d.id), openOrder:d=>{ curOrder=d.id; view='order'; render(); }, newTake:newTakeaway,
   catTab:d=>{ catTab=d.id; render(); }, addItem:d=>addItem(d.id), lineQty:d=>lineQty(d.id,Number(d.d)), lineNote:d=>lineNote(d.id), lineVoid:d=>lineVoid(d.id),
@@ -710,6 +811,7 @@ document.addEventListener('change',e=>{
   if(!isMgr()&&((el.id==='orderWaiter'&&!canEditTab())||(el.id!=='orderWaiter'&&el.dataset&&el.dataset.e))){ toast('Only the manager can change this'); render(); return; }
   if(el.id==='orderWaiter'){ const o=order(curOrder); if(o&&o.status==='open'){ o.waiterId=el.value; save(); render(); } return; }
   if(el.id==='waiterSel'){ const w=waiter(el.value); if(!w){ S.waiter=''; save(); return; } const wp=w.manager?S.settings.managerPin:w.pin; if(wp){ const p=prompt('PIN for '+w.name); if(p!==wp){ toast('Wrong PIN'); render(); return; } } S.waiter=w.id; save(); return; }
+  if(el.id==='periodSel'){ if(el.value!=='custom'){ const r=periodRange(el.value); repFrom=r[0]; repTo=r[1]; render(); } return; }
   if(el.id==='deptSpread'){ deptSpread=el.value; render(); return; }
   if(el.id==='repFrom'){ repFrom=el.value||repFrom; render(); return; } if(el.id==='repTo'){ repTo=el.value||repTo; render(); return; }
   if(el.id==='importFile'){ const f=el.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d||d.v!==1||!d.rooms) throw 0; if(!confirm('Replace current data with this backup?')) return; S=d; save(); view='floor'; render(); toast('Backup restored'); }catch(x){ toast('That is not a HaviGo backup'); } }; r.readAsText(f); return; }
@@ -1066,7 +1168,7 @@ function viewDebts(){
   list.sort((a,b)=>b.date.localeCompare(a.date)||b.no-a.no);
   const owedToUs=mine.filter(l=>l.dir==='lent').reduce((s,l)=>s+loanBal(l),0), weOwe=mine.filter(l=>l.dir==='borrowed').reduce((s,l)=>s+loanBal(l),0);
   const addLbl={customer:'+ Customer debt',loan:'+ Loan',inter:'+ Inter-company transfer'}[debtTab];
-  let h='<h2>Debts & Loans</h2><div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="tabs" style="margin:0">'+Object.keys(KIND_LABEL).map(k=>'<button data-act="debtTab" data-id="'+k+'" class="'+(debtTab===k?'on':'')+'">'+KIND_LABEL[k]+'<span class="cnt">'+all.filter(l=>l.kind===k&&loanBal(l)>0.5).length+'</span></button>').join('')+'</div><button class="primary" data-act="addLoan" data-k="'+debtTab+'">'+addLbl+'</button></div>'+
+  let h=pageHead('debts','Debts &amp; Loans','Who owes us and whom we owe')+'<div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="tabs" style="margin:0">'+Object.keys(KIND_LABEL).map(k=>'<button data-act="debtTab" data-id="'+k+'" class="'+(debtTab===k?'on':'')+'">'+KIND_LABEL[k]+'<span class="cnt">'+all.filter(l=>l.kind===k&&loanBal(l)>0.5).length+'</span></button>').join('')+'</div><button class="primary" data-act="addLoan" data-k="'+debtTab+'">'+addLbl+'</button></div>'+
     '<div class="kpis"><div class="kpi"><div class="l">'+(debtTab==='customer'?'Customers owe us':'Owed to us')+'</div><div class="v">'+fmt(owedToUs)+'</div></div>'+(debtTab==='customer'?'':'<div class="kpi"><div class="l">We owe</div><div class="v">'+fmt(weOwe)+'</div></div>')+'<div class="kpi"><div class="l">Open items</div><div class="v">'+mine.filter(l=>loanBal(l)>0.5).length+'</div></div></div>';
   if(debtTab==='customer'){
     const by={}; mine.forEach(l=>{ const k=l.to; (by[k]=by[k]||{amt:0,paid:0,n:0}); by[k].amt+=l.amount; by[k].paid+=loanPaid(l); by[k].n++; });
@@ -1218,37 +1320,40 @@ function deptStmtHtml(k,st,print){
   const x=st.dep[k], c=plColor(x.result), cats=Object.entries(x.byCat).sort((a,b)=>b[1]-a[1]);
   const cl=(kk,v)=>print?'':' class="click" data-act="drill" data-k="'+kk+'" data-v="'+v+'"';
   const title='Statement from '+({Bar:'the Bar',Kitchen:'the Kitchen',Rooms:'the Rooms'})[k];
-  const t='<table'+(print?' class="rt2t"':'')+'><thead><tr><th>'+title+'</th><th class="num">RWF</th></tr></thead><tbody>'+
+  const rows=
     '<tr'+cl('dept',k)+'><td><b>Sales — '+DEPT_NAMES[k]+'</b></td><td class="num"><b>'+fmt(x.rev)+'</b></td></tr>'+
     (cats.length?cats.map(([cn,v])=>'<tr'+cl('dept_exp',k)+'><td style="padding-left:18px">Less: '+esc(cn)+'</td><td class="num">− '+fmt(v)+'</td></tr>').join(''):'<tr><td style="padding-left:18px" class="muted">No expenses assigned to '+DEPT_NAMES[k]+'</td><td class="num">0</td></tr>')+
     '<tr><td><b>Total expenses — '+DEPT_NAMES[k]+'</b></td><td class="num"><b>− '+fmt(x.direct)+'</b></td></tr>'+
-    (st.spread?'<tr><td>'+deptResWord(x.profit).charAt(0)+deptResWord(x.profit).slice(1).toLowerCase()+' before shared costs</td><td class="num" style="color:'+plColor(x.profit)+'">'+deptMoney(x.profit)+'</td></tr><tr'+cl('dept_exp','Shared')+'><td>Less: share of shared costs <span class="muted">('+(st.mode==='rev'?'by sales':'equal thirds')+')</span></td><td class="num">− '+fmt(x.share)+'</td></tr>':'')+
-    '<tr style="border-top:2px solid var(--ink,#222);background:'+c+'1a"><td style="color:'+c+'"><b>'+deptResWord(x.result)+' — '+DEPT_NAMES[k]+'</b></td><td class="num" style="color:'+c+';font-size:'+(print?'inherit':'20px')+'"><b>'+deptMoney(x.result)+'</b></td></tr></tbody></table>';
-  return t;
+    (st.spread?'<tr><td>'+deptResWord(x.profit).charAt(0)+deptResWord(x.profit).slice(1).toLowerCase()+' before shared costs</td><td class="num" style="color:'+plColor(x.profit)+'">'+deptMoney(x.profit)+'</td></tr><tr'+cl('dept_exp','Shared')+'><td>Less: share of shared costs <span class="muted">('+(st.mode==='rev'?'by sales':'equal thirds')+')</span></td><td class="num">− '+fmt(x.share)+'</td></tr>':'');
+  const res=(print?'<tr style="border-top:2px solid var(--ink,#222);background:'+c+'1a">':'<tr class="'+(x.result<0?'res-l':'res-p')+'" style="border-top:2px solid var(--navy)">')+'<td'+(print?' style="color:'+c+'"':'')+'><b>'+deptResWord(x.result)+' — '+DEPT_NAMES[k]+'</b></td><td class="num"'+(print?' style="color:'+c+'"':' style="font-size:20px"')+'><b>'+deptMoney(x.result)+'</b></td></tr>';
+  if(print) return '<table class="rt2t"><thead><tr><th>'+title+'</th><th class="num">RWF</th></tr></thead><tbody>'+rows+res+'</tbody></table>';
+  const ico={Bar:['bar','blue'],Kitchen:['chef','green'],Rooms:['bed','orange']}[k];
+  return '<div class="dh">'+icoSpan(ico[0],ico[1])+'<b>'+title+'</b><span class="u">RWF</span></div><table><tbody>'+rows+res+'</tbody></table>';
 }
 /* the whole company: the departments side by side, then the shared costs, then loans — ends at the same balance as the Profit & loss position */
 function deptCompanyHtml(st,print){
-  const cols=DEPT_KEYS.concat(st.spread?[]:['Shared']), cm=st.comp, cl=(kk,v)=>print?'':' class="click" data-act="drill" data-k="'+kk+'" data-v="'+v+'"';
+  const cols=DEPT_KEYS.concat(st.spread?[]:['Shared']), cm=st.comp;
   const rev=k=>k==='Shared'?0:st.dep[k].rev, dir=k=>k==='Shared'?st.shared.total:st.dep[k].direct, shr=k=>k==='Shared'?0:st.dep[k].share;
   const prof=k=>rev(k)-dir(k), res=k=>prof(k)-shr(k);
   const cell=(v,col)=>'<td class="num"'+(col?' style="color:'+plColor(v)+'"':'')+'>'+(v?deptMoney(v):'—')+'</td>';
   const tdc=(v,col)=>'<td class="num"'+(col?' style="color:'+plColor(v)+';font-weight:700"':' style="font-weight:700"')+'>'+(v||col?deptMoney(v):'—')+'</td>';
-  const sum=f=>cols.reduce((a,k)=>a+f(k),0);
-  let h='<table'+(print?' class="rt2t"':'')+'><thead><tr><th>Statement of the whole company</th>'+cols.map(k=>'<th class="num">'+(k==='Shared'?'Shared costs':DEPT_NAMES[k])+'</th>').join('')+'<th class="num">Whole company</th></tr></thead><tbody>'+
+  const sum=f=>cols.reduce((a,k)=>a+f(k),0), cB=plColor(cm.balance);
+  const head='<thead><tr><th>'+(print?'Statement of the whole company':'')+'</th>'+cols.map(k=>'<th class="num">'+(k==='Shared'?'Shared costs':DEPT_NAMES[k])+'</th>').join('')+'<th class="num">'+(print?'Whole company':'Total')+'</th></tr></thead>';
+  const rowsA=
    '<tr><td><b>Sales</b></td>'+cols.map(k=>k==='Shared'?'<td class="num">—</td>':'<td class="num"'+(print?'':' data-act="drill" data-k="dept" data-v="'+k+'" style="cursor:pointer"')+'>'+fmt(rev(k))+'</td>').join('')+'<td class="num"><b>'+fmt(cm.rev)+'</b></td></tr>'+
-   '<tr><td>Less: expenses</td>'+cols.map(k=>'<td class="num"'+(print?'':' data-act="drill" data-k="dept_exp" data-v="'+k+'" style="cursor:pointer"')+'>'+(dir(k)?'− '+fmt(dir(k)):'—')+'</td>').join('')+'<td class="num">− '+fmt(sum(dir))+'</td></tr>'+
-   (st.spread?'<tr><td>Result before shared costs</td>'+cols.map(k=>cell(prof(k),1)).join('')+tdc(sum(prof),1)+'</tr><tr><td>Less: shared costs spread <span class="muted">('+(st.mode==='rev'?'by sales':'equal thirds')+')</span></td>'+cols.map(k=>'<td class="num">'+(shr(k)?'− '+fmt(shr(k)):'—')+'</td>').join('')+'<td class="num">− '+fmt(st.shared.total)+'</td></tr>':'')+
-   '<tr style="border-top:2px solid var(--ink,#222)"><td><b>Result (profit / loss)</b></td>'+cols.map(k=>tdc(res(k),1)).join('')+tdc(cm.result,1)+'</tr>'+
-   '<tr><td>Less: loans <span class="muted">(loans &amp; transfers given + repayments paid)</span></td>'+cols.map(()=>'<td class="num"></td>').join('')+'<td class="num">'+(cm.loans?'− '+fmt(cm.loans):'—')+'</td></tr>'+
-   '<tr style="border-top:2px solid var(--ink,#222);background:'+plColor(cm.balance)+'1a"><td style="color:'+plColor(cm.balance)+'"><b>COMPANY BALANCE — '+deptResWord(cm.balance)+'</b></td>'+cols.map(()=>'<td></td>').join('')+'<td class="num" style="color:'+plColor(cm.balance)+';font-size:'+(print?'inherit':'20px')+'"><b>'+deptMoney(cm.balance)+'</b></td></tr></tbody></table>';
-  return h;
+   '<tr><td>Less: expenses</td>'+cols.map(k=>'<td class="num"'+(print?'':' data-act="drill" data-k="dept_exp" data-v="'+k+'" style="cursor:pointer"')+'>'+(dir(k)?'− '+fmt(dir(k)):'—')+'</td>').join('')+'<td class="num" style="color:'+PL_RED+'">− '+fmt(sum(dir))+'</td></tr>'+
+   (st.spread?'<tr><td>Result before shared costs</td>'+cols.map(k=>cell(prof(k),1)).join('')+tdc(sum(prof),1)+'</tr><tr><td>Less: shared costs spread <span class="muted">('+(st.mode==='rev'?'by sales':'equal thirds')+')</span></td>'+cols.map(k=>'<td class="num">'+(shr(k)?'− '+fmt(shr(k)):'—')+'</td>').join('')+'<td class="num">− '+fmt(st.shared.total)+'</td></tr>':'');
+  const resRow=(print?'<tr style="border-top:2px solid var(--ink,#222)">':'<tr class="res-'+(cm.result<0?'l':'p')+'" style="border-top:2px solid var(--navy)">')+'<td><b>Result (profit / loss)</b></td>'+cols.map(k=>tdc(res(k),1)).join('')+tdc(cm.result,1)+'</tr>';
+  const loanRow='<tr><td>Less: loans <span class="muted">(loans &amp; transfers given + repayments paid)</span></td>'+cols.map(()=>'<td class="num"></td>').join('')+'<td class="num">'+(cm.loans?'− '+fmt(cm.loans):'—')+'</td></tr>';
+  if(print) return '<table class="rt2t">'+head+'<tbody>'+rowsA+resRow+loanRow+'<tr style="border-top:2px solid var(--ink,#222);background:'+cB+'1a"><td style="color:'+cB+'"><b>COMPANY BALANCE — '+deptResWord(cm.balance)+'</b></td>'+cols.map(()=>'<td></td>').join('')+'<td class="num" style="color:'+cB+'"><b>'+deptMoney(cm.balance)+'</b></td></tr></tbody></table>';
+  return '<table>'+head+'<tbody>'+rowsA+resRow+loanRow+'</tbody></table><div class="cobal '+(cm.balance<0?'l':'p')+'"><span class="ico '+(cm.balance<0?'red':'green')+'" style="width:34px;height:34px">'+ic(cm.balance<0?'alert':'trend')+'</span>Company Balance — '+deptResWord(cm.balance).charAt(0)+deptResWord(cm.balance).slice(1).toLowerCase()+'<span class="v">'+deptMoney(cm.balance)+' RWF</span></div>';
 }
 function deptReportHtml(){
   const st=deptStatement(repFrom,repTo,deptSpread), un=st.unCount;
-  return '<h3>Profit &amp; loss by department</h3><div class="panel" style="margin-bottom:12px"><div class="row" style="align-items:end"><div><label>Shared costs (rent, salaries… marked “Shared”)</label><select id="deptSpread"><option value="none"'+(deptSpread==='none'?' selected':'')+'>Keep them separate (not spread)</option><option value="rev"'+(deptSpread==='rev'?' selected':'')+'>Spread across Bar, Kitchen, Rooms — by sales</option><option value="equal"'+(deptSpread==='equal'?' selected':'')+'>Spread across Bar, Kitchen, Rooms — equal thirds</option></select></div></div>'+
-    '<p class="muted" style="margin:8px 0 0;font-size:12.5px">Each statement = that department’s sales (incl. VAT, as in the position above) less the expenses you assigned to it.'+(un?' <b style="color:'+PL_RED+'">'+un+' expense'+(un>1?'s have':' has')+' no department yet ('+fmt(st.unassigned)+') — they are counted as Shared. Open them in the Expenses tab and choose Kitchen, Bar, Rooms or Shared.</b>':'')+'</p></div>'+
-    '<div class="two">'+DEPT_KEYS.map(k=>'<div class="panel">'+deptStmtHtml(k,st,false)+'</div>').join('')+'</div>'+
-    '<div class="panel" style="margin-top:14px;overflow:auto">'+deptCompanyHtml(st,false)+'</div>';
+  return '<h3>Profit &amp; Loss by department</h3><div class="panel" style="margin-bottom:0"><div class="row" style="align-items:center"><div><select id="deptSpread" title="Shared costs"><option value="none"'+(deptSpread==='none'?' selected':'')+'>Keep shared costs separate (Bar, Kitchen, Rooms)</option><option value="rev"'+(deptSpread==='rev'?' selected':'')+'>Spread shared costs — by sales</option><option value="equal"'+(deptSpread==='equal'?' selected':'')+'>Spread shared costs — equal thirds</option></select></div>'+
+    '<div class="note-or" style="flex:1;min-width:260px">Each statement = that department’s sales (incl. VAT, as in the position above) less the expenses assigned to it. Rent, salaries and similar costs marked “Shared” are shown separately unless you choose to spread them.'+(un?'<br><b>'+un+' expense'+(un>1?'s have':' has')+' no department yet ('+fmt(st.unassigned)+') — they are counted as Shared. Open them in the Expenses tab and choose Kitchen, Bar, Rooms or Shared.</b>':'')+'</div></div></div>'+
+    '<div class="dgrid g3" style="margin-top:14px">'+DEPT_KEYS.map(k=>'<div class="panel dcard">'+deptStmtHtml(k,st,false)+'</div>').join('')+'</div>'+
+    '<h3>Statement of the whole company</h3><div class="panel dcard" style="overflow:auto">'+deptCompanyHtml(st,false)+'</div>';
 }
 function deptPrintHtml(){
   const st=deptStatement(repFrom,repTo,deptSpread);
@@ -1260,11 +1365,29 @@ let expTab='all', expFrom=today().slice(0,8)+'01', expTo=today();
 const EXP_TYPES={expense:'Expense',drawing:'Owner drawing',contribution:'Owner contribution'};
 const EXP_CATS=['Salaries','Rent','Electricity & water','Fuel','Food & drinks supplies','Cleaning','Repairs & maintenance','Marketing','Transport','Taxes & fees','Bank charges','Other'];
 const expIn = e=> e.type==='contribution';
+/* ---------- Dashboard ---------- */
+function viewDash(){
+  const p=plSummary(repFrom,repTo), st=deptStatement(repFrom,repTo,'none'), u=unpaidLoans(repTo);
+  const open=S.orders.filter(o=>o.status==='open'), tablesUsed=new Set(open.map(o=>o.tableId).filter(Boolean)).size;
+  const inh=S.hotel.stays.filter(s=>s.status==='in').length, nr=S.hotel.rooms.length;
+  const per=repFrom===repTo?fdl(repFrom):fdl(repFrom)+' → '+fdl(repTo);
+  const k=(i,cls,l,v)=>'<div class="kpi ic">'+icoSpan(i,cls)+'<div><div class="l">'+l+'</div><div class="v">'+v+'</div></div></div>';
+  const parts=[['Bar',p.d.Bar],['Kitchen',p.d.Kitchen],['Rooms & Extras',p.d.Rooms]].map((x,i)=>({n:x[0],v:x[1],c:[RPT_COL.Bar,RPT_COL.Kitchen,RPT_COL.Rooms][i]})).filter(x=>x.v>0);
+  const last=S.expenses.filter(e=>e.type==='expense').slice().sort((a,b)=>b.date.localeCompare(a.date)||b.no-a.no).slice(0,6);
+  const ords=S.orders.filter(o=>o.status==='paid').slice().sort((a,b)=>b.paidAt-a.paidAt).slice(0,6);
+  return pageHead('dash','Dashboard','Overview of your hotel and restaurant — '+per,'Grow smarter, every day.')+
+  '<div class="kpis">'+k('coins','green','Total revenue',fmt(p.rev))+k('expenses','orange','Expenses',fmt(p.exp))+k(p.balance<0?'alert':'trend',p.balance<0?'red':'blue',p.balance<0?'Loss':'Profit',(p.balance<0?'− ':'')+fmt(Math.abs(p.balance)))+k('debts','navy','Cash balance',(p.cash<0?'− ':'')+fmt(Math.abs(p.cash)))+k('users','gold','Owed to us',fmt(u.owedTot))+k('alert','red','We owe',fmt(u.oweTot))+'</div>'+
+  '<div class="dgrid g2"><div class="panel" style="display:flex;flex-direction:column"><h3 style="margin:0 0 8px">Revenue by department</h3>'+(parts.length?'<div style="display:flex;align-items:center;gap:22px;flex-wrap:wrap">'+rptPie(parts).replace('width="118" height="118"','width="150" height="150"')+'<div style="flex:1;min-width:180px"><table><tbody>'+parts.map(x=>'<tr><td><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:'+x.c+';margin-right:8px"></i>'+x.n+'</td><td class="num">'+fmt(x.v)+'</td><td class="num muted">'+(p.rev?(x.v/p.rev*100).toFixed(1):0)+'%</td></tr>').join('')+'</tbody></table></div></div>':'<p class="muted">No sales in this period.</p>')+'</div>'+netBoxHtml(p)+'</div>'+
+  '<h3>Profit &amp; Loss by department</h3><div class="dgrid g3">'+DEPT_KEYS.map(d=>{ const x=st.dep[d], ico={Bar:['bar','blue'],Kitchen:['chef','green'],Rooms:['bed','orange']}[d]; return '<div class="panel dcard"><div class="dh">'+icoSpan(ico[0],ico[1])+'<b>'+DEPT_NAMES[d]+'</b></div><table><tbody><tr><td>Sales</td><td class="num">'+fmt(x.rev)+'</td></tr><tr><td>Expenses</td><td class="num">− '+fmt(x.direct)+'</td></tr><tr class="'+(x.profit<0?'res-l':'res-p')+'"><td><b>'+deptResWord(x.profit)+'</b></td><td class="num"><b>'+deptMoney(x.profit)+'</b></td></tr></tbody></table></div>'; }).join('')+'</div>'+
+  '<h3>Right now</h3><div class="kpis">'+k('orders','blue','Open orders',open.length)+k('floor','green','Tables in use',tablesUsed+' of '+S.tables.length)+k('bed','orange','Rooms occupied',inh+' of '+nr)+'</div>'+
+  '<div class="two" style="margin-top:6px"><div class="panel"><h3 style="margin-top:0">Latest expenses</h3><table><tbody>'+(last.map(e=>'<tr><td>'+fd(e.date)+'</td><td>'+esc(e.desc||'')+'<br><span class="muted" style="font-size:12px">'+esc(expDeptLabel(e))+'</span></td><td class="num">'+fmt(e.amount)+'</td></tr>').join('')||'<tr><td class="muted">Nothing yet.</td></tr>')+'</tbody></table></div>'+
+  '<div class="panel"><h3 style="margin-top:0">Latest closed orders</h3><table><tbody>'+(ords.map(o=>'<tr><td>#'+o.no+'</td><td>'+dkey(o.paidAt)+' '+tm(o.paidAt)+'<br><span class="muted" style="font-size:12px">'+esc(orderLabel(o))+'</span></td><td class="num">'+fmt(totals(o).total)+'</td></tr>').join('')||'<tr><td class="muted">Nothing yet.</td></tr>')+'</tbody></table></div></div>';
+}
 function viewExpenses(){
   const inRange=S.expenses.filter(e=>e.date>=expFrom&&e.date<=expTo);
   const tot=t=>inRange.filter(e=>e.type===t).reduce((s,e)=>s+e.amount,0);
   const list=inRange.filter(e=>expTab==='all'||e.type===expTab).sort((a,b)=>b.date.localeCompare(a.date)||b.no-a.no);
-  let h='<h2>Expenses & owner money</h2><div class="panel row" style="margin-bottom:12px"><div><label>From</label><input type="date" id="expFrom" value="'+expFrom+'"></div><div><label>To</label><input type="date" id="expTo" value="'+expTo+'"></div><button data-act="expMonth">This month</button><button data-act="expToday">Today</button><span style="flex:1"></span><button class="primary" data-act="addExp" data-t="expense">+ Expense</button><button data-act="addExp" data-t="drawing">+ Owner drawing</button><button data-act="addExp" data-t="contribution">+ Owner contribution</button></div>'+
+  let h=pageHead('expenses','Expenses &amp; owner money','Record what was spent, by department')+'<div class="panel row" style="margin-bottom:12px"><div><label>From</label><input type="date" id="expFrom" value="'+expFrom+'"></div><div><label>To</label><input type="date" id="expTo" value="'+expTo+'"></div><button data-act="expMonth">This month</button><button data-act="expToday">Today</button><span style="flex:1"></span><button class="primary" data-act="addExp" data-t="expense">+ Expense</button><button data-act="addExp" data-t="drawing">+ Owner drawing</button><button data-act="addExp" data-t="contribution">+ Owner contribution</button></div>'+
     '<div class="kpis"><div class="kpi"><div class="l">Expenses</div><div class="v">'+fmt(tot('expense'))+'</div></div><div class="kpi"><div class="l">Owner drawings (out)</div><div class="v">'+fmt(tot('drawing'))+'</div></div><div class="kpi"><div class="l">Owner contributions (in)</div><div class="v">'+fmt(tot('contribution'))+'</div></div></div>'+
     (function(){ const t={Bar:0,Kitchen:0,Rooms:0,Shared:0,None:0}; inRange.filter(e=>e.type==='expense').forEach(e=>{ const a=expAlloc(e); Object.keys(t).forEach(k=>t[k]+=a[k]); }); return (t.Bar+t.Kitchen+t.Rooms+t.Shared+t.None)?'<p class="muted" style="margin:-4px 0 12px">Expenses by department — <b>Kitchen</b> '+fmt(t.Kitchen)+' · <b>Bar</b> '+fmt(t.Bar)+' · <b>Rooms</b> '+fmt(t.Rooms)+' · <b>Shared</b> '+fmt(t.Shared)+(t.None?' · <b style="color:var(--red)">Not assigned '+fmt(t.None)+'</b>':'')+'</p>':''; })()+
     '<div class="tabs">'+[['all','All'],['expense','Expenses'],['drawing','Owner drawing'],['contribution','Owner contribution']].map(([k,n])=>'<button data-act="expTab" data-id="'+k+'" class="'+(expTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
@@ -1652,6 +1775,7 @@ setTimeout(()=>checkUpdate(false),2500);
 setInterval(()=>checkUpdate(false),30*60*1000);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checkUpdate(false); });
 window.addEventListener('online',()=>checkUpdate(false));
+document.addEventListener('click',e=>{ if(e.target.closest&&(e.target.closest('#top nav button')||e.target.id==='sbback')) document.body.classList.remove('sbOpen'); });
 
 /* ================= Profit & loss position + printable report with a letter ================= */
 const PL_RED='#c0392b', PL_GREEN='#1e8e4e';
@@ -1680,15 +1804,23 @@ function plSummary(from,to){
 }
 const plColor = b=> b<0?PL_RED:(b>0?PL_GREEN:'#555');
 const plWord = b=> b<0?'LOSS':(b>0?'PROFIT':'BREAK-EVEN');
+function prevPeriod(){ const a=new Date(repFrom+'T12:00:00'), b=new Date(repTo+'T12:00:00'), days=Math.round((b-a)/864e5)+1, pe=new Date(a.getTime()-864e5), ps=new Date(pe.getTime()-(days-1)*864e5); return [dkey(ps),dkey(pe)]; }
+function netBoxHtml(p){
+  const loss=p.balance<0, pv=prevPeriod(), pb=plSummary(pv[0],pv[1]).balance; let vs='';
+  if(pb!==0&&p.balance!==pb){ const ch=(p.balance-pb)/Math.abs(pb)*100; vs=(ch>=0?'▲ ':'▼ ')+Math.abs(Math.round(ch))+'% vs last period'; } else if(pb!==0) vs='Same as last period'; else if(p.balance!==0) vs='Nothing recorded in the last period';
+  const hs=[28,45,60,78,100].map(h=>'<i style="height:'+h+'%"></i>').join('');
+  return '<div class="netbox'+(loss?' loss':'')+'">'+icoSpan(loss?'alert':'trend','')+'<div><div class="nl">'+(loss?'Net Loss':'Net Profit')+'</div><div class="nv">'+fmt(Math.abs(p.balance))+' <small>RWF</small></div>'+(vs?'<span class="vs">'+vs+'</span>':'')+'</div><div class="bars5">'+hs+'</div></div>';
+}
 function plPanelHtml(){
   const p=plSummary(repFrom,repTo), c=plColor(p.balance), cl=(k,v)=>' class="click" data-act="drill" data-k="'+k+'"'+(v?' data-v="'+v+'"':'');
-  return '<h3>Profit &amp; loss position</h3><div class="panel" style="max-width:640px"><table><tbody>'+
+  const left='<h3 class="sh">Profit &amp; Loss position</h3><div class="panel"><table><tbody>'+
     '<tr'+cl('dept','all')+'><td><b>Total revenue</b> <span class="muted">(Bar + Kitchen + Rooms, incl. VAT)</span></td><td class="num"><b>'+fmt(p.rev)+'</b></td></tr>'+
     '<tr class="muted"><td style="padding-left:24px">Bar '+fmt(p.d.Bar)+' · Kitchen '+fmt(p.d.Kitchen)+' · Rooms '+fmt(p.d.Rooms)+'</td><td></td></tr>'+
     '<tr'+cl('pl_exp')+'><td>Less: Expenses</td><td class="num">− '+fmt(p.exp)+'</td></tr>'+
     '<tr'+cl('pl_loan')+'><td>Less: Loans <span class="muted">(loans &amp; transfers given + repayments paid)</span></td><td class="num">− '+fmt(p.loans)+'</td></tr>'+
-    '<tr style="border-top:2px solid var(--ink);background:'+c+'1a"><td style="color:'+c+'"><b style="font-size:17px">BALANCE — '+plWord(p.balance)+'</b></td><td class="num" style="color:'+c+';font-size:24px"><b>'+(p.balance<0?'− ':'')+fmt(Math.abs(p.balance))+'</b></td></tr></tbody></table>'+
+    '<tr class="'+(p.balance<0?'res-l':'res-p')+'" style="border-top:2px solid var(--ink)"><td><b style="font-size:17px">BALANCE — '+plWord(p.balance)+'</b></td><td class="num" style="font-size:24px"><b>'+(p.balance<0?'− ':'')+fmt(Math.abs(p.balance))+'</b></td></tr></tbody></table>'+
     '<p class="muted" style="margin:6px 0 0;font-size:12.5px">Green = profit, red = loss, for the dates chosen above.'+(function(){ const u=unpaidLoans(repTo); return (u.owedTot?' Loans unpaid — owed to you: <b>'+fmt(u.owedTot)+'</b>.':'')+(u.oweTot?' You owe: <b>'+fmt(u.oweTot)+'</b>.':''); })()+(p.drawings?' Owner drawings of '+fmt(p.drawings)+' are not deducted.':'')+'</p></div>';
+  return '<div class="dgrid g2" style="margin-bottom:6px"><div>'+left+'</div><div>'+netBoxHtml(p)+'</div></div>';
 }
 function repAnalytics(){
   const os=repOrders(); const a={orders:os.length,sales:0,vat:0,disc:0,meth:{},byW:{},byI:{}};
@@ -2398,7 +2530,7 @@ function applyRoleGuards(){
 }
 /* ---------- the app owner: view only ---------- */
 const VIEW_OK=['nav','back','backFront','frontTab','kst','kTab','expTab','expMonth','catTab','roomTab','debtTab','debtFilter','debtSearchSet','resFilter','calMove','calToday','repMonth','repToday','repLastMonth','reportModal','rdrill','printReport','repCsv','rpFull','drill','receipt','expReceipt','loanReceipt','repayReceipt','custPayReceipt','drillReceipt','drillLoanReceipt','drillRepayReceipt','drillExpReceipt','drillOpenStay','openStay','openOrder','printIt','printLetter','resLetter','folioPrint','closeModal','acct','signOut','syncNowBtn','setupTab','dailyToReports','checkUpdate','updateNow','updateLater','installApp','recallFind','recallModal','recallOpen','lockBack','dtToday','loanOpen'];
-const VIEW_SKIP_EV=['search','debtSearch','resSearch','repFrom','repTo','dtDate','importFile'];
+const VIEW_SKIP_EV=['deptSpread','search','debtSearch','resSearch','repFrom','repTo','dtDate','importFile'];
 function viewerGuards(){
   if(window.__vg) return; window.__vg=1;
   /* 1) every button that is not a "look" button is stopped before it runs */
