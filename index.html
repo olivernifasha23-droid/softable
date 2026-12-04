@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-04.49">
+<meta name="sb-build" content="havigo-2026-12-04.51">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -493,14 +493,14 @@ function reopenOrder(id){
 }
 function removeOrder(id){
   const o=order(id); if(!o||(o.status!=='paid'&&o.status!=='open')) return;
-  if(!orderEditable(o)){ toast('That day is already closed — it can no longer be removed'); return; }
-  if(orderDebtBlocked(o)){ toast('A repayment was already received on this order\'s debt — delete that repayment in Debts & Loans first'); return; }
+  const past=!orderEditable(o), loans=S.loans.filter(l=>l.orderId===o.id&&!l.void), reps=loans.reduce((a,l)=>a+l.repayments.length,0);
   needMgr(()=>{
-    const why=prompt('Remove order #'+o.no+' ('+orderLabel(o)+', '+fmt(totals(o).total)+' RWF) completely. Reason:',''); if(why===null) return;
+    const dnote=loans.length?'\n\nIts debt '+loans.map(loanNo).join(', ')+' ('+fmt(loans.reduce((a,l)=>a+l.amount,0))+' RWF)'+(reps?' and the '+reps+' payment(s) received on it':'')+' will be deleted too — nothing of this order is kept.':'';
+    const why=prompt('Delete order #'+o.no+' ('+orderLabel(o)+', '+fmt(totals(o).total)+' RWF)'+(past?' from '+fdl(dkey(o.paidAt||o.createdAt))+' — an earlier day':'')+' completely.'+dnote+'\n\nReason:',''); if(why===null) return;
     o.lines.forEach(l=>{ if(l.status!=='void'){ if(l.status!=='new'){ const it=item(l.itemId); if(it&&it.track) it.stock+=l.qty; } l.status='void'; l.voidReason='Order removed'; } });
     dropRoomCharges(o); o.status='void'; o.voidReason=why.trim()||'—'; o.voidedAt=Date.now(); o.closedAt=Date.now();
     if(curOrder===o.id){ curOrder=null; view='floor'; }
-    save(); render(); toast('Order #'+o.no+' removed');
+    save(); render(); toast('Order #'+o.no+(loans.length?' and its debt':'')+' deleted');
   });
 }
 function todayOrdersHtml(){
@@ -708,7 +708,7 @@ function viewReports(){
     '<div class="panel"><h3 style="margin-top:0">Best sellers</h3>'+tbl(Object.fromEntries(Object.entries(byI).sort((a,b)=>b[1].s-a[1].s).slice(0,10)),['Item','Qty','Sales'],'item')+'</div></div>'+
     '<div class="panel" style="margin-top:14px"><h3 style="margin-top:0">Sales by hour</h3><div class="bars">'+hours.map((h,i)=>'<div style="height:'+Math.round(h/maxH*100)+'%" data-t="'+i+':00 — '+fmt(h)+'"></div>').join('')+'</div><div class="axis">'+hours.map((h,i)=>'<span>'+(i%3===0?i:'')+'</span>').join('')+'</div></div>'+
     (low.length?'<div class="panel" style="margin-top:14px"><h3 style="margin-top:0">Low stock</h3>'+low.map(i=>'<span class="chip" style="border-color:var(--red);color:var(--red)">'+esc(i.name)+': '+i.stock+'</span>').join(' ')+'</div>':'')+
-    '<h3>Closed orders</h3><div class="panel"><table><thead><tr><th>#</th><th>Time</th><th>Table</th><th>Waiter</th><th class="num">Total</th><th></th></tr></thead><tbody>'+(os.slice().reverse().map(o=>'<tr id="ro-'+o.id+'"><td>'+o.no+'</td><td>'+dkey(o.paidAt)+' '+tm(o.paidAt)+'</td><td>'+esc(orderLabel(o))+'</td><td>'+esc((waiter(o.waiterId)||{}).name||'')+'</td><td class="num">'+fmt(totals(o).total)+'</td><td style="white-space:nowrap"><button class="sm" data-act="receipt" data-id="'+o.id+'">Receipt</button>'+(orderEditable(o)?' <button class="sm" data-act="reopenOrder" data-id="'+o.id+'">✎ Edit</button> <button class="sm danger" data-act="removeOrder" data-id="'+o.id+'">✕ Remove</button>':'')+'</td></tr>').join('')||'<tr><td colspan="6" class="muted">No closed orders in this period.</td></tr>')+'</tbody></table></div>';
+    '<h3>Closed orders</h3><div class="panel"><table><thead><tr><th>#</th><th>Time</th><th>Table</th><th>Waiter</th><th class="num">Total</th><th></th></tr></thead><tbody>'+(os.slice().reverse().map(o=>'<tr id="ro-'+o.id+'"><td>'+o.no+'</td><td>'+dkey(o.paidAt)+' '+tm(o.paidAt)+'</td><td>'+esc(orderLabel(o))+'</td><td>'+esc((waiter(o.waiterId)||{}).name||'')+'</td><td class="num">'+fmt(totals(o).total)+'</td><td style="white-space:nowrap"><button class="sm" data-act="receipt" data-id="'+o.id+'">Receipt</button>'+(orderEditable(o)?' <button class="sm" data-act="reopenOrder" data-id="'+o.id+'">✎ Edit</button> <button class="sm danger" data-act="removeOrder" data-id="'+o.id+'">✕ Remove</button>':' <button class="sm danger" data-act="removeOrder" data-id="'+o.id+'" title="Earlier day — deletes the order and its debt">✕ Delete</button>')+'</td></tr>').join('')||'<tr><td colspan="6" class="muted">No closed orders in this period.</td></tr>')+'</tbody></table></div>';
 }
 function repCsv(){
   const rows=[['Order','Date','Time','Area','Table','Waiter','Guests','Subtotal','Discount','VAT','Total','Cash / Bank','MoMo','Debt','Charged to room']];
@@ -1222,9 +1222,9 @@ function loanSourceModal(id){
   const l=loan(id); if(!l) return; const k=loanLive(l);
   if(k.order){ const o=k.order, edit=orderEditable(o);
     modal('<h2>'+loanNo(l)+' comes from Order #'+o.no+'</h2><p><b>'+esc(orderLabel(o))+'</b> · '+fmt(totals(o).total)+' RWF'+(o.paidAt?' · paid '+fdl(dkey(o.paidAt)):'')+'</p>'+
-      '<p class="muted">This debt was made when the order was paid on credit, so the order is where it is changed or deleted. Removing the order removes this debt with it.'+(edit?'':' <b>That day is already closed</b>, so the order itself can no longer be removed — you can still delete the debt on its own below.')+'</p>'+
+      '<p class="muted">This debt was made when the order was paid on credit. <b>Deleting the order deletes this debt with it</b> — the order, its debt and any payments on that debt are all gone.</p>'+
       '<div class="acts" style="flex-wrap:wrap"><button data-act="closeModal">Close</button><button data-act="receipt" data-id="'+o.id+'">Order receipt</button><button data-act="loanSrcShow" data-id="'+o.id+'">🔎 Find the order in Reports</button>'+
-      (edit?'<button data-act="loanSrcReopen" data-id="'+o.id+'">✎ Reopen the order</button><button class="danger" data-act="loanSrcRemove" data-id="'+o.id+'">✕ Remove the order and this debt</button>':'<button class="danger" data-act="loanOnlyDel" data-id="'+l.id+'">✕ Delete this debt only</button>')+'</div>'); return; }
+      (edit?'<button data-act="loanSrcReopen" data-id="'+o.id+'">✎ Reopen the order</button>':'')+'<button class="danger" data-act="loanSrcRemove" data-id="'+o.id+'">✕ Delete the order and this debt</button>'+(edit?'':'<button data-act="loanOnlyDel" data-id="'+l.id+'" title="Keeps the order, removes only the debt">Delete the debt only</button>')+'</div>'); return; }
   if(k.stay){ const st=k.stay, p=st.payments.find(x=>x.loanId===l.id);
     modal('<h2>'+loanNo(l)+' comes from a guest stay</h2><p><b>'+esc(st.guest.name)+'</b> · '+stayNo(st)+'</p><p class="muted">This debt was made when part of the guest bill was left on credit. Open the stay to change it, or delete that credit payment — the debt goes with it.</p>'+
       '<div class="acts" style="flex-wrap:wrap"><button data-act="closeModal">Close</button><button data-act="loanSrcStay" data-id="'+st.id+'">🔎 Open the guest stay</button>'+(p?'<button class="danger" data-act="loanSrcStayPay" data-id="'+st.id+'" data-p="'+p.id+'">✕ Delete this credit payment and the debt</button>':'<button class="danger" data-act="loanOnlyDel" data-id="'+l.id+'">✕ Delete this debt only</button>')+'</div>'); return; }
@@ -1594,7 +1594,7 @@ function drillTable(cols,rows,foot,empty){
 function drillOrderActs(o){
   let h='<button class="sm" data-act="drillReceipt" data-id="'+o.id+'">Receipt</button>';
   if(orderEditable(o)) h+=' <button class="sm" data-act="drillDo" data-do="reopenOrder" data-id="'+o.id+'">✎ Edit</button> <button class="sm danger" data-act="drillDo" data-do="removeOrder" data-id="'+o.id+'">✕ Delete</button>';
-  else h+=' <span class="muted" style="font-size:12px" title="Orders of a finished day are locked">day closed</span>';
+  else h+=' <button class="sm danger" data-act="drillDo" data-do="removeOrder" data-id="'+o.id+'" title="Earlier day — deletes the order and its debt">✕ Delete</button>';
   return h;
 }
 function drillOrders(list,partName,partFn){
