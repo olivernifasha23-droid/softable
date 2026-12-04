@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-04.53">
+<meta name="sb-build" content="havigo-2026-12-04.54">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -2576,94 +2576,162 @@ Object.assign(ACT,{
   pmAdd:()=>{ S.settings.payMethods=pmCustoms().slice(); let n=S.settings.payMethods.length+1, nm; do{ nm='New method '+n++; }while(S.settings.payMethods.some(x=>x.name===nm)); S.settings.payMethods.push({id:'pm_'+uid().slice(0,6),name:nm,group:'bank'}); save(); render(); const i=[...document.querySelectorAll('[data-pmc][data-f=name]')].pop(); if(i){ i.focus(); i.select(); } },
   pmDel:d=>{ const c=pmCustom(d.id); if(!c) return; if(pmUsed(c.id)){ toast('“'+c.name+'” is already used in records — rename it instead of deleting'); return; } if(!confirm('Delete the payment method “'+c.name+'”?')) return; S.settings.payMethods=pmCustoms().filter(x=>x.id!==c.id); save(); render(); }
 });
-/* ================= Truck report: earnings, expenses and profit of the truck ================= */
-const TK_COLS=[['sand','Sand'],['fuel','Fuel'],['prime','Driver prime'],['mech','Mechanical issues'],['park','Parking / MoMo charges'],['other','Other expenses']];
-let tkFrom=today().slice(0,8)+'01', tkTo=today();
-function TK(){ if(!S.truck) S.truck={name:'TRUCK',plate:'',driver:'',trips:[],salaries:[],diesel:[],n:0}; const t=S.truck; ['trips','salaries','diesel'].forEach(k=>{ if(!Array.isArray(t[k])) t[k]=[]; }); if(!t.n) t.n=0; return t; }
+/* ================= Truck: income, ONE daily expense log with categories, printable statement ================= */
+const TK_DEFCATS=['Sand','Fuel / Diesel','Driver prime','Driver salary','Mechanical issues','Parking / MoMo charges','Inspection expenses','Emission test','Insurance','Fines & penalties','Other expenses'];
+const TK_NEEDDESC=['Mechanical issues','Other expenses','Fines & penalties'];
+const TK_FUEL=n=>/fuel|diesel/i.test(n||'');
+let tkFrom=today().slice(0,8)+'01', tkTo=today(), tkTab='exp', tkCatF='';
+function tkMigrate(t){
+  /* older version kept trips (with expense columns), salaries and diesel apart: fold them into income + the single expense log */
+  const add=(r,cat,amt,desc,extra)=>{ amt=Math.round(Number(amt)||0); if(amt>0) t.exp.push(Object.assign({id:uid(),no:++t.n,date:r.date,cat:cat,amount:amt,desc:desc||'',by:r.by||''},extra||{})); };
+  (t.trips||[]).forEach(r=>{
+    if((Number(r.earn)||0)>0) t.inc.push({id:uid(),no:++t.n,date:r.date,amount:Math.round(Number(r.earn)),desc:r.desc||'',by:r.by||''});
+    const d=r.desc||'';
+    add(r,'Sand',r.sand,d); add(r,'Fuel / Diesel',r.fuel,d); add(r,'Driver prime',r.prime,d); add(r,'Mechanical issues',r.mech,r.mechDesc||d); add(r,'Parking / MoMo charges',r.park,d); add(r,'Other expenses',r.other,r.otherDesc||d);
+  });
+  (t.salaries||[]).forEach(r=>add(r,'Driver salary',r.amount,r.desc));
+  (t.diesel||[]).forEach(r=>add(r,'Fuel / Diesel',r.cash,r.note||'Diesel purchase',{liters:Number(r.liters)||0}));
+  delete t.trips; delete t.salaries; delete t.diesel;
+}
+function TK(){
+  if(!S.truck) S.truck={name:'TRUCK',plate:'',driver:'',inc:[],exp:[],cats:TK_DEFCATS.slice(),n:0};
+  const t=S.truck; ['inc','exp'].forEach(k=>{ if(!Array.isArray(t[k])) t[k]=[]; });
+  if(!Array.isArray(t.cats)||!t.cats.length) t.cats=TK_DEFCATS.slice(); if(!t.n) t.n=0;
+  if(t.trips||t.salaries||t.diesel){ tkMigrate(t); try{ save(); }catch(e){} }
+  t.exp.forEach(r=>{ if(r.cat&&t.cats.indexOf(r.cat)<0) t.cats.push(r.cat); });
+  return t;
+}
 const tkTitle=()=>{ const t=TK(); return (t.name||'TRUCK')+(t.plate?' — '+t.plate:''); };
-const tkExp=r=>TK_COLS.reduce((a,c)=>a+(Number(r[c[0]])||0),0);
-const tkProfit=r=>(Number(r.earn)||0)-tkExp(r);
+const tkSum=(a,k)=>a.reduce((s,r)=>s+(Number(r[k])||0),0);
 const tkInR=(d,f,t)=>d>=f&&d<=t;
 const tkSort=(a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.no||0)-(b.no||0);
-function tkSummary(f,t){
-  const T=TK(), trips=T.trips.filter(r=>tkInR(r.date,f,t)).sort(tkSort), sal=T.salaries.filter(r=>tkInR(r.date,f,t)).sort(tkSort), dz=T.diesel.filter(r=>tkInR(r.date,f,t)).sort(tkSort);
-  const col={}; TK_COLS.forEach(c=>{ col[c[0]]=trips.reduce((a,r)=>a+(Number(r[c[0]])||0),0); });
-  const earn=trips.reduce((a,r)=>a+(Number(r.earn)||0),0), exp=Object.values(col).reduce((a,b)=>a+b,0), profit=earn-exp, salary=sal.reduce((a,r)=>a+(Number(r.amount)||0),0);
-  const liters=dz.reduce((a,r)=>a+(Number(r.liters)||0),0), cash=dz.reduce((a,r)=>a+(Number(r.cash)||0),0);
-  return {trips,sal,dz,col,earn,exp,profit,salary,net:profit-salary,liters,cash,days:new Set(trips.filter(r=>r.earn>0).map(r=>r.date)).size};
-}
-const tkMoney=(v,dash)=>dash&&!v?'—':(v<0?'− ':'')+fmt(Math.abs(v));
-function tkRowTrip(r){
-  return '<tr><td style="white-space:nowrap">'+fd(r.date)+'<div class="muted" style="font-size:11px">'+tkYear(r.date)+'</div></td><td style="min-width:170px">'+esc(r.desc||'')+(r.mechDesc&&r.mech?'<div class="muted" style="font-size:12px">Mechanical: '+esc(r.mechDesc)+'</div>':'')+(r.otherDesc&&r.other?'<div class="muted" style="font-size:12px">Other: '+esc(r.otherDesc)+'</div>':'')+'</td><td class="num">'+tkMoney(r.earn,1)+'</td>'+TK_COLS.map(c=>'<td class="num">'+tkMoney(Number(r[c[0]])||0,1)+'</td>').join('')+'<td class="num" style="font-weight:700;color:'+plColor(tkProfit(r))+'">'+tkMoney(tkProfit(r))+'</td><td style="white-space:nowrap"><button class="sm" data-act="tkEdit" data-k="trip" data-id="'+r.id+'">✎</button> <button class="sm danger" data-act="tkDel" data-k="trip" data-id="'+r.id+'">✕</button></td></tr>';
-}
 const tkYear=d=>d?d.slice(0,4):'';
+const tkMoney=(v,dash)=>dash&&!v?'—':(v<0?'− ':'')+fmt(Math.abs(v));
+function tkSummary(f,t){
+  const T=TK(), inc=T.inc.filter(r=>tkInR(r.date,f,t)).sort(tkSort), exp=T.exp.filter(r=>tkInR(r.date,f,t)).sort(tkSort);
+  const income=tkSum(inc,'amount'), expense=tkSum(exp,'amount'), profit=income-expense;
+  const cats=T.cats.map(n=>{ const items=exp.filter(r=>r.cat===n); return {name:n,items:items,n:items.length,amt:tkSum(items,'amount')}; });
+  const dm={}; inc.forEach(r=>{ (dm[r.date]=dm[r.date]||{date:r.date,inc:0,exp:0}).inc+=Number(r.amount)||0; }); exp.forEach(r=>{ (dm[r.date]=dm[r.date]||{date:r.date,inc:0,exp:0}).exp+=Number(r.amount)||0; });
+  const days=Object.values(dm).sort((a,b)=>a.date<b.date?-1:1); days.forEach(d=>{ d.profit=d.inc-d.exp; });
+  const fz=exp.filter(r=>TK_FUEL(r.cat)&&Number(r.liters)>0), liters=tkSum(fz,'liters'), fcash=tkSum(fz,'amount');
+  return {inc:inc,exp:exp,income:income,expense:expense,profit:profit,margin:income?profit/income*100:0,cats:cats,used:cats.filter(c=>c.n),days:days,liters:liters,fcash:fcash};
+}
+/* the statement itself — the same table is shown on the page and in the printed report */
+function tkStmt(x){
+  const pct=v=>x.income?(v/x.income*100):0, pc=v=>x.income?pct(v).toFixed(1)+'%':'—';
+  const bar=v=>'<div class="tkbar"><i style="width:'+Math.max(0,Math.min(100,x.income?pct(v):(x.expense?v/x.expense*100:0))).toFixed(1)+'%"></i></div>';
+  return '<table class="tkst"><thead><tr><th>Description</th><th class="num">Entries</th><th class="num">Amount (RWF)</th><th class="num">% of income</th><th style="width:24%"></th></tr></thead><tbody>'+
+    '<tr class="stH"><td colspan="5">INCOME</td></tr>'+
+    '<tr><td>Truck income — trips / jobs</td><td class="num">'+x.inc.length+'</td><td class="num">'+fmt(x.income)+'</td><td class="num">'+(x.income?'100.0%':'—')+'</td><td></td></tr>'+
+    '<tr class="rtot"><td colspan="2">TOTAL INCOME</td><td class="num">'+fmt(x.income)+'</td><td></td><td></td></tr>'+
+    '<tr class="stH"><td colspan="5">LESS: EXPENSES</td></tr>'+
+    (x.used.map(c=>'<tr><td>'+esc(c.name)+'</td><td class="num">'+c.n+'</td><td class="num">'+fmt(c.amt)+'</td><td class="num">'+pc(c.amt)+'</td><td>'+bar(c.amt)+'</td></tr>').join('')||'<tr><td colspan="5" style="text-align:center;color:#777;padding:12px">No expenses recorded in this period.</td></tr>')+
+    '<tr class="rtot"><td colspan="2">TOTAL EXPENSES</td><td class="num">'+fmt(x.expense)+'</td><td class="num">'+pc(x.expense)+'</td><td></td></tr>'+
+    '<tr class="tkres"><td colspan="2">'+(x.profit<0?'LOSS FOR THE PERIOD':'PROFIT FOR THE PERIOD')+'</td><td class="num" style="color:'+plColor(x.profit)+'">'+tkMoney(x.profit)+'</td><td class="num" style="color:'+plColor(x.profit)+'">'+(x.income?(x.profit<0?'− ':'')+Math.abs(pct(x.profit)).toFixed(1)+'%':'—')+'</td><td></td></tr></tbody></table>'+
+    (x.liters>0?'<div class="tkfoot">Diesel bought in this period: <b>'+x.liters.toLocaleString('en-US')+' liters</b> for <b>'+fmt(x.fcash)+' RWF</b> — average <b>'+fmt(x.fcash/x.liters)+' RWF per liter</b>.</div>':'');
+}
+function tkDaily(x){
+  if(!x.days.length) return '<p class="muted" style="padding:10px">Nothing recorded in this period.</p>';
+  return '<table class="tkst"><thead><tr><th>Date</th><th class="num">Income</th><th class="num">Expenses</th><th class="num">Profit / loss</th></tr></thead><tbody>'+x.days.map(d=>'<tr><td style="white-space:nowrap">'+fd(d.date)+' '+tkYear(d.date)+'</td><td class="num">'+tkMoney(d.inc,1)+'</td><td class="num">'+tkMoney(d.exp,1)+'</td><td class="num" style="font-weight:700;color:'+plColor(d.profit)+'">'+tkMoney(d.profit)+'</td></tr>').join('')+'<tr class="rtot"><td>Total</td><td class="num">'+fmt(x.income)+'</td><td class="num">'+fmt(x.expense)+'</td><td class="num" style="color:'+plColor(x.profit)+'">'+tkMoney(x.profit)+'</td></tr></tbody></table>';
+}
+const tkAct=(k,id)=>'<td style="white-space:nowrap"><button class="sm" data-act="tkEdit" data-k="'+k+'" data-id="'+id+'">✎</button> <button class="sm danger" data-act="tkDel" data-k="'+k+'" data-id="'+id+'">✕</button></td>';
 function viewTruck(){
   const T=TK(), x=tkSummary(tkFrom,tkTo), kc=(i,cls,l,v,extra)=>'<div class="kpi ic">'+icoSpan(i,cls)+'<div><div class="l">'+l+'</div><div class="v"'+(extra||'')+'>'+v+'</div></div></div>';
-  const th=['Date','Description','Price / Tour'].concat(TK_COLS.map(c=>c[1]),['Profit','']).map((c,i)=>'<th'+(i>=2&&i<=9?' class="num"':'')+'>'+c+'</th>').join('');
-  return pageHead('truck',esc(tkTitle()),'Record what the truck earned and what it cost — print the report any time'+(T.driver?' · Driver: '+esc(T.driver):''))+
-    '<div class="panel row" style="margin-bottom:12px"><div><label>From</label><input type="date" id="tkFrom" value="'+tkFrom+'"></div><div><label>To</label><input type="date" id="tkTo" value="'+tkTo+'"></div><button data-act="tkMonth">This month</button><button data-act="tkLast">Last month</button><span style="flex:1"></span><button class="primary" data-act="tkAdd" data-k="trip">+ Trip / earning</button><button data-act="tkAdd" data-k="sal">+ Driver salary</button><button data-act="tkAdd" data-k="dz">+ Diesel purchase</button><button data-act="tkInfo" title="Truck name, plate number, driver">⚙ Truck details</button><button class="primary" data-act="tkReport" style="background:var(--navy);border-color:var(--navy)">🖨 Print / PDF report</button></div>'+
-    '<div class="kpis">'+kc('coins','green','Earnings',fmt(x.earn))+kc('expenses','orange','Trip expenses',fmt(x.exp))+kc(x.profit<0?'alert':'trend',x.profit<0?'red':'blue','Profit',tkMoney(x.profit),' style="color:'+plColor(x.profit)+'"')+kc('user','gold','Driver salary',fmt(x.salary))+kc('debts','navy','Net after salary',tkMoney(x.net),' style="color:'+plColor(x.net)+'"')+'</div>'+
-    '<h3 class="sh">Daily earnings &amp; expenses <span style="font-weight:400;font-size:13px;opacity:.85">'+x.trips.length+' record'+(x.trips.length===1?'':'s')+' · '+x.days+' working day'+(x.days===1?'':'s')+'</span></h3><div class="panel" style="overflow:auto"><table><thead><tr>'+th+'</tr></thead><tbody>'+(x.trips.map(tkRowTrip).join('')||'<tr><td colspan="11" class="empty">Nothing recorded in this period. Press “+ Trip / earning”.</td></tr>')+
-    (x.trips.length?'<tr style="border-top:2px solid var(--navy);background:#eaf2fb"><td colspan="2"><b>Total</b></td><td class="num"><b>'+fmt(x.earn)+'</b></td>'+TK_COLS.map(c=>'<td class="num"><b>'+tkMoney(x.col[c[0]],1)+'</b></td>').join('')+'<td class="num" style="background:#fff2a8;color:'+plColor(x.profit)+'"><b>'+tkMoney(x.profit)+'</b></td><td></td></tr>':'')+'</tbody></table></div>'+
-    '<div class="two" style="margin-top:14px"><div><h3 class="sh">Driver salary</h3><div class="panel"><table><thead><tr><th>Date</th><th>Description</th><th class="num">Amount</th><th></th></tr></thead><tbody>'+(x.sal.map(r=>'<tr><td>'+fd(r.date)+'</td><td>'+esc(r.desc||'')+'</td><td class="num">'+fmt(r.amount)+'</td><td style="white-space:nowrap"><button class="sm" data-act="tkEdit" data-k="sal" data-id="'+r.id+'">✎</button> <button class="sm danger" data-act="tkDel" data-k="sal" data-id="'+r.id+'">✕</button></td></tr>').join('')||'<tr><td colspan="4" class="empty">No salary recorded.</td></tr>')+(x.sal.length?'<tr style="border-top:2px solid var(--navy)"><td colspan="2"><b>Total</b></td><td class="num"><b>'+fmt(x.salary)+'</b></td><td></td></tr>':'')+'</tbody></table></div></div>'+
-    '<div><h3 class="sh">Diesel fuel bought</h3><div class="panel"><table><thead><tr><th>Date</th><th class="num">Liters</th><th class="num">Cash</th><th class="num">Per liter</th><th></th></tr></thead><tbody>'+(x.dz.map(r=>'<tr><td>'+fd(r.date)+(r.note?'<div class="muted" style="font-size:12px">'+esc(r.note)+'</div>':'')+'</td><td class="num">'+(Number(r.liters)||0).toLocaleString('en-US')+'</td><td class="num">'+fmt(r.cash)+'</td><td class="num">'+(r.liters?fmt(r.cash/r.liters):'—')+'</td><td style="white-space:nowrap"><button class="sm" data-act="tkEdit" data-k="dz" data-id="'+r.id+'">✎</button> <button class="sm danger" data-act="tkDel" data-k="dz" data-id="'+r.id+'">✕</button></td></tr>').join('')||'<tr><td colspan="5" class="empty">No diesel recorded.</td></tr>')+(x.dz.length?'<tr style="border-top:2px solid var(--navy)"><td><b>Total</b></td><td class="num"><b>'+x.liters.toLocaleString('en-US')+'</b></td><td class="num"><b>'+fmt(x.cash)+'</b></td><td class="num"><b>'+(x.liters?fmt(x.cash/x.liters):'—')+'</b></td><td></td></tr>':'')+'</tbody></table></div></div></div>';
+  const tabs=[['exp','Expenses',x.exp.length],['inc','Income',x.inc.length],['stmt','Statement',null]];
+  let body='';
+  if(tkTab==='stmt'){
+    body='<h3 class="sh">Statement of income &amp; expenses</h3><div class="panel" style="overflow:auto">'+tkStmt(x)+'</div><h3 class="sh" style="margin-top:14px">Daily summary</h3><div class="panel" style="overflow:auto">'+tkDaily(x)+'</div>';
+  } else if(tkTab==='inc'){
+    body='<h3 class="sh">Income <span style="font-weight:400;font-size:13px;opacity:.85">'+x.inc.length+' record'+(x.inc.length===1?'':'s')+'</span></h3><div class="panel" style="overflow:auto"><table><thead><tr><th>Date</th><th>Description</th><th class="num">Amount</th><th>By</th><th></th></tr></thead><tbody>'+
+      (x.inc.map(r=>'<tr><td style="white-space:nowrap">'+fd(r.date)+'<div class="muted" style="font-size:11px">'+tkYear(r.date)+'</div></td><td style="min-width:200px">'+esc(r.desc||'')+'</td><td class="num"><b>'+fmt(r.amount)+'</b></td><td class="muted">'+esc(r.by||'')+'</td>'+tkAct('inc',r.id)+'</tr>').join('')||'<tr><td colspan="5" class="empty">No income in this period. Press “+ Income”.</td></tr>')+
+      (x.inc.length?'<tr style="border-top:2px solid var(--navy);background:#eaf2fb"><td colspan="2"><b>Total income</b></td><td class="num"><b>'+fmt(x.income)+'</b></td><td colspan="2"></td></tr>':'')+'</tbody></table></div>';
+  } else {
+    const rows=x.exp.filter(r=>!tkCatF||r.cat===tkCatF), tot=tkSum(rows,'amount');
+    body='<h3 class="sh">Expenses <span style="font-weight:400;font-size:13px;opacity:.85">'+rows.length+' record'+(rows.length===1?'':'s')+'</span></h3><div class="panel" style="overflow:auto"><div class="row" style="margin-bottom:8px;align-items:flex-end"><div><label>Show category</label><select id="tkCatF"><option value="">All categories</option>'+T.cats.map(c=>'<option'+(c===tkCatF?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div><span style="flex:1"></span><span class="muted">One list for every truck expense — each line has its category.</span></div><table><thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="num">Liters</th><th class="num">Amount</th><th>By</th><th></th></tr></thead><tbody>'+
+      (rows.map(r=>'<tr><td style="white-space:nowrap">'+fd(r.date)+'<div class="muted" style="font-size:11px">'+tkYear(r.date)+'</div></td><td><span class="tkcatb">'+esc(r.cat||'')+'</span></td><td style="min-width:180px">'+esc(r.desc||'')+'</td><td class="num">'+(Number(r.liters)>0?Number(r.liters).toLocaleString('en-US'):'')+'</td><td class="num"><b>'+fmt(r.amount)+'</b></td><td class="muted">'+esc(r.by||'')+'</td>'+tkAct('exp',r.id)+'</tr>').join('')||'<tr><td colspan="7" class="empty">No expenses in this period. Press “+ Expense”.</td></tr>')+
+      (rows.length?'<tr style="border-top:2px solid var(--navy);background:#eaf2fb"><td colspan="4"><b>Total'+(tkCatF?' — '+esc(tkCatF):' expenses')+'</b></td><td class="num"><b>'+fmt(tot)+'</b></td><td colspan="2"></td></tr>':'')+'</tbody></table></div>';
+  }
+  return pageHead('truck',esc(tkTitle()),'Record the income and every expense of the truck — print the statement any time'+(T.driver?' · Driver: '+esc(T.driver):''))+
+    '<div class="panel row" style="margin-bottom:12px"><div><label>From</label><input type="date" id="tkFrom" value="'+tkFrom+'"></div><div><label>To</label><input type="date" id="tkTo" value="'+tkTo+'"></div><button data-act="tkMonth">This month</button><button data-act="tkLast">Last month</button><span style="flex:1"></span><button class="primary" data-act="tkAdd" data-k="inc">+ Income</button><button class="primary" data-act="tkAdd" data-k="exp" style="background:#d9822b;border-color:#d9822b">+ Expense</button><button data-act="tkCats" title="Add or rename expense categories">⚙ Categories</button><button data-act="tkInfo" title="Truck name, plate number, driver">⚙ Truck details</button><button class="primary" data-act="tkReport" style="background:var(--navy);border-color:var(--navy)">🖨 Print / PDF report</button></div>'+
+    '<div class="kpis">'+kc('coins','green','Total income',fmt(x.income))+kc('expenses','orange','Total expenses',fmt(x.expense))+kc(x.profit<0?'alert':'trend',x.profit<0?'red':'blue',x.profit<0?'Loss':'Profit',tkMoney(x.profit),' style="color:'+plColor(x.profit)+'"')+kc('debts','navy','Margin',x.income?x.margin.toFixed(1)+'%':'—',' style="color:'+plColor(x.profit)+'"')+'</div>'+
+    '<div class="tabs">'+tabs.map(t=>'<button data-act="tkTab" data-id="'+t[0]+'" class="'+(tkTab===t[0]?'on':'')+'">'+t[1]+(t[2]!=null?'<span class="cnt">'+t[2]+'</span>':'')+'</button>').join('')+'</div>'+body;
 }
 /* ---- forms ---- */
 function tkByField(r){ return '<div style="margin-top:8px"><label>Done by (name of the person recording this) <span style="color:var(--red)">*</span></label><input id="tkBy" style="width:100%" value="'+esc(curUser()?curUser().name:((r&&r.by)||LS.get('havigo.tkby')||''))+'"'+(curUser()?' readonly':'')+' placeholder="Type your name first"></div>'; }
-function tkModal(k,id){
-  const T=TK(), r=id?(k==='trip'?T.trips:k==='sal'?T.salaries:T.diesel).find(x=>x.id===id):null; if(id&&!r) return;
-  const nin=(i,l,v,w)=>'<div><label>'+l+'</label><input id="'+i+'" class="tkn" type="number" min="0" value="'+(v?v:'')+'" placeholder="0" style="width:'+(w||'140px')+'"></div>';
-  let h;
-  if(k==='trip'){
-    h='<h2>'+(r?'Edit':'New')+' trip / earning</h2><div class="row"><div><label>Date</label><input id="tkDate" type="date" value="'+(r?r.date:today())+'"></div>'+nin('tkEarn','Earning — price / tour (RWF)',r&&r.earn,'180px')+'<div style="flex:1;min-width:220px"><label>Description <span style="color:var(--red)">*</span></label><input id="tkDesc" style="width:100%" value="'+esc(r?r.desc:'')+'" placeholder="Route, customer or load — e.g. Sand to Kigali, Mr X"></div></div>'+
-      '<div class="panel" style="margin-top:10px;background:#faf6e8"><label style="margin-top:0">Expenses of this trip</label><div class="row">'+nin('tkSand','Sand',r&&r.sand)+nin('tkFuel','Fuel',r&&r.fuel)+nin('tkPrime','Driver prime',r&&r.prime)+nin('tkPark','Parking / MoMo charges',r&&r.park,'170px')+'</div>'+
-      '<div class="row" style="margin-top:8px">'+nin('tkMech','Mechanical issues',r&&r.mech)+'<div style="flex:1;min-width:200px"><label>What was repaired?</label><input id="tkMechD" style="width:100%" value="'+esc(r?r.mechDesc||'':'')+'" placeholder="Needed if there is an amount"></div></div>'+
-      '<div class="row" style="margin-top:8px">'+nin('tkOther','Other expenses',r&&r.other)+'<div style="flex:1;min-width:200px"><label>What was it for?</label><input id="tkOtherD" style="width:100%" value="'+esc(r?r.otherDesc||'':'')+'" placeholder="Needed if there is an amount"></div></div></div>'+
-      '<div class="row" style="justify-content:space-between;margin-top:10px;align-items:center"><span class="muted">Profit of this trip = earning − expenses</span><span>PROFIT: <b id="tkLive" style="font-size:20px">0</b> RWF</span></div>';
-  } else if(k==='sal'){
-    h='<h2>'+(r?'Edit':'New')+' driver salary</h2><div class="row"><div><label>Date</label><input id="tkDate" type="date" value="'+(r?r.date:today())+'"></div>'+nin('tkAmt','Amount (RWF)',r&&r.amount,'160px')+'<div style="flex:1;min-width:220px"><label>Description <span style="color:var(--red)">*</span></label><input id="tkDesc" style="width:100%" value="'+esc(r?r.desc:'')+'" placeholder="e.g. Salary for September"></div></div>';
-  } else {
-    h='<h2>'+(r?'Edit':'New')+' diesel purchase</h2><div class="row"><div><label>Date</label><input id="tkDate" type="date" value="'+(r?r.date:today())+'"></div>'+nin('tkLit','Liters',r&&r.liters,'120px')+nin('tkAmt','Cash paid (RWF)',r&&r.cash,'160px')+'<div style="flex:1;min-width:200px"><label>Station / note</label><input id="tkDesc" style="width:100%" value="'+esc(r?r.note||'':'')+'" placeholder="Optional"></div></div>';
-  }
-  modal(h+tkByField(r)+'<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="tkSave" data-k="'+k+'" data-id="'+(id||'')+'">Save</button></div>');
-  tkLive();
+function tkLineHtml(i,r){
+  const T=TK(), cat=r?r.cat:'';
+  const sel='<select id="tkC'+i+'" class="tkcat" style="width:100%">'+(cat?'':'<option value="">— choose category —</option>')+T.cats.map(c=>'<option'+(c===cat?' selected':'')+'>'+esc(c)+'</option>').join('')+'<option value="__new">＋ New category…</option></select>';
+  return '<div class="tkline row" style="align-items:flex-end;margin-bottom:8px;padding-bottom:8px;border-bottom:1px dashed #d9d9d9"><div style="min-width:210px;flex:1"><label>Category <span style="color:var(--red)">*</span></label>'+sel+'<input id="tkNC'+i+'" class="tknc" placeholder="Name of the new category" style="display:none;margin-top:4px;width:100%"></div>'+
+    '<div><label>Amount (RWF) <span style="color:var(--red)">*</span></label><input id="tkA'+i+'" type="number" min="0" value="'+(r&&r.amount?r.amount:'')+'" placeholder="0" style="width:140px"></div>'+
+    '<div class="tkl" style="'+(TK_FUEL(cat)?'':'display:none')+'"><label>Liters</label><input id="tkL'+i+'" type="number" min="0" step="any" value="'+(r&&r.liters?r.liters:'')+'" placeholder="0" style="width:90px"></div>'+
+    '<div style="flex:2;min-width:220px"><label>Description</label><input id="tkD'+i+'" style="width:100%" value="'+esc(r?r.desc||'':'')+'" placeholder="What was it for?"></div></div>';
 }
-function tkLive(){ const el=document.getElementById('tkLive'); if(!el) return; const n=i=>Math.round(Number(gv(i))||0); const p=n('tkEarn')-n('tkSand')-n('tkFuel')-n('tkPrime')-n('tkMech')-n('tkPark')-n('tkOther'); el.textContent=(p<0?'− ':'')+fmt(Math.abs(p)); el.style.color=plColor(p); }
-document.addEventListener('input',e=>{ if(e.target.classList&&e.target.classList.contains('tkn')) tkLive(); });
-function tkSave(k,id){
-  const T=TK(), n=i=>Math.round(Number(gv(i))||0), date=gv('tkDate'), by=(curUser()?curUser().name:gv('tkBy')).trim(), desc=gv('tkDesc').trim();
+function tkLineSync(row){
+  if(!row) return; const s=row.querySelector('.tkcat'), n=row.querySelector('.tknc'), isNew=s.value==='__new';
+  n.style.display=isNew?'':'none'; if(isNew&&document.activeElement===s) n.focus();
+  row.querySelector('.tkl').style.display=TK_FUEL(isNew?n.value:s.value)?'':'none';
+}
+let tkLines=0;
+function tkModal(k,id,date){
+  const T=TK(), r=id?(k==='inc'?T.inc:T.exp).find(x=>x.id===id):null; if(id&&!r) return;
+  let h; tkLines=0;
+  if(k==='inc'){
+    h='<h2>'+(r?'Edit':'New')+' income</h2><div class="row"><div><label>Date</label><input id="tkDate" type="date" value="'+(r?r.date:(date||today()))+'"></div><div><label>Amount — price / tour (RWF) <span style="color:var(--red)">*</span></label><input id="tkAmt" type="number" min="0" value="'+(r&&r.amount?r.amount:'')+'" placeholder="0" style="width:190px"></div><div style="flex:1;min-width:220px"><label>Description <span style="color:var(--red)">*</span></label><input id="tkDesc" style="width:100%" value="'+esc(r?r.desc||'':'')+'" placeholder="Route, customer or load — e.g. Sand to Kigali, Mr X"></div></div>';
+  } else {
+    const n=r?1:3; let ls=''; for(let i=0;i<n;i++) ls+=tkLineHtml(tkLines++,r);
+    h='<h2>'+(r?'Edit expense':'Record expenses')+'</h2><div class="row" style="margin-bottom:8px"><div><label>Date</label><input id="tkDate" type="date" value="'+(r?r.date:(date||today()))+'"></div>'+(r?'':'<span class="muted" style="align-self:flex-end">One line per expense — leave unused lines empty. Need another category? Choose “＋ New category…” in the list.</span>')+'</div><div id="tkLinesBox">'+ls+'</div>'+(r?'':'<button data-act="tkLine">+ Add another line</button>');
+  }
+  modal(h+tkByField(r)+'<div class="acts"><button data-act="closeModal">Cancel</button>'+(r?'':'<button data-act="tkSave" data-k="'+k+'" data-id="" data-more="1">Save &amp; add another</button>')+'<button class="primary" data-act="tkSave" data-k="'+k+'" data-id="'+(id||'')+'">Save</button></div>');
+}
+function tkSave(k,id,more){
+  const T=TK(), n=i=>Math.round(Number(gv(i))||0), date=gv('tkDate'), by=(curUser()?curUser().name:gv('tkBy')).trim();
   if(!date){ toast('Choose the date'); return; }
   if(!by){ toast('Type your name in “Done by” first'); const i=document.getElementById('tkBy'); if(i) i.focus(); return; }
-  let rec;
-  if(k==='trip'){
-    const d={earn:n('tkEarn'),sand:n('tkSand'),fuel:n('tkFuel'),prime:n('tkPrime'),mech:n('tkMech'),park:n('tkPark'),other:n('tkOther')};
-    if(!d.earn&&!tkExp(d)){ toast('Enter the earning or an expense'); return; }
-    if(!desc){ toast('Write the description of this trip'); return; }
-    if(d.mech&&!gv('tkMechD').trim()){ toast('Say what was repaired (mechanical issues)'); return; }
-    if(d.other&&!gv('tkOtherD').trim()){ toast('Say what the other expense was for'); return; }
-    rec=Object.assign(d,{date,desc,mechDesc:gv('tkMechD').trim(),otherDesc:gv('tkOtherD').trim()});
-    var list=T.trips;
-  } else if(k==='sal'){
-    if(n('tkAmt')<=0){ toast('Enter the amount'); return; } if(!desc){ toast('Write a description (e.g. Salary for September)'); return; }
-    rec={date,amount:n('tkAmt'),desc}; var list=T.salaries;
+  const recs=[];
+  if(k==='inc'){
+    const desc=gv('tkDesc').trim(); if(n('tkAmt')<=0){ toast('Enter the amount earned'); return; } if(!desc){ toast('Write the description of this trip / job'); return; }
+    recs.push({amount:n('tkAmt'),desc:desc});
   } else {
-    if(n('tkLit')<=0){ toast('Enter the liters'); return; } if(n('tkAmt')<=0){ toast('Enter the cash paid'); return; }
-    rec={date,liters:Number(gv('tkLit'))||0,cash:n('tkAmt'),note:desc}; var list=T.diesel;
+    const rows=[...document.querySelectorAll('#tkLinesBox .tkline')]; let newCats=[];
+    for(const row of rows){
+      const i=row.querySelector('.tkcat').id.slice(3), s=gv('tkC'+i), amt=n('tkA'+i), desc=gv('tkD'+i).trim(), lit=Number(gv('tkL'+i))||0;
+      if(!amt&&!desc&&(!s||s==='__new')&&!gv('tkNC'+i).trim()) continue;       /* empty line */
+      let cat=s; if(s==='__new'){ cat=gv('tkNC'+i).trim(); if(!cat){ toast('Type the name of the new category'); return; } const ex=T.cats.find(c=>c.toLowerCase()===cat.toLowerCase()); if(ex) cat=ex; else if(newCats.indexOf(cat)<0) newCats.push(cat); }
+      if(!cat){ toast('Choose the category of each expense line'); return; }
+      if(amt<=0){ toast('Enter the amount of “'+cat+'”'); return; }
+      if(TK_NEEDDESC.indexOf(cat)>=0&&!desc){ toast('Say what “'+cat+'” was for'); return; }
+      recs.push({cat:cat,amount:amt,desc:desc,liters:TK_FUEL(cat)?lit:0});
+    }
+    if(!recs.length){ toast('Enter at least one expense'); return; }
+    newCats.forEach(c=>T.cats.push(c));
   }
-  let r=id?list.find(x=>x.id===id):null;
-  if(!r){ r={id:uid(),no:++T.n}; list.push(r); }
-  if(!r.by) r.by=by; else if(r.by!==by){ r.editedBy=by; r.editedAt=Date.now(); }
+  const list=k==='inc'?T.inc:T.exp;
+  recs.forEach((rec,idx)=>{
+    let r=(id&&idx===0)?list.find(x=>x.id===id):null;
+    if(!r){ r={id:uid(),no:++T.n}; list.push(r); }
+    if(!r.by) r.by=by; else if(r.by!==by){ r.editedBy=by; r.editedAt=Date.now(); }
+    Object.assign(r,rec,{date:date}); if(r.liters===0) delete r.liters;
+  });
   if(!curUser()) LS.set('havigo.tkby',by);
-  Object.assign(r,rec); save(); closeModal(); render(); toast('Saved');
+  save(); closeModal(); render(); toast(recs.length>1?recs.length+' expenses saved':'Saved');
+  if(more) tkModal(k,'',date);
 }
 function tkDel(k,id){
-  const T=TK(), list=k==='trip'?T.trips:k==='sal'?T.salaries:T.diesel, r=list.find(x=>x.id===id); if(!r) return;
-  needMgr(()=>{ if(!confirm('Delete this '+(k==='trip'?'trip of '+fd(r.date)+' ('+(r.desc||'')+')':k==='sal'?'salary of '+fmt(r.amount):'diesel purchase of '+fmt(r.cash))+'? This cannot be undone.')) return; list.splice(list.indexOf(r),1); save(); render(); toast('Deleted'); });
+  const T=TK(), list=k==='inc'?T.inc:T.exp, r=list.find(x=>x.id===id); if(!r) return;
+  needMgr(()=>{ if(!confirm('Delete this '+(k==='inc'?'income of '+fmt(r.amount)+' ('+(r.desc||'')+')':(r.cat||'expense')+' of '+fmt(r.amount)+' on '+fd(r.date))+'? This cannot be undone.')) return; list.splice(list.indexOf(r),1); save(); render(); toast('Deleted'); });
 }
 function tkInfoModal(){
   const T=TK(); const f=(i,l,v,ph,w)=>'<div style="flex:1;min-width:'+w+'"><label>'+l+'</label><input id="'+i+'" value="'+esc(v||'')+'" placeholder="'+ph+'" style="width:100%"></div>';
   modal('<h2>Truck details</h2><div class="row">'+f('tiName','Truck name',T.name,'TRUCK (HOWO)','220px')+f('tiPlate','Plate number',T.plate,'RAG 539 S','140px')+f('tiDriver','Driver',T.driver,'Driver name','180px')+'</div><p class="muted">These are printed at the top of the truck report.</p><div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="tkInfoSave">Save</button></div>');
 }
+/* ---- expense categories: add / rename / remove ---- */
+function tkCatsModal(){
+  const T=TK(), used=n=>T.exp.filter(r=>r.cat===n).length;
+  modal('<h2>Expense categories</h2><p class="muted" style="margin-top:0">These are the headings of the expenses in the statement — e.g. Inspection expenses, Emission test, Fines &amp; penalties. A category that already has expenses can be renamed but not deleted.</p>'+
+    T.cats.map((c,i)=>'<div class="row" style="align-items:center;margin-bottom:6px"><input id="tcN'+i+'" value="'+esc(c)+'" style="flex:1;min-width:200px"><span class="muted" style="min-width:78px">'+used(c)+' entr'+(used(c)===1?'y':'ies')+'</span><button class="sm" data-act="tkCatRen" data-i="'+i+'">Rename</button><button class="sm danger" data-act="tkCatDel" data-i="'+i+'">✕</button></div>').join('')+
+    '<div class="row" style="align-items:flex-end;margin-top:12px;padding-top:10px;border-top:1px solid #ddd"><div style="flex:1;min-width:220px"><label>New category</label><input id="tcNew" style="width:100%" placeholder="e.g. Tyres, Road toll, Washing"></div><button class="primary" data-act="tkCatAdd">+ Add category</button></div><div class="acts"><button data-act="closeModal">Close</button></div>');
+}
+const tkCatDup=(name,except)=>TK().cats.some((c,i)=>i!==except&&c.toLowerCase()===name.toLowerCase());
 /* ---- printable report (its own report, separate from the hotel's) ---- */
 function tkReportHtml(){
   const st=S.settings, T=TK(), x=tkSummary(tkFrom,tkTo), money=n=>fmt(n);
@@ -2671,36 +2739,45 @@ function tkReportHtml(){
   const logo=st.logo?'<img class="logo" src="'+st.logo+'" alt="">':'<span class="logo mono">'+esc(initials)+'</span>';
   const per=(tkFrom===tkTo?fd(tkFrom)+' '+tkFrom.slice(0,4):fd(tkFrom)+(tkFrom.slice(0,4)!==tkTo.slice(0,4)?' '+tkFrom.slice(0,4):'')+' – '+fd(tkTo)+' '+tkTo.slice(0,4));
   const head='<div class="rh1"><div class="rbrand">'+logo+'<div><div class="rname">'+esc(st.name)+'</div>'+(st.tagline?'<div class="rtag">'+esc(st.tagline)+'</div>':'')+'<div class="rcontact">'+[st.tin?'TIN: '+esc(st.tin):'',esc(st.address||''),st.phone?'Tel: '+esc(st.phone):'',esc(st.email||'')].filter(Boolean).join(' · ')+'</div></div></div>'+
-    '<div class="rtitle">'+rptIcon('chart','rgba(255,255,255,.18)')+'<div><div class="rt1">Truck Report</div><div class="rt2">'+esc(tkTitle())+' · '+per+'</div></div></div></div><div class="rline"></div>';
-  const kp=[['Total Earnings',x.earn,'coins','#1e7a46','#e4f3e6','#12462f'],['Trip Expenses',x.exp,'wallet','#8a4b1f','#fdeedd','#7a3f12'],[x.profit<0?'Loss':'Profit',Math.abs(x.profit),'chart',x.profit<0?PL_RED:'#1e7a46',x.profit<0?'#fbe6e3':'#e4f3e6',x.profit<0?PL_RED:'#12462f'],['Driver Salary',x.salary,'user','#17408f','#e4eefc','#17408f'],[x.net<0?'Net Loss after salary':'Net after salary',Math.abs(x.net),'hand',x.net<0?PL_RED:'#12462f',x.net<0?'#fbe6e3':'#e4f3e6',x.net<0?PL_RED:'#12462f']];
-  const kpiHtml='<div class="kpis4" style="grid-template-columns:repeat(5,1fr)">'+kp.map(k=>'<div class="k4" style="background:'+k[4]+'"><div class="k4h">'+rptIcon(k[2],k[3])+'<b>'+k[0]+'</b></div><div class="k4v" style="color:'+k[5]+'">'+money(k[1])+'</div><div class="k4u" style="color:'+k[5]+'">RWF</div></div>').join('')+'</div>';
-  const cell=(v)=>'<td class="num">'+(v?fmt(v):'—')+'</td>';
-  const rows=x.trips.map(r=>'<tr><td style="white-space:nowrap">'+fd(r.date)+' '+tkYear(r.date)+'</td><td style="min-width:150px">'+esc(r.desc||'')+(r.mech&&r.mechDesc?'<div style="font-size:10.5px;color:#555">Mechanical: '+esc(r.mechDesc)+'</div>':'')+(r.other&&r.otherDesc?'<div style="font-size:10.5px;color:#555">Other: '+esc(r.otherDesc)+'</div>':'')+'</td>'+cell(r.earn)+TK_COLS.map(c=>cell(Number(r[c[0]])||0)).join('')+'<td class="num" style="font-weight:700;color:'+plColor(tkProfit(r))+'">'+tkMoney(tkProfit(r))+'</td></tr>').join('');
-  const tbl='<table class="rt2t" style="font-size:11.5px"><thead><tr><th>Date</th><th>Description</th><th class="num">Price / Tour</th>'+TK_COLS.map(c=>'<th class="num">'+c[1]+'</th>').join('')+'<th class="num">Profit</th></tr></thead><tbody>'+(rows||'<tr><td colspan="10" style="text-align:center;color:#777;padding:14px">Nothing recorded in this period.</td></tr>')+
-    '<tr class="rtot"><td colspan="2">Total</td><td class="num">'+money(x.earn)+'</td>'+TK_COLS.map(c=>'<td class="num">'+(x.col[c[0]]?money(x.col[c[0]]):'—')+'</td>').join('')+'<td class="num" style="background:#fff2a8;color:'+plColor(x.profit)+'">'+tkMoney(x.profit)+'</td></tr></tbody></table>';
+    '<div class="rtitle">'+rptIcon('chart','rgba(255,255,255,.18)')+'<div><div class="rt1">Truck Income &amp; Expense Statement</div><div class="rt2">'+esc(tkTitle())+' · '+per+'</div></div></div></div><div class="rline"></div>';
+  const lossy=x.profit<0, pcol=lossy?PL_RED:'#12462f', pbg=lossy?'#fbe6e3':'#e4f3e6';
+  const kp=[['Total Income',money(x.income),'RWF','coins','#1e7a46','#e4f3e6','#12462f'],['Total Expenses',money(x.expense),'RWF','wallet','#8a4b1f','#fdeedd','#7a3f12'],[lossy?'Loss for the period':'Profit for the period',(lossy?'− ':'')+money(Math.abs(x.profit)),'RWF','chart',pcol,pbg,pcol],['Profit margin',x.income?x.margin.toFixed(1)+'%':'—','of income','hand','#17408f','#e4eefc','#17408f']];
+  const kpiHtml='<div class="kpis4" style="grid-template-columns:repeat(4,1fr)">'+kp.map(k=>'<div class="k4" style="background:'+k[5]+'"><div class="k4h">'+rptIcon(k[3],k[4])+'<b>'+k[0]+'</b></div><div class="k4v" style="color:'+k[6]+'">'+k[1]+'</div><div class="k4u" style="color:'+k[6]+'">'+k[2]+'</div></div>').join('')+'</div>';
   const sec=(n,t,ic,b)=>'<div class="rsec"><div class="rsh">'+rptIcon(ic,'rgba(255,255,255,.2)')+'<b>'+n+'. '+t+'</b></div><div class="rsb">'+b+'</div></div>';
-  const sal=x.sal.length?'<table class="rt2t"><thead><tr><th>Date</th><th>Description</th><th class="num">Amount (RWF)</th></tr></thead><tbody>'+x.sal.map(r=>'<tr><td>'+fd(r.date)+' '+tkYear(r.date)+'</td><td>'+esc(r.desc||'')+'</td><td class="num">'+money(r.amount)+'</td></tr>').join('')+'<tr class="rtot"><td colspan="2">Total</td><td class="num">'+money(x.salary)+'</td></tr></tbody></table>':'<p class="muted" style="padding:8px">No salary recorded in this period.</p>';
-  const dz=x.dz.length?'<table class="rt2t"><thead><tr><th>Date</th><th class="num">Liters</th><th class="num">Cash (RWF)</th><th class="num">Per liter</th></tr></thead><tbody>'+x.dz.map(r=>'<tr><td>'+fd(r.date)+' '+tkYear(r.date)+(r.note?' · '+esc(r.note):'')+'</td><td class="num">'+(Number(r.liters)||0).toLocaleString('en-US')+'</td><td class="num">'+money(r.cash)+'</td><td class="num">'+(r.liters?money(r.cash/r.liters):'—')+'</td></tr>').join('')+'<tr class="rtot"><td>Total</td><td class="num">'+x.liters.toLocaleString('en-US')+'</td><td class="num">'+money(x.cash)+'</td><td class="num">'+(x.liters?money(x.cash/x.liters):'—')+'</td></tr></tbody></table>':'<p class="muted" style="padding:8px">No diesel recorded in this period.</p>';
-  const sum='<table class="rt2t" style="max-width:520px"><tbody><tr><td>Total earnings</td><td class="num">'+money(x.earn)+'</td></tr><tr><td>Less: trip expenses</td><td class="num">− '+money(x.exp)+'</td></tr><tr class="rtot"><td>'+(x.profit<0?'Loss':'Profit')+' of the trips</td><td class="num" style="color:'+plColor(x.profit)+'">'+tkMoney(x.profit)+'</td></tr><tr><td>Less: driver salary</td><td class="num">− '+money(x.salary)+'</td></tr><tr class="rtot"><td>Net result after salary</td><td class="num" style="color:'+plColor(x.net)+'">'+tkMoney(x.net)+'</td></tr></tbody></table>';
+  const incT=x.inc.length?'<table class="tkst"><thead><tr><th>Date</th><th>Description</th><th class="num">Amount (RWF)</th></tr></thead><tbody>'+x.inc.map(r=>'<tr><td style="white-space:nowrap">'+fd(r.date)+' '+tkYear(r.date)+'</td><td>'+esc(r.desc||'')+'</td><td class="num">'+money(r.amount)+'</td></tr>').join('')+'<tr class="rtot"><td colspan="2">Total income</td><td class="num">'+money(x.income)+'</td></tr></tbody></table>':'<p class="muted" style="padding:10px">No income recorded in this period.</p>';
+  const cards=x.used.map(c=>'<div class="rsec"><div class="rsh tkch"><b>'+esc(c.name)+'</b><b>'+money(c.amt)+' RWF</b></div><div class="rsb"><table class="tkst"><tbody>'+c.items.map(r=>'<tr><td style="white-space:nowrap;width:1%">'+fd(r.date)+' '+tkYear(r.date)+'</td><td>'+esc(r.desc||'')+(Number(r.liters)>0?' <span style="color:#666">('+Number(r.liters).toLocaleString('en-US')+' L)</span>':'')+'</td><td class="num">'+money(r.amount)+'</td></tr>').join('')+'<tr class="rtot"><td colspan="2">Total '+esc(c.name)+'</td><td class="num">'+money(c.amt)+'</td></tr></tbody></table></div></div>').join('');
   const foot='<div class="rfoot2"><span>Prepared on: <b>'+fdl(today())+'</b></span><span>Prepared by: <b>'+esc(st.reportBy||'Management')+(st.reportBy&&st.reportRole?', '+esc(st.reportRole):'')+'</b></span><span>Approved by: <u>&nbsp;'+'&nbsp;'.repeat(26)+'</u></span></div>';
   const wave='<svg class="wave" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 22 C160 4 300 40 470 20 C610 4 720 8 800 0 L800 40 L0 40 Z" fill="#5fae4c" opacity=".55"/><path d="M0 30 C180 14 320 42 500 28 C640 18 740 20 800 12 L800 40 L0 40 Z" fill="'+RPT_GREEN+'"/></svg>';
-  return '<div class="rptdoc tkdoc">'+head+kpiHtml+'<div class="rrow one">'+sec(1,'Daily Earnings &amp; Expenses','chart',tbl)+'</div><div class="rrow">'+sec(2,'Driver Salary','user',sal)+sec(3,'Diesel Fuel Bought','coins',dz)+'</div><div class="rrow one">'+sec(4,'Summary','hand',sum)+'</div>'+foot+wave+'</div>';
+  return '<div class="rptdoc tkdoc">'+head+kpiHtml+'<div class="rrow one">'+sec(1,'Statement of Income &amp; Expenses','chart',tkStmt(x))+'</div><div class="rrow">'+sec(2,'Income Details','coins',incT)+sec(3,'Daily Summary','hand',tkDaily(x))+'</div>'+
+    (x.used.length?'<div class="rrow one tkh3"><div class="rsec"><div class="rsh">'+rptIcon('wallet','rgba(255,255,255,.2)')+'<b>4. Expense Details by Category</b></div></div></div><div class="tkcols">'+cards+'</div>':'')+foot+wave+'</div>';
 }
 function tkReportModal(){
   const st=S.settings, f=(id,l,v,ph,w)=>'<div><label>'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" placeholder="'+ph+'" style="width:'+w+'"></div>';
   modal('<div class="no-print"><h2 style="margin-top:0">Truck report — print or save as PDF</h2><div class="row">'+f('tkRBy','Prepared by (name)',st.reportBy,'Your name','200px')+f('tkRRole','Title',st.reportRole,'e.g. Manager','180px')+'</div><p class="muted" style="margin:6px 0 10px">Period: '+fdl(tkFrom)+' to '+fdl(tkTo)+' — change the dates on the Truck page. The page prints sideways (landscape).</p></div><div id="tkDoc">'+tkReportHtml()+'</div><div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="tkPrint">🖨 Print / Save as PDF</button></div>');
 }
 function tkPrint(){ document.body.classList.remove('print-a4','print-roll'); document.body.classList.add('print-a4'); let s=document.getElementById('pgStyle'); if(!s){ s=document.createElement('style'); s.id='pgStyle'; document.head.appendChild(s); } s.textContent='@page{size:A4 landscape;margin:8mm}'; window.print(); }
-document.addEventListener('input',e=>{ const m={tkRBy:'reportBy',tkRRole:'reportRole'}[e.target.id]; if(!m) return; S.settings[m]=e.target.value; save(); const d=document.getElementById('tkDoc'); if(d) d.innerHTML=tkReportHtml(); });
-(function(){ const st=document.createElement('style'); st.textContent='.modal:has(.tkdoc){max-width:1180px}.tkdoc .kpis4 .k4v{font-size:19px}.tkdoc .rt2t td,.tkdoc .rt2t th{padding:4px 7px}@media print{.tkdoc .rsb{overflow:visible}}'; document.head.appendChild(st); })();
+document.addEventListener('input',e=>{ const el=e.target; if(el.classList&&el.classList.contains('tknc')) tkLineSync(el.closest('.tkline')); const m={tkRBy:'reportBy',tkRRole:'reportRole'}[el.id]; if(!m) return; S.settings[m]=el.value; save(); const d=document.getElementById('tkDoc'); if(d) d.innerHTML=tkReportHtml(); });
+document.addEventListener('change',e=>{ const el=e.target; if(el.id==='tkCatF'){ tkCatF=el.value; render(); return; } if(el.classList&&el.classList.contains('tkcat')) tkLineSync(el.closest('.tkline')); });
+(function(){ const st=document.createElement('style'); st.textContent='.modal:has(.tkdoc){max-width:1180px}.modal:has(.tkline){max-width:900px}.tkdoc .kpis4 .k4v{font-size:21px}'+
+ '.tkst{width:100%;border-collapse:collapse}.tkst th{background:#e7f1e0;text-align:left;padding:6px 10px;font-size:12.5px;border-bottom:1px solid #c9d6c2;color:#12462f}.tkst td{padding:5px 10px;border-bottom:1px solid #e6e6e6}.tkst .num{text-align:right;font-variant-numeric:tabular-nums}'+
+ '.tkst tr.stH td{background:#12462f;color:#fff;font-weight:800;letter-spacing:.05em;font-size:12px;padding:5px 10px}.tkst tr.rtot td{background:#e7f1e0;font-weight:800}.tkst tr.tkres td{background:#fff2a8;font-weight:800;font-size:15px;border-top:2px solid #12462f;padding:8px 10px}'+
+ '.tkbar{height:9px;background:#eef2ec;border-radius:5px;overflow:hidden}.tkbar i{display:block;height:100%;background:#2f9e5b;border-radius:5px}.tkfoot{padding:8px 12px;font-size:12.5px;color:#444;border-top:1px solid #e6e6e6}'+
+ '.tkcatb{display:inline-block;background:#e9f1fb;color:#17408f;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}'+
+ '.tkdoc .tkch{justify-content:space-between;font-size:13px;padding:6px 10px;background:#2f6f4c}.tkdoc .tkh3{margin-bottom:6px}.tkdoc .rsec .tkst td{padding:3px 8px;font-size:11.5px}.tkcols{column-count:2;column-gap:12px}.tkcols .rsec{break-inside:avoid;margin-bottom:10px}'+
+ '@media print{.tkdoc .rsb{overflow:visible}.tkdoc .tkst tr.tkres td{font-size:14px}.tkdoc .tkst td{padding:3px 8px}.tkdoc .tkh3{break-after:avoid}}'; document.head.appendChild(st); })();
 Object.assign(ACT,{
-  tkAdd:d=>tkModal(d.k,''), tkEdit:d=>tkModal(d.k,d.id), tkSave:d=>tkSave(d.k,d.id), tkDel:d=>tkDel(d.k,d.id), tkInfo:()=>tkInfoModal(),
+  tkAdd:d=>tkModal(d.k,''), tkEdit:d=>tkModal(d.k,d.id), tkSave:d=>tkSave(d.k,d.id,d.more==='1'), tkDel:d=>tkDel(d.k,d.id), tkInfo:()=>tkInfoModal(),
+  tkLine:()=>{ const b=document.getElementById('tkLinesBox'); if(!b) return; b.insertAdjacentHTML('beforeend',tkLineHtml(tkLines++,null)); const s=b.querySelectorAll('.tkcat'); s[s.length-1].focus(); },
+  tkTab:d=>{ tkTab=d.id; render(); },
+  tkCats:tkCatsModal,
+  tkCatAdd:()=>{ const nm=gv('tcNew').trim(); if(!nm){ toast('Type the name of the category'); return; } if(tkCatDup(nm,-1)){ toast('That category already exists'); return; } TK().cats.push(nm); save(); render(); tkCatsModal(); toast('Category added'); },
+  tkCatRen:d=>{ const T=TK(), i=+d.i, old=T.cats[i], nm=gv('tcN'+i).trim(); if(old==null) return; if(!nm){ toast('The name cannot be empty'); return; } if(nm===old) return; if(tkCatDup(nm,i)){ toast('Another category already has that name'); return; } T.exp.forEach(r=>{ if(r.cat===old) r.cat=nm; }); T.cats[i]=nm; if(tkCatF===old) tkCatF=nm; save(); render(); tkCatsModal(); toast('Renamed'); },
+  tkCatDel:d=>{ const T=TK(), i=+d.i, c=T.cats[i]; if(c==null) return; const n=T.exp.filter(r=>r.cat===c).length; if(n){ toast('“'+c+'” has '+n+' expense'+(n===1?'':'s')+' — rename it instead of deleting'); return; } if(!confirm('Delete the category “'+c+'”?')) return; T.cats.splice(i,1); save(); render(); tkCatsModal(); },
   tkInfoSave:()=>{ const T=TK(); T.name=gv('tiName').trim()||'TRUCK'; T.plate=gv('tiPlate').trim(); T.driver=gv('tiDriver').trim(); save(); closeModal(); render(); },
   tkMonth:()=>{ const r=periodRange('month'); tkFrom=r[0]; tkTo=r[1]; render(); }, tkLast:()=>{ const r=periodRange('last'); tkFrom=r[0]; tkTo=r[1]; render(); },
   tkReport:tkReportModal, tkPrint
 });
-
-const MGR_ONLY=['tkEdit','tkDel','tkInfo','tkInfoSave','reopenOrder','removeOrder','drillDo','voidCharge','editCharge','saveCharge','editPay','savePay','delPay','editGuest','saveGuest','deleteStay','restoreStay','undoCheckOut','cancelStay','loanVoid','repayDel','loanEdit','loanEditSave','loanDelete','repayEdit','repayEditSave','drillRepayEdit','delExp','editExp','delCompany','addCompany','resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','addLoan','saveLoan','repayModal','saveRepay','extend','doExtend','roomChange','doRoomChange',
+const MGR_ONLY=['tkEdit','tkDel','tkInfo','tkInfoSave','tkCats','tkCatAdd','tkCatRen','tkCatDel','reopenOrder','removeOrder','drillDo','voidCharge','editCharge','saveCharge','editPay','savePay','delPay','editGuest','saveGuest','deleteStay','restoreStay','undoCheckOut','cancelStay','loanVoid','repayDel','loanEdit','loanEditSave','loanDelete','repayEdit','repayEditSave','drillRepayEdit','delExp','editExp','delCompany','addCompany','resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','addLoan','saveLoan','repayModal','saveRepay','extend','doExtend','roomChange','doRoomChange',
   'addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','custPay','cpSave','cpAll','recvStock','drillEditDaily','drillEditExp','dailyDel','dailyEdit','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
 function applyRoleGuards(){
   MGR_ONLY.forEach(n=>{ if(!ACT[n]||ACT[n].__guard) return; const f=ACT[n]; const g=function(d){ if(!(isMgr() || (!SETUP_ONLY.includes(n) && canEditTab()))){ toast('Only the manager can do this'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
@@ -2712,8 +2789,8 @@ function applyRoleGuards(){
   ['openTable','newTake'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ const r=f(d); const u=curUser(); if(signedIn()&&u&&!u.manager&&curOrder){ const o=order(curOrder); if(o&&!o.waiterId){ o.waiterId=u.id; save(); render(); } } return r; }; g.__guard=true; ACT[n]=g; });
 }
 /* ---------- the app owner: view only ---------- */
-const VIEW_OK=['tkMonth','tkLast','tkReport','tkPrint','nav','back','backFront','frontTab','kst','kTab','expTab','expMonth','catTab','roomTab','debtTab','debtFilter','debtSearchSet','resFilter','calMove','calToday','repMonth','repToday','repLastMonth','reportModal','rdrill','printReport','repCsv','rpFull','drill','receipt','expReceipt','loanReceipt','repayReceipt','custPayReceipt','drillReceipt','drillLoanReceipt','drillRepayReceipt','drillExpReceipt','drillOpenStay','openStay','openOrder','printIt','printLetter','resLetter','folioPrint','closeModal','acct','signOut','syncNowBtn','setupTab','dailyToReports','checkUpdate','updateNow','updateLater','installApp','recallFind','recallModal','recallOpen','lockBack','dtToday','loanOpen'];
-const VIEW_SKIP_EV=['tkFrom','tkTo','deptSpread','search','debtSearch','resSearch','repFrom','repTo','dtDate','importFile'];
+const VIEW_OK=['tkMonth','tkLast','tkReport','tkPrint','tkTab','nav','back','backFront','frontTab','kst','kTab','expTab','expMonth','catTab','roomTab','debtTab','debtFilter','debtSearchSet','resFilter','calMove','calToday','repMonth','repToday','repLastMonth','reportModal','rdrill','printReport','repCsv','rpFull','drill','receipt','expReceipt','loanReceipt','repayReceipt','custPayReceipt','drillReceipt','drillLoanReceipt','drillRepayReceipt','drillExpReceipt','drillOpenStay','openStay','openOrder','printIt','printLetter','resLetter','folioPrint','closeModal','acct','signOut','syncNowBtn','setupTab','dailyToReports','checkUpdate','updateNow','updateLater','installApp','recallFind','recallModal','recallOpen','lockBack','dtToday','loanOpen'];
+const VIEW_SKIP_EV=['tkFrom','tkTo','tkCatF','deptSpread','search','debtSearch','resSearch','repFrom','repTo','dtDate','importFile'];
 function viewerGuards(){
   if(window.__vg) return; window.__vg=1;
   /* 1) every button that is not a "look" button is stopped before it runs */
