@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-06.61">
+<meta name="sb-build" content="havigo-2026-12-08.62">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -98,7 +98,7 @@ table{border-collapse:collapse;width:100%}
 th{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--soft);text-align:left;padding:7px 8px;border-bottom:2px solid var(--rule2)}
 td{padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
 td input,td select{width:100%;padding:5px 7px}
-.modal:has(.drillbox){max-width:1020px}.click{cursor:pointer}.kpi.click:hover,.panel tr.click:hover td,td.click:hover{background:#f3efe2;outline:1px solid var(--rule2)}.kpi.click:after{content:'View ›';display:block;font-size:11px;color:var(--soft);margin-top:2px}
+.modal:has(.drillbox){max-width:1020px}.click{cursor:pointer}.kpi.click:hover,.panel tr.click:hover td,td.click:hover{background:#f3efe2;outline:1px solid var(--rule2)}.kpi.click:after{content:'View ›';display:block;font-size:11px;color:var(--soft);margin-top:2px}.kpi.ic.click:after{display:none}.kpi.ic.click{cursor:pointer}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:var(--panel);border:1px solid var(--rule);border-radius:var(--r);padding:12px 14px}
 .kpi .v{font-size:23px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -1501,7 +1501,7 @@ function expShared(){
   const inRange=S.expenses.filter(e=>e.date>=expFrom&&e.date<=expTo), byNew=(a,b)=>b.date.localeCompare(a.date)||b.no-a.no;
   const ref=e=>e.ref?'<span class="muted" style="font-size:12px">'+esc(e.ref)+'</span>':'';
   const acts=e=>'<td style="white-space:nowrap"><button class="sm" data-act="expReceipt" data-id="'+e.id+'" title="Receipt / voucher">🧾 Receipt</button> <button class="sm" data-act="editExp" data-id="'+e.id+'">✎</button> <button class="sm danger" data-act="delExp" data-id="'+e.id+'">✕</button></td>';
-  const kc=(i,cls,l,v,extra)=>'<div class="kpi ic">'+icoSpan(i,cls)+'<div><div class="l">'+l+'</div><div class="v"'+(extra||'')+'>'+v+'</div></div></div>';
+  const kc=(i,cls,l,v,extra,attrs)=>'<div class="kpi ic'+(attrs?' click':'')+'"'+(attrs||'')+'>'+icoSpan(i,cls)+'<div><div class="l">'+l+'</div><div class="v"'+(extra||'')+'>'+v+'</div></div></div>';
   const filt=(sub)=>'<div class="panel row" style="margin-bottom:12px"><div><label>From</label><input type="date" id="expFrom" value="'+expFrom+'"></div><div><label>To</label><input type="date" id="expTo" value="'+expTo+'"></div><button data-act="expMonth">This month</button><button data-act="expToday">Today</button></div>';
   return {inRange,byNew,ref,acts,kc,filt};
 }
@@ -1511,10 +1511,31 @@ function viewExpenses(){
   const expRow=e=>'<tr><td>'+fd(e.date)+'</td><td>'+esc(e.desc)+(e.items&&e.items.length>1?' <span class="muted" style="font-size:12px">('+e.items.length+' items)</span>':'')+'<br><span class="muted" style="font-size:12px">'+(e.category?esc(e.category)+' · ':'')+'</span><span class="chip" style="font-size:11px;padding:1px 7px'+(expDeptLabel(e)==='Not assigned'?';border-color:var(--red);color:var(--red)':'')+'">'+esc(expDeptLabel(e))+'</span></td><td>'+esc(PM[e.method]||e.method)+(e.ref?'<br>'+X.ref(e):'')+'</td><td class="num">'+fmt(e.amount)+'</td>'+X.acts(e)+'</tr>';
   return pageHead('expenses','Expenses','What the business spent, by department')+X.filt()+
     '<h3 class="sh">Expenses <span style="flex:1"></span><button class="primary" data-act="addExp" data-t="expense" style="background:#fff;color:var(--navy);border-color:#fff">+ Expense</button></h3><div class="panel"><div class="kpis" style="margin-bottom:12px">'+
-    X.kc('expenses','orange','Total expenses',fmt(exps.reduce((a,e)=>a+e.amount,0)))+X.kc('chef','green','Kitchen',fmt(d.Kitchen))+X.kc('bar','blue','Bar',fmt(d.Bar))+X.kc('bed','orange','Rooms',fmt(d.Rooms))+X.kc('building','navy','Shared',fmt(d.Shared))+(d.None?X.kc('alert','red','Not assigned',fmt(d.None),' style="color:var(--red)"'):'')+'</div>'+
+    X.kc('expenses','orange','Total expenses',fmt(exps.reduce((a,e)=>a+e.amount,0)),'',' data-act="expDrill" data-k="all" title="Click to see every expense"')+X.kc('chef','green','Kitchen',fmt(d.Kitchen),'',' data-act="expDrill" data-k="Kitchen" title="Click to see the Kitchen expenses"')+X.kc('bar','blue','Bar',fmt(d.Bar),'',' data-act="expDrill" data-k="Bar" title="Click to see the Bar expenses"')+X.kc('bed','orange','Rooms',fmt(d.Rooms),'',' data-act="expDrill" data-k="Rooms" title="Click to see the Rooms expenses"')+X.kc('building','navy','Shared',fmt(d.Shared),'',' data-act="expDrill" data-k="Shared" title="Click to see the Shared expenses"')+(d.None?X.kc('alert','red','Not assigned',fmt(d.None),' style="color:var(--red)"',' data-act="expDrill" data-k="None" title="Click to see the expenses without a department"'):'')+'</div>'+
     (d.None?'<div class="note-or" style="margin-bottom:12px">'+exps.filter(e=>expAlloc(e).None>0.5).length+' expense(s) have no department yet. Press ✎ on them and choose Kitchen, Bar, Rooms or Shared so each department’s statement is right.</div>':'')+
     '<table><thead><tr><th>Date</th><th>Description</th><th>Method</th><th class="num">Amount</th><th></th></tr></thead><tbody>'+(exps.map(expRow).join('')||'<tr><td colspan="5" class="empty">No expenses in this period.</td></tr>')+'</tbody></table></div>';
 }
+
+/* ---- Expenses page: click a tile to see the detail behind it, with the total at the end ---- */
+let expDrillK=null;
+function expDrillShow(){
+  if(!expDrillK||view!=='expenses') return;
+  const k=expDrillK, all=S.expenses.filter(e=>e.type==='expense'&&e.date>=expFrom&&e.date<=expTo).sort((a,b)=>a.date<b.date?-1:(a.date>b.date?1:(a.no||0)-(b.no||0)));
+  const part=e=>k==='all'?e.amount:expAlloc(e)[k];
+  const ex=all.filter(e=>part(e)>0.5), tot=ex.reduce((a,e)=>a+part(e),0);
+  const title='Expenses — '+(k==='all'?'all departments':k==='None'?'not assigned to a department':DEPT_NAMES[k]);
+  const rows=ex.map(e=>({c:[fd(e.date),esc(e.category||'Other'),esc(e.desc||'')+(e.items&&e.items.length>1?' <span class="muted" style="font-size:12px">('+e.items.length+' items)</span>':'')+(k==='all'?'<br><span class="chip" style="font-size:11px;padding:1px 7px">'+esc(expDeptLabel(e))+'</span>':''),esc(PM[e.method]||e.method||''),fmt(part(e))+(Math.abs(part(e)-e.amount)>0.5?' <span class="muted">of '+fmt(e.amount)+'</span>':'')],
+    a:'<button class="sm" data-act="expDrillReceipt" data-id="'+e.id+'">🧾 Receipt</button> <button class="sm" data-act="expDrillEdit" data-id="'+e.id+'">✎ Edit</button>'}));
+  modal('<div class="drillbox"><h2 style="margin-top:0">'+esc(title)+'</h2><p class="muted" style="margin:-6px 0 10px">'+fd(expFrom)+(expFrom===expTo?'':' → '+fd(expTo))+' · '+ex.length+' expense'+(ex.length===1?'':'s')+'</p>'+
+    drillTable(['Date','Category','Description','Method','#Amount'],rows,['','','','Total — '+(k==='all'?'all departments':k==='None'?'not assigned':DEPT_NAMES[k]),fmt(tot)],'No expenses for this in the selected dates.')+
+    '<div class="acts" style="margin-top:12px"><button data-act="closeModal">Close</button></div></div>');
+}
+function expDrillChild(fn){ fn(); modal.onclose=()=>{ expDrillShow(); }; }
+Object.assign(ACT,{
+  expDrill:d=>{ expDrillK=d.k; expDrillShow(); },
+  expDrillReceipt:d=>expDrillChild(()=>expReceiptModal(d.id)),
+  expDrillEdit:d=>expDrillChild(()=>expModal(null,d.id))
+});
 function viewOwner(){
   const X=expShared(), co=X.inRange.filter(e=>e.type==='contribution').sort(X.byNew), dr=X.inRange.filter(e=>e.type==='drawing').sort(X.byNew);
   const sum=l=>l.reduce((a,e)=>a+e.amount,0), tc=sum(co), td=sum(dr), net=tc-td;
