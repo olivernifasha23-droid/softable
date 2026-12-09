@@ -257,7 +257,7 @@ const dkey = ts=>{ const d=new Date(ts); return d.getFullYear()+'-'+String(d.get
 const tm = ts=> new Date(ts).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 const ago = ts=>{ const m=Math.max(0,Math.floor((Date.now()-ts)/60000)); return m<1?'just now':m<60?m+' min':Math.floor(m/60)+'h '+(m%60)+'m'; };
 
-function bizHeader(){ const st=S.settings; return '<div class="c"><b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.address?'<br>'+esc(st.address):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+(st.email?'<br>'+esc(st.email):'')+'</div>'; }
+function bizHeader(){ const st=S.settings; return (st.logo?'<div class="c"><img src="'+st.logo+'" alt="" style="max-height:64px;max-width:70%;display:block;margin:0 auto 6px"></div>':'')+'<div class="c"><b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.address?'<br>'+esc(st.address):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+(st.email?'<br>'+esc(st.email):'')+'</div>'; }
 function seed(){
   const rooms=[{id:'r1',name:'Main Hall'},{id:'r2',name:'Terrace'},{id:'r3',name:'VIP Lounge'},{id:'r4',name:'Garden'}];
   const tables=[]; const mk=(r,p,n,s)=>{ for(let i=1;i<=n;i++) tables.push({id:uid(),roomId:r,name:p+i,seats:s}); };
@@ -292,6 +292,15 @@ let mem = null;
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ mem = S; } }
 
 /* ================= helpers ================= */
+
+/* ---- common receipt pieces: who served, when the bill was created / settled, and the MoMo code ---- */
+const momoShown = ()=>{ const c=String((S.settings&&S.settings.momoCode)||'').trim(); if(!c) return ''; return /^\d+$/.test(c)?'*182*8*1*'+c+'#':c; };
+function momoBlock(){ const st=S.settings, c=momoShown(); if(!c&&!st.momoName) return '';
+  return '<div style="margin-top:10px;overflow:hidden;white-space:nowrap">****************************************</div>'+(c?'<div class="c">MOMO CODE: '+esc(c)+'</div>':'')+(st.momoName?'<div class="c">MOMO NAME: '+esc(st.momoName)+'</div>':'')+'<div style="overflow:hidden;white-space:nowrap">****************************************</div>'; }
+function rcptStamp(o){ o=o||{}; const row=(k,v)=>'<div class="r"><span>'+k+'</span><span>'+v+'</span></div>';
+  return '<hr>'+(o.by?row('Served by:','<b>'+esc(o.by)+'</b>'):'')+(o.created?row('Bill created:',billDateTime(o.created)):'')+row('Settled:',o.settled?billDateTime(o.settled):'<i>not settled yet</i>'); }
+function rcptFoot(o){ return rcptStamp(o)+'<hr><div class="c">'+esc(S.settings.footer||'')+'</div>'+momoBlock(); }
+const loanSettledAt = l=>{ if(loanBal(l)>0.5||!l.repayments.length) return null; return Math.max(...l.repayments.map(r=>r.at||new Date(r.date+'T12:00:00').getTime())); };
 const room = id=> S.rooms.find(r=>r.id===id);
 const table = id=> S.tables.find(t=>t.id===id);
 const waiter = id=> S.waiters.find(w=>w.id===id);
@@ -531,7 +540,7 @@ function receiptHtml(o){
   const bar=sub('Bar'), food=sub('Kitchen');
   const pmLab=p=>p.method==='room'?'Charged to room '+(((stay(p.stayId)||{}).roomId&&(hroom(stay(p.stayId).roomId)||{}).no)||''):(p.method==='debt'?'House account (on credit)':PM[p.method]||p.method);
   return '<div class="receipt"><div class="big-title">RECEIPT</div>'+bizHeader()+'<hr>'+
-    '<div class="r"><span>Server: <b>'+esc(w?w.name:'—')+'</b></span><span>'+(tb?esc((room(tb.roomId)||{}).name||''):'')+'</span></div><hr>'+
+    '<div class="r"><span>Served by: <b>'+esc(w?w.name:'—')+'</b></span><span>'+(tb?esc((room(tb.roomId)||{}).name||''):'')+'</span></div><hr>'+
     '<div class="r"><span>Order #: '+o.no+(o.billNo?' · Bill '+o.billNo+(o.payer?' ('+esc(o.payer)+')':''):'')+'</span><span>'+(tb?'Dine In':'Takeaway')+'</span></div>'+
     '<div class="r"><span>'+(tb?'Table: '+esc(tb.name):'')+'</span><span>Guests: '+esc(o.guests||0)+'</span></div><hr>'+
     groups.map(g=>'<div class="r"><span>'+g.q+' <span style="text-transform:uppercase">'+esc(g.n)+'</span></span><span>'+fmt2(g.q*g.p)+'</span></div>'+(g.note?'<div style="padding-left:14px;font-size:11px">'+esc(g.note)+'</div>':'')).join('')+'<br>'+
@@ -542,9 +551,8 @@ function receiptHtml(o){
     '<div class="r" style="font-size:1.35em"><b>TOTAL:</b><b>rwf '+fmt2(t.total)+'</b></div>'+
     (S.settings.vatIncl&&Number(st.vatPct)>0?'<div class="r" style="font-size:.9em"><span>incl. VAT '+st.vatPct+'%</span><span>'+fmt2(t.vat)+'</span></div>':'')+
     (o.payments.length?'<hr>'+o.payments.map(p=>'<div class="r"><span>'+esc(pmLab(p))+'</span><span>'+fmt2(p.amount)+'</span></div>'+(p.fx?'<div class="r" style="font-size:.9em"><span>Paid '+esc(p.fx.cur)+' '+fmtFx(p.fx.amt)+' @ '+fmtFx(p.fx.rate)+'</span><span>= RWF '+fmt(p.fx.rwf)+'</span></div>':'')+(p.change?'<div class="r"><span>Change</span><span>'+fmt2(p.change)+'</span></div>':'')).join(''):'')+
-    '<div class="c" style="font-size:1.25em;margin:10px 0 2px"><b>&gt;&gt; Ticket #: '+ticketNoOf(o)+' &lt;&lt;</b></div><div class="c">'+billDateTime(o.paidAt||o.createdAt)+'</div>'+
-    ((st.momoCode||st.momoName)?'<div style="margin-top:10px;overflow:hidden;white-space:nowrap">****************************************</div>'+(st.momoCode?'<div>MOMO CODE: '+esc(st.momoCode)+'</div>':'')+(st.momoName?'<div>MOMO NAME: '+esc(st.momoName)+'</div>':''):'')+
-    '<div class="c" style="margin-top:12px">'+esc(st.footer||'THANK YOU!')+'</div></div>';
+    '<div class="c" style="font-size:1.25em;margin:10px 0 2px"><b>&gt;&gt; Ticket #: '+ticketNoOf(o)+' &lt;&lt;</b></div>'+
+    rcptStamp({by:(w?w.name:''),created:o.createdAt,settled:o.paidAt})+'<hr><div class="c">'+esc(st.footer||'THANK YOU!')+'</div>'+momoBlock()+'</div>';
 }
 /* ---- printing: A4 page or 80 mm roll ---- */
 function printSizeSel(){ const v=S.settings.printSize||'a4'; return '<select id="pSize" title="Paper" style="margin-right:auto"><option value="a4" '+(v==='a4'?'selected':'')+'>A4 paper</option><option value="roll" '+(v==='roll'?'selected':'')+'>80 mm receipt roll</option></select>'; }
@@ -1234,7 +1242,7 @@ function folioModal(id){
     '<div><b>'+esc(s.guest.name)+'</b>'+(s.guest.company?' · '+esc(s.guest.company):'')+'</div><div>Folio '+stayNo(s)+' · Room '+esc(r.no)+'</div><div>'+fd(s.checkIn)+' → '+fd(s.checkOut)+' ('+nightsBetween(s.checkIn,s.checkOut)+' nights)</div><hr>'+
     s.charges.filter(c=>!c.void).sort((a,b)=>a.date.localeCompare(b.date)).map(c=>'<div class="r"><span>'+fd(c.date)+' '+esc(c.desc)+'</span><span>'+fmt(c.amount)+'</span></div>').join('')+'<hr>'+
     (f.vat?'<div class="r"><span>'+(st.vatIncl?'incl. VAT '+st.vatPct+'% (room/extras)':'VAT '+st.vatPct+'%')+'</span><span>'+fmt(f.vat)+'</span></div>':'')+(f.tour?'<div class="r"><span>Tourism levy '+st.tourismPct+'%</span><span>'+fmt(f.tour)+'</span></div>':'')+
-    '<div class="r"><b>TOTAL (RWF)</b><b>'+fmt(f.total)+'</b></div>'+s.payments.map(p=>'<div class="r"><span>'+METH[p.method]+' '+fd(dkey(p.at))+'</span><span>−'+fmt(p.amount)+'</span></div>'+(p.fx?'<div class="r" style="font-size:.9em"><span>Paid '+esc(p.fx.cur)+' '+fmtFx(p.fx.amt)+' @ '+fmtFx(p.fx.rate)+'</span><span>= RWF '+fmt(p.fx.rwf)+'</span></div>':'')).join('')+'<div class="r"><b>BALANCE</b><b>'+fmt(f.due)+'</b></div><hr><div class="c">'+esc(st.footer)+'</div></div>'+
+    '<div class="r"><b>TOTAL (RWF)</b><b>'+fmt(f.total)+'</b></div>'+s.payments.map(p=>'<div class="r"><span>'+METH[p.method]+' '+fd(dkey(p.at))+'</span><span>−'+fmt(p.amount)+'</span></div>'+(p.fx?'<div class="r" style="font-size:.9em"><span>Paid '+esc(p.fx.cur)+' '+fmtFx(p.fx.amt)+' @ '+fmtFx(p.fx.rate)+'</span><span>= RWF '+fmt(p.fx.rwf)+'</span></div>':'')).join('')+'<div class="r"><b>BALANCE</b><b>'+fmt(f.due)+'</b></div>'+rcptFoot({by:(s.by||(curUser()&&curUser().name)||''),created:s.createdAt||(s.checkIn&&new Date(s.checkIn+'T12:00:00').getTime()),settled:(f.due<=0.5&&s.payments.length)?Math.max(...s.payments.map(p=>p.at)):null})+'</div>'+
     '<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>');
 }
 
@@ -1297,6 +1305,7 @@ const pmOpts = (ids,sel,pre)=> ids.concat(pmCustomIds().filter(x=>!ids.includes(
 const CB_GROUPS=[['momo','Mobile Money'],['bank','Cheque / Bank'],['pos','POS (card)'],['loan','Loan'],['cash','Cash']];
 const pmGroup = m=> pmCustom(m)?pmCustom(m).group:m==='momo'?'momo':m==='cash'?'cash':(m==='card'||m==='pos')?'pos':(m==='debt'||m==='loan')?'loan':'bank';
 const myName = ()=> S.settings.name || 'This business';
+const isMe = n=>String(n||'').trim().toLowerCase()===String(myName()).trim().toLowerCase();
 const loan = id=> S.loans.find(l=>l.id===id);
 const loanNo = l=> 'L-'+String(l.no).padStart(4,'0');
 const repNo = r=> 'R-'+String(r.no).padStart(4,'0');
@@ -1332,18 +1341,19 @@ function setupCompanies(){
 function loanReceiptHtml(l){
   const st=S.settings;
   return '<div class="receipt"><div class="big-title">'+(l.kind==='customer'?'DEBT RECEIPT':l.kind==='inter'?'INTER-COMPANY TRANSFER':'LOAN RECEIPT')+'</div>'+bizHeader()+'<hr>'+
-    rrow('No.',loanNo(l))+rrow('Date',fdl(l.date))+'<hr>'+partyBlock('FROM (lender)',l.from,l)+partyBlock('TO (borrower)',l.to,l)+'<hr>'+
+    rrow('No.',loanNo(l))+rrow('Date',fdl(l.date))+'<hr>'+(isMe(l.from)?'':partyBlock('FROM (lender)',l.from,l))+(isMe(l.to)?'':partyBlock('TO (borrower)',l.to,l))+'<hr>'+
     rrow('AMOUNT (RWF)',fmt(l.amount))+(l.purpose?rrow('For',esc(l.purpose)):'')+(l.method&&l.method!=='none'?rrow('Paid by',esc(PM[l.method]||l.method)):rrow('Money moved','No — on credit'))+(l.due?rrow('To be repaid by',fdl(l.due)):'')+
     (l.repayments.length?'<hr><div style="margin:3px 0"><b>PAYMENTS RECEIVED</b></div>'+l.repayments.slice().sort((a,b)=>(a.date>b.date?1:a.date<b.date?-1:(a.at||0)-(b.at||0))).map(r=>rrow(fd(r.date)+' '+String(r.date).slice(0,4)+(r.by?' · '+esc(r.by):''),fmt(r.amount))).join(''):'')+
     '<hr>'+rrow('Repaid so far',fmt(loanPaid(l)))+rrow('BALANCE',fmt(loanBal(l)))+
-    sigBlock('Lender','Borrower')+'<hr><div class="c">'+esc(st.footer)+'</div></div>';
+    sigBlock(isMe(l.from)?'Issued by':'Lender',isMe(l.to)?'Received by':'Borrower')+
+    (()=>{ const o=l.orderId&&order(l.orderId); return rcptFoot({by:(o&&(waiter(o.waiterId)||{}).name)||l.by||((l.repayments.slice(-1)[0]||{}).by)||((curUser()&&curUser().name)||''),created:o?o.createdAt:l.createdAt,settled:loanSettledAt(l)}); })()+'</div>';
 }
 function repayReceiptHtml(l,r){
   const st=S.settings, payer=l.dir==='lent'?l.to:l.from, payee=l.dir==='lent'?l.from:l.to;
   return '<div class="receipt"><div class="big-title">REPAYMENT RECEIPT</div>'+bizHeader()+'<hr>'+
     rrow('Receipt no.',repNo(r))+rrow('Date',fdl(r.date))+rrow('For',loanNo(l)+' ('+fd(l.date)+')')+'<hr>'+partyBlock('PAID BY',payer,l)+partyBlock('PAID TO',payee,l)+
     rrow('AMOUNT PAID (RWF)',fmt(r.amount))+rrow('Method',esc(PM[r.method]||r.method))+(r.by?rrow('Cashier',esc(r.by)):'')+(r.note?rrow('Note',esc(r.note)):'')+'<hr>'+
-    rrow('Original amount',fmt(l.amount))+rrow('Total repaid',fmt(loanPaid(l)))+rrow('REMAINING BALANCE',fmt(loanBal(l)))+rrow('Status',loanStatus(l))+sigBlock('Received by','Paid by')+'<hr><div class="c">'+esc(st.footer)+'</div></div>';
+    rrow('Original amount',fmt(l.amount))+rrow('Total repaid',fmt(loanPaid(l)))+rrow('REMAINING BALANCE',fmt(loanBal(l)))+rrow('Status',loanStatus(l))+sigBlock('Received by','Paid by')+rcptFoot({by:r.by,created:l.createdAt,settled:loanBal(l)<=0.5?(r.at||new Date(r.date+'T12:00:00').getTime()):null})+'</div>';
 }
 function loanReceiptModal(id){ const l=loan(id); if(!l) return; modal('<div class="no-print"><h2>'+(l.kind==='customer'?'Debt receipt':'Loan receipt')+'</h2></div>'+loanReceiptHtml(l)+'<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
 function repayReceiptModal(id,rid){ const l=loan(id), r=l&&l.repayments.find(x=>x.id===rid); if(!r) return; modal('<div class="no-print"><h2>Repayment receipt</h2></div>'+repayReceiptHtml(l,r)+'<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
@@ -1747,7 +1757,7 @@ function expReceiptHtml(e){
     (e.items&&e.items.length?'<div style="margin:4px 0"><b>ITEMS</b></div>'+e.items.map((i,k)=>'<div class="r"><span>'+(k+1)+'. '+esc(i.desc)+'</span><span>'+fmt(i.amount)+'</span></div>').join('')+'<hr>'+rrow('GRAND TOTAL (RWF)',fmt(e.amount)):rrow('AMOUNT (RWF)',fmt(e.amount)))+'<div style="margin:4px 0;font-size:12px"><i>'+amountWords(e.amount)+' Rwandan Francs only</i></div>'+
     '<div style="margin:6px 0"><b>NATURE</b><br>'+esc({expense:'Business expense'+(e.category?' — '+e.category:'')+(e.dept?' — for '+DEPT_NAMES[e.dept]:''),drawing:'Owner drawing — money taken out of the business by the owner / lent to the owner',contribution:'Owner contribution — money put into the business by the owner'}[ty])+'</div>'+
     (e.descAuto?'':rrow('Description',esc(e.desc||'—')))+how+(e.ref?rrow('Reference',esc(e.ref)):'')+
-    sig+'</div>';
+    sig+rcptFoot({by:e.by,created:e.createdAt||e.at,settled:e.method==='debt'?null:(e.createdAt||e.at||new Date((e.date||today())+'T12:00:00').getTime())})+'</div>';
 }
 function expReceiptModal(id){ const e=S.expenses.find(x=>x.id===id); if(!e) return; modal('<div class="no-print"><h2>'+({expense:'Payment voucher',drawing:'Owner drawing receipt',contribution:'Owner contribution receipt'})[e.type]+'</h2></div>'+expReceiptHtml(e)+'<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
 /* ---- several items on one expense receipt ---- */
@@ -1786,7 +1796,7 @@ function saveExp(type,id){
   const dept=type==='expense'?gv('exDept'):''; if(type==='expense'&&!dept){ toast('Choose which department this expense is for — Kitchen, Bar, Rooms or Shared'); const i=document.getElementById('exDept'); if(i) i.focus(); return; }
   let sup=''; if(meth==='debt'){ sup=gv('exSup').trim(); if(!sup){ toast('Enter the supplier you owe'); return; } }
   let e=id?S.expenses.find(x=>x.id===id):null;
-  if(!e){ e={id:uid(),no:++S.counters.exp,type}; S.expenses.push(e); }
+  if(!e){ e={id:uid(),no:++S.counters.exp,type,createdAt:Date.now()}; S.expenses.push(e); }
   if(!e.by) e.by=doneBy; else if(e.by!==doneBy){ e.editedBy=doneBy; e.editedAt=Date.now(); }
   if(!curUser()) LS.set('havigo.expby',doneBy);
   Object.assign(e,{loanVia:meth==='debt'?(gv('exVia')||'loan'):undefined,date:gv('exDate')||today(),amount:amt,method:meth,desc,ref:gv('exRef').trim(),who:(gv('exWho')||'').trim()||(meth==='debt'?sup:''),category:type==='expense'?gv('exCat').trim():'',dept:type==='expense'?dept:undefined,items:items.length?items:undefined,descAuto:descAuto||undefined});
@@ -2662,7 +2672,7 @@ function custPayReceiptHtml(bid,name){
     '<hr>'+rrow('AMOUNT PAID (RWF)',fmt(total))+rrow('Method',esc(PM[r0.method]||r0.method))+(r0.by?rrow('Cashier',esc(r0.by)):'')+(r0.note&&r0.note!=='Payment applied oldest debt first'?rrow('Note',esc(r0.note)):'')+
     '<hr><div style="margin:3px 0"><b>APPLIED TO DEBTS — OLDEST FIRST</b></div>'+
     parts.map(({l,r})=>'<div class="r"><span>'+loanNo(l)+' · '+fd(l.date)+(l.purpose?' · '+esc(l.purpose):'')+'</span><b>'+fmt(r.amount)+'</b></div><div class="r" style="font-size:.9em"><span>&nbsp;&nbsp;'+(loanBal(l)<=0.5?'fully settled':'balance left')+'</span><span>'+fmt(loanBal(l))+'</span></div>').join('')+
-    '<hr>'+rrow('TOTAL STILL OWED BY '+esc(name).toUpperCase(),fmt(still))+sigBlock('Received by','Paid by')+'<hr><div class="c">'+esc(st.footer)+'</div></div>';
+    '<hr>'+rrow('TOTAL STILL OWED BY '+esc(name).toUpperCase(),fmt(still))+sigBlock('Received by','Paid by')+rcptFoot({by:r0.by,created:Math.min(...parts.map(p=>p.l.createdAt||Date.now())),settled:still<=0.5?(r0.at||Date.now()):null})+'</div>';
 }
 function custPayReceiptModal(bid,name){ modal('<div class="no-print"><h2>Payment receipt</h2></div>'+custPayReceiptHtml(bid,name)+'<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
 Object.assign(ACT,{
