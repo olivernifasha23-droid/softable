@@ -257,7 +257,10 @@ const dkey = ts=>{ const d=new Date(ts); return d.getFullYear()+'-'+String(d.get
 const tm = ts=> new Date(ts).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 const ago = ts=>{ const m=Math.max(0,Math.floor((Date.now()-ts)/60000)); return m<1?'just now':m<60?m+' min':Math.floor(m/60)+'h '+(m%60)+'m'; };
 
-function bizHeader(){ const st=S.settings; return (st.logo?'<div class="c"><img src="'+st.logo+'" alt="" style="max-height:64px;max-width:70%;display:block;margin:0 auto 6px"></div>':'')+'<div class="c"><b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.address?'<br>'+esc(st.address):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+(st.email?'<br>'+esc(st.email):'')+'</div>'; }
+function bizHeader(){ const st=S.settings;
+  const info='<b>'+esc(st.name)+'</b>'+(st.tin?'<br>TIN: '+esc(st.tin):'')+(st.address?'<br>'+esc(st.address):'')+(st.phone?'<br>Tel: '+esc(st.phone):'')+(st.email?'<br>'+esc(st.email):'');
+  if(!st.logo) return '<div class="c">'+info+'</div>';
+  return '<div style="display:flex;align-items:center;gap:8px"><img src="'+st.logo+'" alt="" style="flex:0 0 auto;width:22%;max-width:72px;max-height:72px;object-fit:contain"><div class="c" style="flex:1;min-width:0;overflow-wrap:anywhere">'+info+'</div></div>'; }
 function seed(){
   const rooms=[{id:'r1',name:'Main Hall'},{id:'r2',name:'Terrace'},{id:'r3',name:'VIP Lounge'},{id:'r4',name:'Garden'}];
   const tables=[]; const mk=(r,p,n,s)=>{ for(let i=1;i<=n;i++) tables.push({id:uid(),roomId:r,name:p+i,seats:s}); };
@@ -1338,10 +1341,35 @@ function setupCompanies(){
   return '<div class="panel"><p class="muted" style="margin-top:0">Other companies and partners you send money to, receive money from or borrow from. Their details are printed on the transfer and loan receipts.</p><table><thead><tr><th>Company name</th><th style="width:130px">TIN</th><th>Address</th><th style="width:130px">Tel</th><th>Email</th><th>Contact person(s)</th><th style="width:60px"></th></tr></thead><tbody>'+
    (S.companies.map(c=>'<tr>'+['name','tin','address','phone','email','contact'].map(f=>'<td><input '+bind('company',c.id,f)+' value="'+esc(c[f])+'"></td>').join('')+'<td><button class="sm danger" data-act="delCompany" data-id="'+c.id+'">✕</button></td></tr>').join('')||'<tr><td colspan="7" class="muted">None yet — they are added automatically the first time you record a transfer.</td></tr>')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addCompany">+ Add company</button></div></div>';
 }
+
+/* items of the bill a debt came from, so the debt receipt shows what was bought and adds up to the debt */
+function debtBillHtml(l){
+  const st=S.settings, row=(k,v,x)=>'<div class="r"'+(x||'')+'><span>'+k+'</span><span>'+v+'</span></div>';
+  let html='', total=0, paidNow=0;
+  const o=l.orderId&&order(l.orderId), sy=!o&&l.stayId&&stay(l.stayId);
+  if(o){
+    const t=totals(o), groups=[];
+    liveLines(o).forEach(x=>{ const g=groups.find(y=>y.n===x.name&&y.p===x.price); if(g) g.q+=x.qty; else groups.push({n:x.name,p:x.price,q:x.qty}); });
+    html='<div style="margin:3px 0"><b>WHAT WAS BOUGHT</b></div>'+groups.map(g=>row(g.q+' × '+esc(g.n)+(g.q>1?' @ '+fmt(g.p):''),fmt(g.q*g.p))).join('')+
+      ((t.disc||(!st.vatIncl&&t.vat))?'<hr>'+row('Items total',fmt(t.sub)):'')+(t.disc?row('Discount','−'+fmt(t.disc)):'')+(!st.vatIncl&&t.vat?row('VAT '+st.vatPct+'%',fmt(t.vat)):'');
+    total=t.total; paidNow=o.payments.filter(p=>p.method!=='debt').reduce((a,p)=>a+p.amount,0);
+    html+='<hr>'+row('<b>BILL TOTAL</b>','<b>'+fmt(total)+'</b>')+(st.vatIncl&&t.vat?row('incl. VAT '+st.vatPct+'%',fmt(t.vat),' style="font-size:.9em"'):'');
+  } else if(sy){
+    const f=folio(sy), r=hroom(sy.roomId)||{};
+    html='<div style="margin:3px 0"><b>WHAT WAS CHARGED</b> — Room '+esc(r.no||'')+'</div>'+sy.charges.filter(c=>!c.void).sort((a,b)=>a.date.localeCompare(b.date)).map(c=>row(esc(fd(c.date))+' '+esc(c.desc),fmt(c.amount))).join('')+
+      (f.vat?row(st.vatIncl?'incl. VAT '+st.vatPct+'%':'VAT '+st.vatPct+'%',fmt(f.vat),st.vatIncl?' style="font-size:.9em"':''):'')+(f.tour?row('Tourism levy '+st.tourismPct+'%',fmt(f.tour)):'');
+    total=f.total; paidNow=sy.payments.filter(p=>p.method!=='debt').reduce((a,p)=>a+p.amount,0);
+    html+='<hr>'+row('<b>BILL TOTAL</b>','<b>'+fmt(total)+'</b>');
+  } else return '';
+  const rest=Math.round(total-paidNow);
+  html+=(paidNow?row('Paid at the counter','−'+fmt(paidNow)):'')+(paidNow||Math.abs(rest-l.amount)>1?row('Left to pay',fmt(rest)):'')+
+    (Math.abs(rest-l.amount)>1?row('<i>This debt covers</i>',fmt(l.amount)):'')+'<hr>';
+  return html;
+}
 function loanReceiptHtml(l){
   const st=S.settings;
   return '<div class="receipt"><div class="big-title">'+(l.kind==='customer'?'DEBT RECEIPT':l.kind==='inter'?'INTER-COMPANY TRANSFER':'LOAN RECEIPT')+'</div>'+bizHeader()+'<hr>'+
-    rrow('No.',loanNo(l))+rrow('Date',fdl(l.date))+'<hr>'+(isMe(l.from)?'':partyBlock('FROM (lender)',l.from,l))+(isMe(l.to)?'':partyBlock('TO (borrower)',l.to,l))+'<hr>'+
+    rrow('No.',loanNo(l))+rrow('Date',fdl(l.date))+'<hr>'+(isMe(l.from)?'':partyBlock('FROM (lender)',l.from,l))+(isMe(l.to)?'':partyBlock('TO (borrower)',l.to,l))+'<hr>'+debtBillHtml(l)+
     rrow('AMOUNT (RWF)',fmt(l.amount))+(l.purpose?rrow('For',esc(l.purpose)):'')+(l.method&&l.method!=='none'?rrow('Paid by',esc(PM[l.method]||l.method)):rrow('Money moved','No — on credit'))+(l.due?rrow('To be repaid by',fdl(l.due)):'')+
     (l.repayments.length?'<hr><div style="margin:3px 0"><b>PAYMENTS RECEIVED</b></div>'+l.repayments.slice().sort((a,b)=>(a.date>b.date?1:a.date<b.date?-1:(a.at||0)-(b.at||0))).map(r=>rrow(fd(r.date)+' '+String(r.date).slice(0,4)+(r.by?' · '+esc(r.by):''),fmt(r.amount))).join(''):'')+
     '<hr>'+rrow('Repaid so far',fmt(loanPaid(l)))+rrow('BALANCE',fmt(loanBal(l)))+
