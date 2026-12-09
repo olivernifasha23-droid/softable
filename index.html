@@ -466,6 +466,7 @@ function payModal(){
   modal('<h2>Payment — '+esc(orderLabel(o))+'</h2>'+
     '<div class="tot"><span>Total</span><b>'+fmt(t.total)+' RWF</b><span>Paid so far</span><span>'+fmt(t.paid)+'</span><span class="big">Still to pay</span><span class="big" id="dueTxt">'+fmt(t.due)+'</span></div>'+
     (hist?'<h3>Payments received</h3>'+hist:'')+
+    (t.due>0?'<button data-act="dvOpen" style="width:100%;margin:6px 0 2px;padding:11px;font-weight:700;border:2px solid #1f8f4c;color:#14683a;background:#eaf7ef;border-radius:10px">👥 Divide the bill equally between '+Math.max(2,Number(o.guests)||2)+' guests — each pays his own part</button>':'')+
     '<h3>Add a payment</h3><div class="methods">'+['momo','cash'].concat(pmCustomIds(),['debt'],inHouseStays().length?['room']:[]).map(m=>'<button data-act="payMethod" data-m="'+m+'" class="'+(payMethod===m?'on':'')+'">'+esc({debt:'Debt / Loan',room:'Charge to room'}[m]||PM[m])+'</button>').join('')+'</div>'+
     (payMethod==='debt'?'<div class="panel" style="margin-bottom:8px"><div class="row"><div style="flex:2;min-width:180px"><label>Customer who will pay later</label><input id="dbName" list="custList" style="width:100%" placeholder="Name (new or existing)"></div><div style="flex:1;min-width:130px"><label>Phone</label><input id="dbPhone" style="width:100%"></div><div><label>Repay by</label><input id="dbDue" type="date"></div></div><datalist id="custList">'+S.customers.map(c=>'<option value="'+esc(c.name)+'">').join('')+'</datalist><div class="muted" style="font-size:12.5px;margin-top:6px">This bill is recorded as a debt in Debts & Loans and a debt receipt can be printed.</div></div>':'')+
     (payMethod==='room'?'<div class="row" style="margin-bottom:8px"><div style="flex:1"><label>Guest staying in room</label><select id="payStay" style="width:100%">'+inHouseStays().map(s=>'<option value="'+s.id+'">Room '+esc((hroom(s.roomId)||{}).no)+' — '+esc(s.guest.name)+'</option>').join('')+'</select></div></div>':'')+
@@ -476,6 +477,53 @@ function payModal(){
     (payMethod==='cash'&&!fxOn?'<div class="row" style="margin-top:8px"><div><label>Cash received from guest</label><input id="payTend" type="number" min="0" placeholder="optional" style="width:160px"></div></div>':'')+
     '<div class="acts"><button data-act="closeModal">Close</button><button class="primary" data-act="payAdd">Add payment</button></div>');
 }
+
+/* ---- divide the bill equally between the guests: each one has a name, an amount and a way of paying ---- */
+const dvMethods = ()=> ['cash','momo'].concat(pmCustomIds(),['debt']);
+const dvLabel = m=> m==='debt'?'Debt / Loan':(PM[m]||m);
+function paidByHtml(o){ const ps=o.payments.filter(p=>p.payer); if(!ps.length) return '';
+  const n=Math.max(...ps.map(p=>p.shareOf||0),ps.length);
+  return '<hr><div style="margin:2px 0"><b>PAID BY — bill divided between '+n+' guest'+(n===1?'':'s')+'</b></div>'+
+    ps.map((p,i)=>'<div class="r"><span>'+(i+1)+'. '+esc(p.payer)+'</span><span>'+fmt2(p.amount)+'</span></div><div class="r" style="font-size:.9em;padding-left:16px"><span>'+(p.method==='debt'?'on credit (loan) — pays later':esc(PM[p.method]||p.method))+'</span><span></span></div>').join('')+'<div class="r"><b>Total paid by guests</b><b>'+fmt2(ps.reduce((a,p)=>a+p.amount,0))+'</b></div>'; }
+let dvRows=[], dvTotal=0;
+function dvDefault(n,total,keep){ const base=Math.floor(total/n), rem=total-base*n; return Array.from({length:n},(_,i)=>({name:(keep&&keep[i]&&keep[i].name)||'',m:(keep&&keep[i]&&keep[i].m)||'cash',phone:(keep&&keep[i]&&keep[i].phone)||'',amt:base+(i<rem?1:0)})); }
+function dvRead(){ document.querySelectorAll('#dvRows .dvr').forEach((r,i)=>{ if(!dvRows[i]) return; dvRows[i].name=r.querySelector('.dvN').value.trim(); dvRows[i].m=r.querySelector('.dvM').value; dvRows[i].phone=r.querySelector('.dvP').value.trim(); dvRows[i].amt=Math.round(Number(r.querySelector('.dvA').value)||0); }); }
+function dvOpen(){
+  const o=order(curOrder); if(!o) return;
+  if(!o.waiterId){ toast('Assign a waiter to this order first (the "Waiter" box)'); return; }
+  const t=totals(o); if(t.due<=0){ toast('Nothing left to pay'); return; }
+  dvTotal=t.due; const n=Math.max(2,Math.min(30,Number(o.guests)||2)); dvRows=dvDefault(n,t.due,null); dvModal();
+}
+function dvModal(){
+  const o=order(curOrder), opts=dvMethods().map(m=>'<option value="'+m+'">'+esc(dvLabel(m))+'</option>').join('');
+  modal('<h2 style="margin-top:0">👥 Divide the bill — '+esc(orderLabel(o))+'</h2><div class="tot"><span>To divide</span><b>'+fmt(dvTotal)+' RWF</b></div>'+
+    '<div class="row" style="margin:8px 0;align-items:flex-end"><div><label>Number of guests</label><input id="dvCount" type="number" min="2" max="30" value="'+dvRows.length+'" style="width:90px"></div><button data-act="dvRedo">Divide equally again</button></div>'+
+    '<datalist id="dvPeople">'+S.customers.map(c=>'<option value="'+esc(c.name)+'">').join('')+'</datalist>'+
+    '<div id="dvRows">'+dvRows.map((r,i)=>'<div class="dvr panel" style="padding:8px 10px;margin-bottom:6px"><div class="row" style="align-items:flex-end"><div style="flex:2;min-width:150px"><label>Guest '+(i+1)+' — name</label><input class="dvN" list="dvPeople" value="'+esc(r.name)+'" placeholder="Guest '+(i+1)+'" style="width:100%"></div><div style="width:130px"><label>Amount</label><input class="dvA" type="number" min="0" value="'+r.amt+'" style="width:100%"></div><div style="min-width:130px"><label>Pays with</label><select class="dvM" style="width:100%">'+opts.replace('value="'+r.m+'"','value="'+r.m+'" selected')+'</select></div></div><div class="dvPh row" style="margin-top:6px;display:'+(r.m==='debt'?'flex':'none')+'"><div style="flex:1"><label>Phone (for the loan)</label><input class="dvP" value="'+esc(r.phone)+'" style="width:100%"></div><div class="muted" style="font-size:12.5px;flex:2;align-self:center">Recorded as a debt in Debts &amp; Loans under this guest’s name.</div></div></div>').join('')+'</div>'+
+    '<div class="row" style="justify-content:space-between;font-size:15px;margin:8px 0"><span>Entered: <b id="dvSum">'+fmt(dvRows.reduce((a,r)=>a+r.amt,0))+'</b></span><span id="dvDiff"></span></div>'+
+    '<div class="acts"><button data-act="closeModal">Back</button><button class="primary" data-act="dvPay">Confirm &amp; close the bill</button></div>');
+  dvSync();
+}
+function dvSync(){ const sum=[...document.querySelectorAll('#dvRows .dvA')].reduce((a,i)=>a+Math.round(Number(i.value)||0),0), d=dvTotal-sum, e=document.getElementById('dvDiff'); if(document.getElementById('dvSum')) document.getElementById('dvSum').textContent=fmt(sum); if(e){ e.innerHTML=d===0?'<b style="color:#1f8f4c">✓ matches the bill</b>':'<b style="color:#c62828">'+(d>0?fmt(d)+' still missing':fmt(-d)+' too much')+'</b>'; } }
+function dvRedo(){ dvRead(); const n=Math.max(2,Math.min(30,Math.round(Number(document.getElementById('dvCount').value)||2))); dvRows=dvDefault(n,dvTotal,dvRows); dvModal(); }
+function dvPay(){
+  const o=order(curOrder); if(!o) return; dvRead();
+  const sum=dvRows.reduce((a,r)=>a+r.amt,0); if(sum!==dvTotal){ toast('The amounts must add up to '+fmt(dvTotal)+' (now '+fmt(sum)+')'); return; }
+  if(dvRows.some(r=>r.amt<=0)){ toast('Every guest must pay something — or lower the number of guests'); return; }
+  const names=dvRows.map((r,i)=>r.name||('Guest '+(i+1)));
+  const dup=names.find((n,i)=>names.indexOf(n)!==i); if(dup){ toast('Two guests have the same name: '+dup); return; }
+  const who=(curUser()&&curUser().name)||(waiter(o.waiterId)||{}).name||'';
+  dvRows.forEach((r,i)=>{
+    const rec={method:r.m,amount:r.amt,at:Date.now()+i,by:who,payer:names[i],shareOf:dvRows.length};
+    if(r.m==='debt'){ const l=createDebtFromSale({name:names[i],phone:r.phone,due:'',amount:r.amt,purpose:'Order #'+o.no+' — '+orderLabel(o)+' (share of '+dvRows.length+')',orderId:o.id}); rec.loanId=l.id; }
+    o.payments.push(rec); });
+  o.status='paid'; o.paidAt=Date.now(); o.billRequested=false; save(); closeModal();
+  const nx=o.groupId?S.orders.find(x=>x.status==='open'&&x.groupId===o.groupId&&x!==o):null;
+  if(nx){ curOrder=nx.id; view='order'; } else { view='floor'; curOrder=null; }
+  render(); receiptModal(o.id); toast('Bill divided between '+dvRows.length+' guests');
+}
+document.addEventListener('input',e=>{ if(e.target.classList&&e.target.classList.contains('dvA')) dvSync(); });
+document.addEventListener('change',e=>{ const t=e.target; if(t.classList&&t.classList.contains('dvM')){ const ph=t.closest('.dvr').querySelector('.dvPh'); if(ph) ph.style.display=t.value==='debt'?'flex':'none'; } });
 function paySplit(){ const o=order(curOrder), t=totals(o); const n=Math.max(1,Number(document.getElementById('payN').value)||1); document.getElementById('payAmt').value=Math.min(t.due,Math.ceil(t.due/n)); }
 function payAdd(){
   const o=order(curOrder); const t=totals(o);
@@ -554,7 +602,7 @@ function receiptHtml(o){
     '<div class="r" style="justify-content:flex-end">========</div>'+
     '<div class="r" style="font-size:1.35em"><b>TOTAL:</b><b>rwf '+fmt2(t.total)+'</b></div>'+
     (S.settings.vatIncl&&Number(st.vatPct)>0?'<div class="r" style="font-size:.9em"><span>incl. VAT '+st.vatPct+'%</span><span>'+fmt2(t.vat)+'</span></div>':'')+
-    (o.payments.length?'<hr>'+o.payments.map(p=>'<div class="r"><span>'+esc(pmLab(p))+'</span><span>'+fmt2(p.amount)+'</span></div>'+(p.method==='debt'&&debtors.length?'<div class="r"><b>Credit taken by: '+esc(debtors.join(', '))+'</b><span></span></div>':'')+(p.fx?'<div class="r" style="font-size:.9em"><span>Paid '+esc(p.fx.cur)+' '+fmtFx(p.fx.amt)+' @ '+fmtFx(p.fx.rate)+'</span><span>= RWF '+fmt(p.fx.rwf)+'</span></div>':'')+(p.change?'<div class="r"><span>Change</span><span>'+fmt2(p.change)+'</span></div>':'')).join(''):'')+
+    (o.payments.some(p=>!p.payer)?'<hr>'+o.payments.filter(p=>!p.payer).map(p=>'<div class="r"><span>'+esc(pmLab(p))+'</span><span>'+fmt2(p.amount)+'</span></div>'+(p.method==='debt'&&debtors.length?'<div class="r"><b>Credit taken by: '+esc(debtors.join(', '))+'</b><span></span></div>':'')+(p.fx?'<div class="r" style="font-size:.9em"><span>Paid '+esc(p.fx.cur)+' '+fmtFx(p.fx.amt)+' @ '+fmtFx(p.fx.rate)+'</span><span>= RWF '+fmt(p.fx.rwf)+'</span></div>':'')+(p.change?'<div class="r"><span>Change</span><span>'+fmt2(p.change)+'</span></div>':'')).join(''):'')+paidByHtml(o)+
     '<div class="c" style="font-size:1.25em;margin:10px 0 2px"><b>&gt;&gt; Ticket #: '+ticketNoOf(o)+' &lt;&lt;</b></div>'+
     rcptStamp({by:(w?w.name:''),created:o.createdAt,settled:o.paidAt})+'<hr><div class="c">'+esc(st.footer||'THANK YOU!')+'</div>'+momoBlock()+'</div>';
 }
@@ -1005,7 +1053,7 @@ const ACT={
   catTab:d=>{ catTab=d.id; render(); }, addItem:d=>addItem(d.id), lineQty:d=>lineQty(d.id,Number(d.d)), lineNote:d=>lineNote(d.id), lineVoid:d=>lineVoid(d.id),
   serveLine:d=>{ const o=order(curOrder); const l=o.lines.find(x=>x.id===d.id); l.status='served'; l.servedAt=Date.now(); save(); render(); },
   serveAll:()=>serveReady(curOrder), send:()=>sendOrder(), back:backToFloor, moveModal, doMove:d=>doMove(d.id), toggleBill, discountModal, discApply, discClear, payModal,
-  payMethod:d=>{ payMethod=d.m; payModal(); }, paySplit, payAdd, cancelOrder:cancelWholeOrder, closeModal, printIt:()=>printNow(),
+  payMethod:d=>{ payMethod=d.m; payModal(); }, paySplit, payAdd, dvOpen, dvRedo, dvPay, cancelOrder:cancelWholeOrder, closeModal, printIt:()=>printNow(),
   kst:d=>{ kStation=d.s; render(); }, tk:d=>ticketSet(d.o,Number(d.t),d.s),
   glOpen, glRange:d=>glRange(d.k), glBox:d=>glBoxModal(d.k), glShowType:d=>{ glType=d.k; closeModal(); render(); window.scrollTo(0,0); }, glCsv, glPrint, glDoPrint, repToday:()=>{ repFrom=repTo=dkey(Date.now()); render(); }, repMonth:()=>{ const n=new Date(); repFrom=dkey(new Date(n.getFullYear(),n.getMonth(),1)); repTo=dkey(Date.now()); render(); }, repCsv,
   receipt:d=>receiptModal(d.id), reopenOrder:d=>reopenOrder(d.id), removeOrder:d=>removeOrder(d.id),
@@ -1682,7 +1730,7 @@ function glEntries(){
     o.payments.forEach(p=>{ const at=p.at||o.paidAt||o.createdAt, by=p.by||(w?w.name:''), m=p.method;
       if(m==='debt'){ const who=S.loans.filter(l=>l.orderId===o.id&&!l.void).map(l=>l.to).join(', '); add(at,null,{ref,type:'Put on credit',text:'Not paid now — '+(who||'customer')+' will pay later',by,method:'On credit',owed:p.amount,grps:['debt'],src}); }
       else if(m==='room'){ const s=p.stayId&&stay(p.stayId); add(at,null,{ref,type:'Charged to room',text:'Added to the bill of '+(s?s.guest.name+' · room '+((hroom(s.roomId)||{}).no||''):'a guest'),by,method:'Room bill',owed:p.amount,grps:['debt','room'],src}); }
-      else add(at,null,{ref,type:'Payment received',text:where+(p.fx?' — paid '+p.fx.cur+' '+fmtFx(p.fx.amt):''),by,method:mlab(m),mk:m,inn:p.amount,grps:['in'],src}); });
+      else add(at,null,{ref,type:'Payment received',text:where+(p.payer?' — paid by '+p.payer:'')+(p.fx?' — paid '+p.fx.cur+' '+fmtFx(p.fx.amt):''),by,method:mlab(m),mk:m,inn:p.amount,grps:['in'],src}); });
     o.lines.forEach(l=>{ if(l.status==='void'&&l.voidAt&&l.voidReason!=='Order cancelled'&&l.voidReason!=='Order removed') add(l.voidAt,null,{ref,type:'Item removed',val:l.price*l.qty,text:l.qty+' '+l.name+' ('+fmt(l.price*l.qty)+')'+(l.voidReason?' — '+l.voidReason:''),by:l.voidBy||(w?w.name:''),grps:['void'],src}); });
     if(o.status==='void') add(o.voidedAt||o.closedAt||o.createdAt,null,{ref,type:(o.voidReason&&o.voidReason!=='—'?'Order deleted':'Order cancelled'),val:o.lines.reduce((a,l)=>a+l.price*l.qty,0),text:where+' — '+glItemsText(o.lines)+(o.voidReason&&o.voidReason!=='—'?' — '+o.voidReason:''),by:w?w.name:'',grps:['void'],src});
   });
