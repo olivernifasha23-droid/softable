@@ -484,7 +484,8 @@ const dvLabel = m=> m==='debt'?'Debt / Loan':(PM[m]||m);
 function paidByHtml(o){ const ps=o.payments.filter(p=>p.payer); if(!ps.length) return '';
   const n=Math.max(...ps.map(p=>p.shareOf||0),ps.length);
   return '<hr><div style="margin:2px 0"><b>PAID BY — bill divided between '+n+' guest'+(n===1?'':'s')+'</b></div>'+
-    ps.map((p,i)=>'<div class="r"><span>'+(i+1)+'. '+esc(p.payer)+'</span><span>'+fmt2(p.amount)+'</span></div><div class="r" style="font-size:.9em;padding-left:16px"><span>'+(p.method==='debt'?'on credit (loan) — pays later':esc(PM[p.method]||p.method))+'</span><span></span></div>').join('')+'<div class="r"><b>Total paid by guests</b><b>'+fmt2(ps.reduce((a,p)=>a+p.amount,0))+'</b></div>'; }
+    ps.map((p,i)=>p.method==='debt'?'<div class="r" style="'+HL+';margin:3px 0"><span>'+(i+1)+'. '+esc(p.payer)+'</span><span>'+fmt2(p.amount)+'</span></div><div class="r" style="'+HL+';margin-bottom:3px;font-size:.9em;padding-left:16px"><span>ON CREDIT (LOAN) — PAYS LATER</span><span></span></div>':'<div class="r"><span>'+(i+1)+'. '+esc(p.payer)+'</span><span>'+fmt2(p.amount)+'</span></div><div class="r" style="font-size:.9em;padding-left:16px"><span>'+esc(PM[p.method]||p.method)+'</span><span></span></div>').join('')+'<div class="r"><b>Total paid by guests</b><b>'+fmt2(ps.reduce((a,p)=>a+p.amount,0))+'</b></div>'; }
+const HL='background:#000;color:#fff;padding:2px 5px;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-weight:700';
 let dvRows=[], dvTotal=0;
 function dvDefault(n,total,keep){ const base=Math.floor(total/n), rem=total-base*n; return Array.from({length:n},(_,i)=>({name:(keep&&keep[i]&&keep[i].name)||'',m:(keep&&keep[i]&&keep[i].m)||'cash',phone:(keep&&keep[i]&&keep[i].phone)||'',amt:base+(i<rem?1:0)})); }
 function dvRead(){ document.querySelectorAll('#dvRows .dvr').forEach((r,i)=>{ if(!dvRows[i]) return; dvRows[i].name=r.querySelector('.dvN').value.trim(); dvRows[i].m=r.querySelector('.dvM').value; dvRows[i].phone=r.querySelector('.dvP').value.trim(); dvRows[i].amt=Math.round(Number(r.querySelector('.dvA').value)||0); }); }
@@ -1426,6 +1427,12 @@ function debtBillHtml(l){
       ((t.disc||(!st.vatIncl&&t.vat))?'<hr>'+row('Items total',fmt(t.sub)):'')+(t.disc?row('Discount','−'+fmt(t.disc)):'')+(!st.vatIncl&&t.vat?row('VAT '+st.vatPct+'%',fmt(t.vat)):'');
     total=t.total; paidNow=o.payments.filter(p=>p.method!=='debt').reduce((a,p)=>a+p.amount,0);
     html+='<hr>'+row('<b>BILL TOTAL</b>','<b>'+fmt(total)+'</b>')+(st.vatIncl&&t.vat?row('incl. VAT '+st.vatPct+'%',fmt(t.vat),' style="font-size:.9em"'):'');
+    const ps=o.payments.filter(p=>p.payer);
+    if(ps.length){ const n=Math.max(...ps.map(p=>p.shareOf||0),ps.length), mine=ps.find(p=>p.loanId===l.id);
+      html+='<hr><div style="margin:2px 0"><b>BILL DIVIDED BETWEEN '+n+' GUESTS</b></div>'+ps.map((p,i)=>{ const me=p===mine, isDebt=p.method==='debt';
+        return '<div class="r"'+(me?' style="'+HL+';margin:3px 0"':'')+'><span>'+(i+1)+'. '+esc(p.payer)+(me?'  ◄ THIS DEBT':'')+'</span><span>'+fmt(p.amount)+'</span></div><div class="r" style="font-size:.9em;padding-left:16px'+(me?';'+HL.replace(';font-weight:700','')+';margin-bottom:3px':'')+'"><span>'+(isDebt?'ON CREDIT (LOAN) — PAYS LATER':esc(PM[p.method]||p.method)+' — paid')+'</span><span></span></div>'; }).join('')+
+        (mine?'<div style="'+HL+';margin:8px 0 2px;padding:6px 8px;text-align:center;font-size:1.1em">'+esc(mine.payer).toUpperCase()+' OWES '+fmt(l.amount)+' RWF<br><span style="font-weight:400;font-size:.85em">share of the bill — to be paid later</span></div>':'');
+      return html+'<hr>'; }
   } else if(sy){
     const f=folio(sy), r=hroom(sy.roomId)||{};
     html='<div style="margin:3px 0"><b>WHAT WAS CHARGED</b> — Room '+esc(r.no||'')+'</div>'+sy.charges.filter(c=>!c.void).sort((a,b)=>a.date.localeCompare(b.date)).map(c=>row(esc(fd(c.date))+' '+esc(c.desc),fmt(c.amount))).join('')+
