@@ -461,7 +461,7 @@ function payAdd(){
   if(amt<=0){ toast('Enter an amount'); return; }
   if(amt>t.due) amt=t.due;
   const tendEl=document.getElementById('payTend'); const tend=tendEl?Math.round(Number(tendEl.value)||0):0;
-  const rec={method:payMethod,amount:amt,at:Date.now()};
+  const rec={method:payMethod,amount:amt,at:Date.now(),by:((curUser()&&curUser().name)||(waiter(o.waiterId)||{}).name||'')};
   if(payMethod==='cash'&&tend>amt){ rec.tendered=tend; rec.change=tend-amt; }
   if(fx){ rec.fx={cur:fx.cur,amt:fx.amt,rate:fx.rate,rwf:fx.rwf}; if(fx.rwf>amt){ rec.tendered=fx.rwf; rec.change=fx.rwf-amt; } fxRemember(fx); }
   if(payMethod==='debt'){ const nm=gv('dbName').trim(); if(!nm){ toast('Enter the customer name'); return; } const l=createDebtFromSale({name:nm,phone:gv('dbPhone'),due:gv('dbDue'),amount:amt,purpose:'Order #'+o.no+' — '+orderLabel(o),orderId:o.id}); rec.loanId=l.id; }
@@ -510,19 +510,30 @@ function todayOrdersHtml(){
 }
 
 /* ---- receipt ---- */
+const lineDept = l=>{ const it=item(l.itemId), c=it&&cat(it.catId); return l.station || (c?c.station:'Kitchen'); };
+const ticketNoOf = o=>{ const d=dkey(o.createdAt); return S.orders.filter(x=>dkey(x.createdAt)===d && x.no<=o.no).length; };
+const billDateTime = ts=>{ const d=new Date(ts), p=n=>String(n).padStart(2,'0'), h=d.getHours()%12||12; return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' '+p(h)+':'+p(d.getMinutes())+':'+p(d.getSeconds())+' '+(d.getHours()<12?'AM':'PM'); };
 function receiptHtml(o){
-  const t=totals(o), st=S.settings, w=waiter(o.waiterId);
+  const t=totals(o), st=S.settings, w=waiter(o.waiterId), tb=o.tableId&&table(o.tableId);
+  const groups=[]; liveLines(o).forEach(l=>{ const g=groups.find(x=>x.n===l.name&&x.p===l.price&&!l.note&&!x.note); if(g) g.q+=l.qty; else groups.push({n:l.name,p:l.price,q:l.qty,note:l.note||'',st:lineDept(l)}); });
+  const sub=k=>liveLines(o).filter(l=>lineDept(l)===k).reduce((a,l)=>a+l.qty*l.price,0);
+  const bar=sub('Bar'), food=sub('Kitchen');
+  const pmLab=p=>p.method==='room'?'Charged to room '+(((stay(p.stayId)||{}).roomId&&(hroom(stay(p.stayId).roomId)||{}).no)||''):(p.method==='debt'?'House account (on credit)':PM[p.method]||p.method);
   return '<div class="receipt"><div class="big-title">RECEIPT</div>'+bizHeader()+'<hr>'+
-    '<div class="r"><span>Order #'+o.no+(o.billNo?' · Bill '+o.billNo+(o.payer?' ('+esc(o.payer)+')':''):'')+'</span><span>'+new Date(o.paidAt||o.createdAt).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+'</span></div>'+
-    '<div>'+esc(orderLabel(o))+' · Waiter: '+esc(w?w.name:'—')+(o.guests?' · Guests: '+esc(o.guests):'')+'</div><hr>'+
-    liveLines(o).map(l=>'<div class="r"><span>'+l.qty+' × '+esc(l.name)+'</span><span>'+fmt(l.qty*l.price)+'</span></div>'+(l.note?'<div style="padding-left:14px;font-size:11px">'+esc(l.note)+'</div>':'')).join('')+'<hr>'+
-    '<div class="r"><span>Subtotal</span><span>'+fmt(t.sub)+'</span></div>'+
-    (t.disc?'<div class="r"><span>Discount</span><span>-'+fmt(t.disc)+'</span></div>':'')+
-    (S.settings.vatIncl?'':'<div class="r"><span>VAT '+st.vatPct+'%</span><span>'+fmt(t.vat)+'</span></div>')+
-    '<div class="r"><b>TOTAL (RWF)</b><b>'+fmt(t.total)+'</b></div>'+
-    (S.settings.vatIncl?'<div class="r"><span>incl. VAT '+st.vatPct+'%</span><span>'+fmt(t.vat)+'</span></div>':'')+'<hr>'+
-    o.payments.map(p=>'<div class="r"><span>'+esc(p.method==='room'?'Charged to room '+(((stay(p.stayId)||{}).roomId&&(hroom(stay(p.stayId).roomId)||{}).no)||''):({cash:'Cash / Bank',momo:'Mobile Money',card:'Cash / Bank',debt:'On credit (debt)'})[p.method])+'</span><span>'+fmt(p.amount)+'</span></div>'+(p.fx?'<div class="r" style="font-size:.9em"><span>Paid '+esc(p.fx.cur)+' '+fmtFx(p.fx.amt)+' @ '+fmtFx(p.fx.rate)+'</span><span>= RWF '+fmt(p.fx.rwf)+'</span></div>':'')+(p.change?'<div class="r"><span>Change</span><span>'+fmt(p.change)+'</span></div>':'')).join('')+
-    '<hr><div class="c">'+esc(st.footer)+'</div></div>';
+    '<div class="r"><span>Server: <b>'+esc(w?w.name:'—')+'</b></span><span>'+(tb?esc((room(tb.roomId)||{}).name||''):'')+'</span></div><hr>'+
+    '<div class="r"><span>Order #: '+o.no+(o.billNo?' · Bill '+o.billNo+(o.payer?' ('+esc(o.payer)+')':''):'')+'</span><span>'+(tb?'Dine In':'Takeaway')+'</span></div>'+
+    '<div class="r"><span>'+(tb?'Table: '+esc(tb.name):'')+'</span><span>Guests: '+esc(o.guests||0)+'</span></div><hr>'+
+    groups.map(g=>'<div class="r"><span>'+g.q+' <span style="text-transform:uppercase">'+esc(g.n)+'</span></span><span>'+fmt2(g.q*g.p)+'</span></div>'+(g.note?'<div style="padding-left:14px;font-size:11px">'+esc(g.note)+'</div>':'')).join('')+'<br>'+
+    (bar?'<div class="r"><span>Bar Subtotal:</span><span>'+fmt2(bar)+'</span></div>':'')+(food?'<div class="r"><span>Food Subtotal:</span><span>'+fmt2(food)+'</span></div>':'')+
+    (t.disc?'<div class="r"><span>Discount</span><span>-'+fmt2(t.disc)+'</span></div>':'')+
+    (S.settings.vatIncl?'':'<div class="r"><span>VAT '+st.vatPct+'%</span><span>'+fmt2(t.vat)+'</span></div>')+
+    '<div class="r" style="justify-content:flex-end">========</div>'+
+    '<div class="r" style="font-size:1.35em"><b>TOTAL:</b><b>rwf '+fmt2(t.total)+'</b></div>'+
+    (S.settings.vatIncl&&Number(st.vatPct)>0?'<div class="r" style="font-size:.9em"><span>incl. VAT '+st.vatPct+'%</span><span>'+fmt2(t.vat)+'</span></div>':'')+
+    (o.payments.length?'<hr>'+o.payments.map(p=>'<div class="r"><span>'+esc(pmLab(p))+'</span><span>'+fmt2(p.amount)+'</span></div>'+(p.fx?'<div class="r" style="font-size:.9em"><span>Paid '+esc(p.fx.cur)+' '+fmtFx(p.fx.amt)+' @ '+fmtFx(p.fx.rate)+'</span><span>= RWF '+fmt(p.fx.rwf)+'</span></div>':'')+(p.change?'<div class="r"><span>Change</span><span>'+fmt2(p.change)+'</span></div>':'')).join(''):'')+
+    '<div class="c" style="font-size:1.25em;margin:10px 0 2px"><b>&gt;&gt; Ticket #: '+ticketNoOf(o)+' &lt;&lt;</b></div><div class="c">'+billDateTime(o.paidAt||o.createdAt)+'</div>'+
+    ((st.momoCode||st.momoName)?'<div style="margin-top:10px;overflow:hidden;white-space:nowrap">****************************************</div>'+(st.momoCode?'<div>MOMO CODE: '+esc(st.momoCode)+'</div>':'')+(st.momoName?'<div>MOMO NAME: '+esc(st.momoName)+'</div>':''):'')+
+    '<div class="c" style="margin-top:12px">'+esc(st.footer||'THANK YOU!')+'</div></div>';
 }
 /* ---- printing: A4 page or 80 mm roll ---- */
 function printSizeSel(){ const v=S.settings.printSize||'a4'; return '<select id="pSize" title="Paper" style="margin-right:auto"><option value="a4" '+(v==='a4'?'selected':'')+'>A4 paper</option><option value="roll" '+(v==='roll'?'selected':'')+'>80 mm receipt roll</option></select>'; }
@@ -701,7 +712,7 @@ function viewReports(){
   const tbl=(obj,cols,kind)=>'<table><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+(Object.keys(obj).length?Object.entries(obj).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>'<tr class="click" data-act="drill" data-k="'+kind+'" data-v="'+esc(k)+'"><td>'+esc(k)+'</td><td class="num">'+(v.n!=null?v.n:v.q)+'</td><td class="num">'+fmt(v.s)+'</td></tr>').join(''):'<tr><td colspan="3" class="muted">No sales.</td></tr>')+'</tbody></table>';
   const low=S.items.filter(i=>i.track&&i.stock<=10).sort((a,b)=>a.stock-b.stock);
   return pageHead('reports','Reports','Financial and operational reports at a glance','Better insights. Stronger decisions.')+'<div class="panel row" style="margin-bottom:14px"><div><label>From</label><input type="date" id="repFrom" value="'+repFrom+'"></div><div><label>To</label><input type="date" id="repTo" value="'+repTo+'"></div>'+
-    '<button data-act="repToday">Today</button><button data-act="repMonth">This month</button><button data-act="repLastMonth">Last month</button><button data-act="repCsv">⬇ Export CSV</button><button class="primary" data-act="reportModal">🖨 Print / PDF report</button></div>'+
+    '<button data-act="repToday">Today</button><button data-act="repMonth">This month</button><button data-act="repLastMonth">Last month</button><button data-act="repCsv">⬇ Export CSV</button><button data-act="posCat">📋 Menu category sales</button><button data-act="posCash">💵 Cashier liability</button><button data-act="posChg">🧾 Charge accounts</button><button class="primary" data-act="reportModal">🖨 Print / PDF report</button></div>'+
     plPanelHtml()+deptReportHtml()+moneyReportHtml()+hotelReportHtml()+'<h3>Restaurant & bar</h3>'+'<div class="kpis"><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Sales</div><div class="v">'+fmt(sales)+'</div></div><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Orders</div><div class="v">'+os.length+'</div></div><div class="kpi click" data-act="drill" data-k="ro"><div class="l">Average order</div><div class="v">'+fmt(os.length?sales/os.length:0)+'</div></div><div class="kpi click" data-act="drill" data-k="rovat"><div class="l">VAT in sales</div><div class="v">'+fmt(vat)+'</div></div><div class="kpi click" data-act="drill" data-k="rodisc"><div class="l">Discounts</div><div class="v">'+fmt(disc)+'</div></div><div class="kpi click" data-act="drill" data-k="void"><div class="l">Cancelled items</div><div class="v">'+voids+'</div></div></div>'+
     '<div class="two"><div class="panel"><h3 style="margin-top:0">By payment method</h3><table><tbody>'+['momo','cash'].concat(pmCustomIds(),['debt','room']).map(m=>'<tr class="click" data-act="drill" data-k="pay" data-v="'+m+'"><td>'+esc(({debt:'On credit (Debt / Loan)',room:'Charged to guest room'})[m]||PM[m])+'</td><td class="num">'+fmt(meth[m]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
     '<div class="panel"><h3 style="margin-top:0">By dining area</h3>'+tbl(byR,['Area','Orders','Sales'],'area')+'</div>'+
@@ -719,6 +730,143 @@ function repCsv(){
 }
 function download(name,text,type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); }
 
+const IKORO_MENU=[["Tea", "Bar", "African Tea", 5000, ""], ["Tea", "Bar", "Ginger", 3000, ""], ["Tea", "Bar", "Ginger Tea", 5000, ""], ["Tea", "Bar", "Lemon Tea", 5500, ""], ["Tea", "Bar", "Lemon and Water", 1500, ""], ["Tea", "Bar", "Spice Tea", 5000, ""], ["Breakfast", "Kitchen", "Agatogo with Chicken", 15000, "Boiled potatoes, bananas, vegetables with chicken"], ["Breakfast", "Kitchen", "Agatogo with Fish", 15000, ""], ["Breakfast", "Kitchen", "Agatogo with Meats", 13000, "Boiled potatoes, bananas, vegetables with meat"], ["Breakfast", "Kitchen", "Beef Boil", 13000, "Boiled potatoes, vegetables with beef"], ["Breakfast", "Kitchen", "Chicken Boil", 15000, "Boiled potatoes, vegetables with chicken"], ["Breakfast", "Kitchen", "Eggs with Toasted Bread", 5000, "Boiled, fried, scrambled or beaten eggs, cooked to your preferred style"], ["Breakfast", "Kitchen", "Fish Soup (Potage)", 8000, "Blended fish served with toasted bread"], ["Breakfast", "Kitchen", "Pancake", 2000, "Soft and fluffy pancakes served warm with your favourite topping"], ["Breakfast", "Kitchen", "Pumpkin Soup (Potage)", 8000, "Blended pumpkin with vegetables, served with toasted bread"], ["Breakfast", "Kitchen", "Spanish Omelette", 5000, "Beaten eggs, chips, onions, salt"], ["Breakfast", "Kitchen", "Special Omelette", 8000, "Beaten eggs, meat, onions, tomatoes and peppers"], ["Breakfast", "Kitchen", "Vegetable Soup (Potage)", 8000, "Blended vegetables served with toasted bread"], ["Wine", "Bar", "Amarone", 95000, ""], ["Wine", "Bar", "Bercanto Reseva", 60000, ""], ["Wine", "Bar", "Bercanto Cabernet Sauvignon", 55000, ""], ["Wine", "Bar", "Cielo Cuvee Prive (White)", 40000, ""], ["Wine", "Bar", "Droit de bouchon", 10000, ""], ["Wine", "Bar", "Four Cousins", 35000, ""], ["Wine", "Bar", "Freye Parellada Muscat (White)", 40000, ""], ["Wine", "Bar", "Freye Syrah Sumol (Rose)", 40000, ""], ["Wine", "Bar", "Prima Sole Primitivo", 45000, ""], ["Wine", "Bar", "The Heritage Lady Ann Darling", 70000, ""], ["Cream Liquor", "Bar", "Amarula", 70000, ""], ["Beer", "Bar", "Amstel", 3000, ""], ["Beer", "Bar", "Desperados", 5000, ""], ["Beer", "Bar", "Guinness", 4000, ""], ["Beer", "Bar", "Heineken", 3500, ""], ["Beer", "Bar", "Kiki", 5000, ""], ["Beer", "Bar", "Leffe", 6000, ""], ["Beer", "Bar", "Mutzig", 2500, ""], ["Beer", "Bar", "Pablo", 5000, ""], ["Beer", "Bar", "Savanna", 6000, ""], ["Beer", "Bar", "Skol Malt", 2500, ""], ["Beer", "Bar", "Smirnoff Guarana", 5000, ""], ["Beer", "Bar", "Smirnoff Ice", 5000, ""], ["Beer", "Bar", "Stella Artois", 4000, ""], ["Beer", "Bar", "Tusker Malt", 4000, ""], ["Side Accompaniments", "Kitchen", "Banana", 1000, ""], ["Side Accompaniments", "Kitchen", "Beans", 3000, ""], ["Side Accompaniments", "Kitchen", "Green Peas", 3000, ""], ["Side Accompaniments", "Kitchen", "Isombe", 3000, ""], ["Side Accompaniments", "Kitchen", "Mashed Potatoes", 3000, ""], ["Side Accompaniments", "Kitchen", "Potatoes", 3000, ""], ["Side Accompaniments", "Kitchen", "Rice", 3000, ""], ["Side Accompaniments", "Kitchen", "Side Accompaniment", 3000, ""], ["Side Accompaniments", "Kitchen", "Spinach", 3000, ""], ["Side Accompaniments", "Kitchen", "White Sauce", 5000, ""], ["Main Course", "Kitchen", "Beef Burger", 13000, "Grilled beef patty, soft bread roll, lettuce, tomatoes, onion, cheese (optional), sauce; served with chips"], ["Main Course", "Kitchen", "Beef Steak", 15000, "With potatoes or bananas, served with salad"], ["Main Course", "Kitchen", "Beef Stew", 13000, ""], ["Main Course", "Kitchen", "Boiled Potatoes", 10000, "With spinach and green peas"], ["Main Course", "Kitchen", "Boneless Chicken", 15000, "Cooked with milk and eggs, with French fries"], ["Main Course", "Kitchen", "Chicken Breast", 15000, "With bananas or potatoes, served with salad"], ["Main Course", "Kitchen", "Chicken Leg", 15000, "With bananas or potatoes, served with salad"], ["Main Course", "Kitchen", "Chicken Thighs", 15000, "With bananas or potatoes, served with salad"], ["Main Course", "Kitchen", "Chicken Wings", 15000, "Grilled chicken wings with chips, served with salad"], ["Main Course", "Kitchen", "Chopped Beef Meat", 13000, "With pommes sautees or chips, served with salad"], ["Main Course", "Kitchen", "Fish Fillet", 15000, "With bananas or potatoes, served with salad"], ["Main Course", "Kitchen", "Fish Finger", 15000, "With French fries or rice, served with salad"], ["Main Course", "Kitchen", "Fried Rice", 10000, "Rice, eggs and chopped beef"], ["Main Course", "Kitchen", "Meat Chops", 13000, ""], ["Main Course", "Kitchen", "Plate of Fries", 6000, "Served with salad"], ["Main Course", "Kitchen", "Pork Chop", 15000, "With bananas or potatoes, served with salad"], ["Main Course", "Kitchen", "Spaghetti Bolognese", 15000, ""], ["Pizza", "Kitchen", "Beef Pizza - Medium", 15000, "Cheese, beef, dough, tomatoes, onions"], ["Pizza", "Kitchen", "Chicken Pizza - Medium", 15000, "Cheese, chicken, dough, tomatoes, onions"], ["Pizza", "Kitchen", "Chicken Pizza - Medium (takeaway)", 17000, ""], ["Snacks", "Kitchen", "Beef Samosa", 1250, ""], ["Snacks", "Kitchen", "Cashew Nuts", 15000, ""], ["Snacks", "Kitchen", "Cheese", 3000, ""], ["Snacks", "Kitchen", "Strawberry", 5000, ""], ["Sparkling Wine", "Bar", "Canetelli Prosecco", 45000, ""], ["Salads", "Kitchen", "Chicken Salad", 10000, "Mixed salad, chicken, avocado, served with toasted bread"], ["Salads", "Kitchen", "Ikoro Salad", 8000, "Mixed salad with eggs"], ["Non-Alcoholic", "Bar", "CocaCola Canette", 2500, ""], ["Non-Alcoholic", "Bar", "Cocktail Juice", 8000, ""], ["Non-Alcoholic", "Bar", "Fanta", 1500, ""], ["Non-Alcoholic", "Bar", "Fanta Plastic", 2000, ""], ["Non-Alcoholic", "Bar", "Fresh Mango Juice", 6000, ""], ["Non-Alcoholic", "Bar", "Fresh Pineapple Juice", 6000, ""], ["Non-Alcoholic", "Bar", "Heineken 0%", 3000, ""], ["Non-Alcoholic", "Bar", "Inyange Juice", 2000, ""], ["Non-Alcoholic", "Bar", "Panache", 1500, ""], ["Non-Alcoholic", "Bar", "Redbull", 5000, ""], ["Non-Alcoholic", "Bar", "Tonic", 2500, ""], ["Non-Alcoholic", "Bar", "Water", 1000, ""], ["Non-Alcoholic", "Bar", "Vitalo", 1500, ""], ["Charges", "Bar", "Droit de bouchon (charge)", 1000, ""], ["Charges", "Bar", "External Food Fee", 15000, ""], ["Charges", "Bar", "External Food Fee (small)", 5000, ""], ["Charges", "Bar", "Takeaway", 1000, ""], ["Charges", "Bar", "Charging Bottle", 15000, ""], ["Barbecue", "Kitchen", "Fruits", 8000, "Mixed fruits"], ["Whisky", "Bar", "Glenfiddich", 180000, ""], ["Whisky", "Bar", "Jack Daniels", 100000, ""], ["Whisky", "Bar", "Kavalan Whiskey", 100000, ""], ["Liquor", "Bar", "Gordon Half", 25000, ""], ["Liquor", "Bar", "Jameson Black Barrel", 95000, ""], ["Shorts", "Bar", "Gordon's Short", 4000, ""], ["Gin", "Bar", "Gordons", 65000, ""], ["Cognac", "Bar", "Hennessy VSOP", 200000, ""], ["Cognac", "Bar", "Martel VSOP", 190000, ""], ["Cognac", "Bar", "Remy Martin VSOP", 200000, ""], ["Milk", "Bar", "Milk", 4000, ""], ["Champagne", "Bar", "Moet Chandon", 170000, ""], ["Champagne", "Bar", "Veuve Cliquot", 180000, ""], ["Spirit, Tequila", "Bar", "Tequila Camino", 70000, ""], ["Spirit, Tequila", "Bar", "Tequila Olmeca Silver", 100000, ""], ["Spirit, Tequila", "Bar", "Tequila Shot", 5000, ""], ["Main Local Dishes", "Kitchen", "Traditional Ikoro Signature Plate", 15000, "Starter (select one): beef boilo or chicken boilo. Main (select three): boiled sweet potato, pumpkin, yams, green banana, cassava, umunyigi. Side (select two): ibishyimbo, ibitonore and carrot, dodo, ikinyobwa and intoryi, isombe"]];
+
+/* ---- import the Ikoro House website menu (www.ikorohouse.com/restaurant-menu) into Setup > Menu ---- */
+const menuKey = n=> String(n||'').trim().toLowerCase().replace(/\s+/g,' ');
+function menuImportPlan(removeOthers){
+  const add=[], chg=[], same=[]; const names=new Set(IKORO_MENU.map(r=>menuKey(r[2])));
+  IKORO_MENU.forEach(([c,st,n,p,d])=>{ const it=S.items.find(i=>menuKey(i.name)===menuKey(n));
+    if(!it) add.push({c,st,n,p,d}); else if(Math.round(Number(it.price)||0)!==p) chg.push({it,n,old:Number(it.price)||0,p,d}); else same.push({it,d}); });
+  const drop = removeOthers ? S.items.filter(i=>!names.has(menuKey(i.name))) : [];
+  return {add,chg,same,drop};
+}
+function menuImportModal(){
+  const rm=!!(document.getElementById('miRm')||{}).checked, pl=menuImportPlan(rm);
+  modal('<h2>Import the Ikoro House menu</h2><p class="muted" style="margin-top:0">Source: www.ikorohouse.com/restaurant-menu ('+IKORO_MENU.length+' items). Items with the same name are matched; their stock settings are kept.</p>'+
+    '<div class="tot"><span>New items to add</span><b>'+pl.add.length+'</b><span>Prices to change</span><b>'+pl.chg.length+'</b><span>Already up to date</span><b>'+pl.same.length+'</b>'+(rm?'<span>Items to remove</span><b>'+pl.drop.length+'</b>':'')+'</div>'+
+    (pl.chg.length?'<h3>Price changes</h3><div style="max-height:200px;overflow:auto"><table><tbody>'+pl.chg.map(x=>'<tr><td>'+esc(x.n)+'</td><td class="num">'+fmt(x.old)+'</td><td>→</td><td class="num"><b>'+fmt(x.p)+'</b></td></tr>').join('')+'</tbody></table></div>':'')+
+    '<label style="display:flex;gap:8px;align-items:center;margin-top:12px;text-transform:none;letter-spacing:0"><input type="checkbox" id="miRm" style="width:auto" '+(rm?'checked':'')+' data-act="menuImport"> Also remove items that are not on the website menu ('+S.items.filter(i=>!IKORO_MENU.some(r=>menuKey(r[2])===menuKey(i.name))).length+'). Past sales keep their names and prices.</label>'+
+    '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="menuImportGo">Import now</button></div>');
+}
+function menuImportGo(){
+  const rm=!!(document.getElementById('miRm')||{}).checked, pl=menuImportPlan(rm);
+  const catFor=(name,st)=>{ let c=S.cats.find(x=>menuKey(x.name)===menuKey(name)); if(!c){ c={id:uid(),name,station:st}; S.cats.push(c); } return c; };
+  pl.chg.forEach(x=>{ x.it.price=x.p; if(x.d && !x.it.desc) x.it.desc=x.d; });
+  pl.same.forEach(x=>{ if(x.d && !x.it.desc) x.it.desc=x.d; });
+  pl.add.forEach(x=>{ const c=catFor(x.c,x.st); S.items.push({id:uid(),catId:c.id,name:x.n,price:x.p,track:false,stock:0,desc:x.d||''}); });
+  if(pl.drop.length){ const ids=new Set(pl.drop.map(i=>i.id)); S.items=S.items.filter(i=>!ids.has(i.id)); S.cats=S.cats.filter(c=>S.items.some(i=>i.catId===c.id)); }
+  save(); closeModal(); render(); toast('Menu updated: '+pl.add.length+' added, '+pl.chg.length+' prices changed'+(pl.drop.length?', '+pl.drop.length+' removed':''));
+}
+
+/* ================= Aldelo-style reports: category sales, cashier liability, charge-account statement ================= */
+const POS_CFG={from:'',to:'',group:'dept',rooms:true,cashier:'',fromT:'',toT:'',cust:'',asof:''};
+const posQty = n=> (Math.round((Number(n)||0)*1000)/1000).toFixed(3);
+const posRwf = n=> 'rwf '+fmt2(n);
+const posRow = (a,q,v,o)=>'<div class="r"'+(o&&o.style?' style="'+o.style+'"':'')+'><span style="flex:1">'+a+'</span><span style="width:78px;text-align:right">'+(q===''?'':q)+'</span><span style="width:128px;text-align:right">'+v+'</span></div>';
+const posBar = '<div style="overflow:hidden;white-space:nowrap">========================================================</div>';
+function posDept(l,mode){ if(mode==='cat'){ const it=item(l.itemId), c=it&&cat(it.catId); return (c?c.name:'Other').toUpperCase(); } return lineDept(l)==='Bar'?'DRINKS':'FOODS'; }
+function posRoomSales(from,to){
+  const rooms={}, extras={};
+  (S.hotel&&S.hotel.stays||[]).forEach(s=>s.charges.forEach(c=>{ if(c.void||c.date<from||c.date>to) return;
+    if(c.kind==='room'){ const no=((hroom(s.roomId)||{}).no)||'?'; const g=rooms['ROOM '+no]=rooms['ROOM '+no]||{q:0,s:0}; g.q+=1; g.s+=c.amount; }
+    else if(c.kind==='extra'){ const k=String(c.desc||'Extra').toUpperCase(); const g=extras[k]=extras[k]||{q:0,s:0}; g.q+=1; g.s+=c.amount; } }));
+  return Object.assign({},rooms,extras);
+}
+function posCatReport(){
+  const c=POS_CFG, from=c.from||repFrom, to=c.to||repTo;
+  const os=S.orders.filter(o=>o.status==='paid' && dkey(o.paidAt)>=from && dkey(o.paidAt)<=to);
+  const groups={};
+  os.forEach(o=>liveLines(o).forEach(l=>{ const k=posDept(l,c.group); const g=groups[k]=groups[k]||{items:{},q:0,s:0}; const it=g.items[l.name]=g.items[l.name]||{q:0,s:0}; it.q+=l.qty; it.s+=l.qty*l.price; g.q+=l.qty; g.s+=l.qty*l.price; }));
+  if(c.rooms){ const rs=posRoomSales(from,to); if(Object.keys(rs).length){ const g=groups['ROOMS']={items:rs,q:0,s:0}; Object.values(rs).forEach(x=>{ g.q+=x.q; g.s+=x.s; }); } }
+  const order=Object.keys(groups).sort((a,b)=>{ const r=k=>k==='ROOMS'?3:(k==='FOODS'?2:(k==='DRINKS'?1:0)); return r(a)-r(b)||a.localeCompare(b); });
+  let tq=0, ts=0, h='';
+  order.forEach(k=>{ const g=groups[k]; tq+=g.q; ts+=g.s;
+    h+='<div style="margin-top:14px"><div class="r"><b style="flex:1">MENU ITEM NAME</b><b style="width:78px;text-align:right">QUANTITY</b><b style="width:128px;text-align:right">SALES</b></div>'+posBar+
+      Object.entries(g.items).sort((a,b)=>a[0].localeCompare(b[0])).map(([n,x])=>posRow(esc(n),posQty(x.q),posRwf(x.s))).join('')+posBar+posRow('<b>'+esc(k)+'</b>','<b>'+posQty(g.q)+'</b>','<b>'+posRwf(g.s)+'</b>')+'</div>'; });
+  if(!order.length) h='<p class="muted">No sales in this period.</p>';
+  else h+='<div style="margin-top:16px;border-top:2px solid #000;padding-top:4px">'+posRow('<b>TOTAL SALES</b>','<b>'+posQty(tq)+'</b>','<b>'+posRwf(ts)+'</b>')+'</div>';
+  return '<div class="receipt" style="max-width:640px"><div class="big-title">SPECIFIC MENU CATEGORY SALES REPORT</div>'+bizHeader()+'<hr><div class="c"><b>Specific Menu Category Sales Report</b></div><div class="r"><span>Report From: '+from.split('-').reverse().join('/')+'</span><span>Report To: '+to.split('-').reverse().join('/')+'</span></div>'+h+'<hr><div class="c" style="font-size:.9em">Report time: '+billDateTime(Date.now())+'</div></div>';
+}
+function posCashierNames(){ const set=new Set(S.waiters.map(w=>w.name)); S.orders.forEach(o=>o.payments.forEach(p=>{ if(p.by) set.add(p.by); })); return [...set].filter(Boolean); }
+function posShift(){
+  const c=POS_CFG, t0=new Date(c.fromT||(today()+'T00:00')).getTime(), t1=new Date(c.toT||(today()+'T23:59')).getTime()+59999, who=c.cashier;
+  const cashOf=(o,p)=>p.by||(waiter(o.waiterId)||{}).name||'';
+  const pays=[]; S.orders.forEach(o=>o.payments.forEach(p=>{ const at=p.at||o.paidAt||o.createdAt; if(at>=t0&&at<=t1&&(!who||cashOf(o,p)===who)) pays.push({o,p,at}); }));
+  pays.sort((a,b)=>a.at-b.at);
+  const ords=[...new Set(pays.map(x=>x.o))];
+  const g={}; let disc=0;
+  ords.forEach(o=>{ liveLines(o).forEach(l=>{ const k=posDept(l,'dept'); g[k]=(g[k]||0)+l.qty*l.price; }); disc+=totals(o).disc; });
+  let rooms=0; if(!who){ const rs=posRoomSales(dkey(t0),dkey(t1)); Object.values(rs).forEach(x=>rooms+=x.s); if(rooms) g['ROOMS']=rooms; }
+  const gross=Object.values(g).reduce((a,b)=>a+b,0);
+  const meth={}; pays.forEach(x=>{ const k=x.p.method==='card'?'cash':x.p.method; meth[k]=(meth[k]||0)+x.p.amount; });
+  const hc=[]; S.loans.forEach(l=>{ if(l.void||l.kind!=='customer'||l.dir!=='lent') return; l.repayments.forEach(r=>{ const at=r.at||new Date(r.date+'T12:00:00').getTime(); if(at>=t0&&at<=t1&&(!who||(r.by||'')===who)) hc.push({l,r}); }); });
+  const hcTot=hc.reduce((a,x)=>a+x.r.amount,0); hc.forEach(x=>{ const k=x.r.method==='card'?'cash':(x.r.method||'cash'); meth[k]=(meth[k]||0)+x.r.amount; });
+  let payouts=0; if(!who) (S.expenses||[]).forEach(e=>{ if(e.method==='cash'&&e.date>=dkey(t0)&&e.date<=dkey(t1)) payouts+=Number(e.amount)||0; });
+  const orderPay=pays.reduce((a,x)=>a+x.p.amount,0);
+  return {pays,g,gross,disc,net:gross-disc,meth,hc,hcTot,payouts,orderPay,expected:orderPay+hcTot-payouts,t0,t1,who};
+}
+function posCashReport(){
+  const R=posShift(), lab=k=>({debt:'House Account',room:'Charged to room'})[k]||PM[k]||k;
+  const money=(a,v,o)=>'<div class="r"'+(o&&o.b?' style="font-size:1.2em"':'')+'><span>'+a+'</span><span>'+v+'</span></div>';
+  const cat=Object.entries(R.g).sort((a,b)=>({DRINKS:1,FOODS:2,ROOMS:3}[a[0]]||0)-({DRINKS:1,FOODS:2,ROOMS:3}[b[0]]||0));
+  const nonCash=Object.entries(R.meth).filter(([k])=>k!=='cash'), cashAmt=(R.meth.cash||0)-R.payouts;
+  const totalCharges=nonCash.reduce((a,[,v])=>a+v,0);
+  return '<div class="receipt" style="max-width:420px"><div class="big-title">CASHIER LIABILITY REPORT</div><div class="c" style="font-size:1.3em;margin-bottom:6px"><b>CASHIER LIABILITY REPORT</b></div>'+
+    money('Cashier:','<b>'+esc(R.who||'All cashiers')+'</b>')+money('Sign In:',billDateTime(R.t0))+money('Sign Out:',billDateTime(Math.min(R.t1,Date.now())))+
+    '<div class="c">========================================</div><div class="c" style="font-size:1.2em">Category Sales</div><div class="c">========================================</div>'+
+    cat.map(([k,v])=>money(k,fmt2(v))).join('')+money('Order Discounts',R.disc?'-'+fmt2(R.disc):'0.00')+money('Delivery Charge / Surcharge','0.00')+
+    '<div class="r" style="justify-content:flex-end">==========</div>'+money('NET SALES:',fmt2(R.net))+'<div class="r" style="justify-content:flex-end">==========</div>'+money('GROSS SALES:','rwf '+fmt2(R.gross))+
+    '<div class="c" style="margin-top:8px">========================================</div><div class="c" style="font-size:1.2em">Order Payments</div><div class="c">========================================</div>'+
+    (R.pays.length?R.pays.map(x=>money('Order # '+x.o.no+' - '+new Date(x.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),fmt2(x.p.amount))+'<div style="padding-left:14px;font-size:.92em">'+esc(lab(x.p.method==='card'?'cash':x.p.method)).toUpperCase()+' TENDERED: rwf '+fmt2(x.p.amount)+'</div>').join(''):'<div class="c">NO PAYMENTS</div>')+
+    '<div class="r" style="justify-content:flex-end">----------</div>'+money('TOTAL ORDER PAYMENTS:',fmt2(R.orderPay))+money('REGISTER START AMOUNT:','0.00')+money('House Charge Payments:',fmt2(R.hcTot))+money('Refund: (-Cash)','(0.00)')+money('Refund: (-Credit)','(0.00)')+money('Pay Outs: (Less):','('+fmt2(R.payouts)+')')+money('OTHER ACTIVITIES:','0.00')+
+    '<div class="r" style="justify-content:flex-end">==========</div>'+money('<b>TOTAL MONEY EXPECTED:</b>','<b>rwf '+fmt2(R.expected)+'</b>',{b:1})+
+    '<div class="c" style="margin-top:8px">========================================</div><div class="c" style="font-size:1.2em">Expected Money Summary</div><div class="c">========================================</div>'+
+    nonCash.map(([k,v])=>money(esc(lab(k)).replace(/^/,'')+':',fmt2(v))).join('')+money('Total Charges:','rwf '+fmt2(totalCharges))+money('OTHER ACTIVITIES:','rwf 0.00')+money('<b>Total Cash:</b>','<b>rwf '+fmt2(cashAmt)+'</b>')+
+    '<div class="c" style="margin-top:8px">========================================</div><div class="c" style="font-size:1.2em">Gratuity Summary</div><div class="c">========================================</div><div class="c">NO INFORMATION TO REPORT</div>'+
+    (R.who?'':'<div style="font-size:.85em;margin-top:8px">Room and extra-service sales and cash pay-outs are included because all cashiers are selected.</div>')+
+    '<hr><div class="r"><span>Report Time:</span><span>'+billDateTime(Date.now())+'</span></div></div>';
+}
+function posChargeData(name,asof){
+  const cut=asof||today(); const rows=[];
+  S.loans.forEach(l=>{ if(l.void||l.kind!=='customer'||l.dir!=='lent'||String(l.to).trim().toLowerCase()!==String(name).trim().toLowerCase()||(l.date||'')>cut) return;
+    const bal=l.amount-l.repayments.filter(r=>r.date<=cut).reduce((a,r)=>a+r.amount,0); if(bal<=0.5) return;
+    const o=l.orderId&&order(l.orderId); rows.push({l,bal,label:o?'Order #: '+o.no:'Debt '+loanNo(l)+(l.purpose?' · '+l.purpose:''),date:l.date}); });
+  rows.sort((a,b)=>(a.date||'').localeCompare(b.date||'')); return rows;
+}
+function posChargeReport(){
+  const c=POS_CFG, asof=c.asof||today(), money=(a,v)=>'<div class="r"><span>'+a+'</span><span>'+v+'</span></div>';
+  const head='<div class="receipt" style="max-width:420px"><div class="big-title">CHARGE ACCOUNT STATEMENT</div>'+bizHeader()+'<div class="c" style="font-size:1.25em;margin:8px 0"><b>*** CHARGE ACCOUNT STATEMENT ***</b></div><div>----------------------------------------</div>';
+  const asTxt=billDateTime(new Date(asof+'T'+new Date().toTimeString().slice(0,8)).getTime()).toUpperCase();
+  if(!c.cust){
+    const names=[...new Set(S.loans.filter(l=>!l.void&&l.kind==='customer'&&l.dir==='lent').map(l=>String(l.to).trim()))];
+    const list=names.map(n=>({n,bal:posChargeData(n,asof).reduce((a,x)=>a+x.bal,0)})).filter(x=>x.bal>0.5).sort((a,b)=>b.bal-a.bal);
+    return head+'<div class="c">AS OF '+asTxt+'</div><div>----------------------------------------</div>'+(list.length?list.map(x=>money(esc(x.n),fmt2(x.bal))).join(''):'<div class="c">No open charge accounts</div>')+
+      '<div class="r" style="justify-content:flex-end">==========</div>'+money('<b>Total owed:</b>','<b>rwf '+fmt2(list.reduce((a,x)=>a+x.bal,0))+'</b>')+'</div>';
+  }
+  const rows=posChargeData(c.cust,asof), cu=custByName(c.cust);
+  return head+money('Customer Phone #:',esc((cu&&cu.phone)||''))+money('Customer Name:',esc(c.cust).toUpperCase())+'<div class="c">AS OF '+asTxt+'</div><div>----------------------------------------</div>'+
+    (rows.length?rows.map(x=>money(esc(x.label),fmt2(x.bal))).join(''):'<div class="c">Nothing owed</div>')+'<div class="r" style="justify-content:flex-end">==========</div>'+
+    '<div class="r" style="font-size:1.4em"><b>Balance:</b><b>rwf '+fmt2(rows.reduce((a,x)=>a+x.bal,0))+'</b></div></div>';
+}
+function posReadCfg(){ const v=id=>{ const e=document.getElementById(id); return e?e.value:undefined; };
+  ['from','to','group','cashier','fromT','toT','cust','asof'].forEach(k=>{ const x=v('pos_'+k); if(x!==undefined) POS_CFG[k]=x; });
+  const r=document.getElementById('pos_rooms'); if(r) POS_CFG.rooms=r.checked; }
+function posModal(kind){
+  posReadCfg(); const c=POS_CFG; if(!c.from) c.from=repFrom; if(!c.to) c.to=repTo; if(!c.fromT) c.fromT=today()+'T00:00'; if(!c.toT) c.toT=today()+'T23:59'; if(!c.asof) c.asof=today();
+  posModal.kind=kind; let ctl='', body='', title='';
+  if(kind==='cat'){ title='Menu category sales report';
+    ctl='<div><label>Report from</label><input type="date" id="pos_from" value="'+c.from+'"></div><div><label>Report to</label><input type="date" id="pos_to" value="'+c.to+'"></div><div><label>Group by</label><select id="pos_group"><option value="dept" '+(c.group==='dept'?'selected':'')+'>Drinks / Foods / Rooms</option><option value="cat" '+(c.group==='cat'?'selected':'')+'>Each menu category</option></select></div><label style="display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0"><input type="checkbox" id="pos_rooms" style="width:auto" '+(c.rooms?'checked':'')+'> include rooms</label>';
+    body=posCatReport(); }
+  else if(kind==='cash'){ title='Cashier liability report';
+    ctl='<div><label>Cashier</label><select id="pos_cashier"><option value="">All cashiers</option>'+posCashierNames().map(n=>'<option '+(c.cashier===n?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div><div><label>Sign in</label><input type="datetime-local" id="pos_fromT" value="'+c.fromT+'"></div><div><label>Sign out</label><input type="datetime-local" id="pos_toT" value="'+c.toT+'"></div>';
+    body=posCashReport(); }
+  else { title='Charge account statement';
+    const names=[...new Set(S.loans.filter(l=>!l.void&&l.kind==='customer'&&l.dir==='lent').map(l=>String(l.to).trim()))].sort();
+    ctl='<div><label>Customer</label><select id="pos_cust"><option value="">All customers (summary)</option>'+names.map(n=>'<option '+(c.cust===n?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div><div><label>As of</label><input type="date" id="pos_asof" value="'+c.asof+'"></div>';
+    body=posChargeReport(); }
+  modal('<div class="no-print"><h2>'+title+'</h2><div class="row" style="align-items:flex-end;margin-bottom:12px">'+ctl+'<button class="primary" data-act="posShow">Show</button></div></div>'+body+'<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>');
+}
 /* ---- setup ---- */
 const bind=(kind,id,f,t)=>'data-e="'+kind+'|'+id+'|'+f+'|'+(t||'str')+'"';
 function pmUsed(id){ return S.expenses.some(e=>e.method===id||e.loanVia===id)||S.loans.some(l=>l.method===id||l.repayments.some(r=>r.method===id))||S.orders.some(o=>o.payments.some(p=>p.method===id))||S.hotel.stays.some(st=>st.payments.some(p=>p.method===id)); }
@@ -753,7 +901,7 @@ function viewSetup(){
   } else if(setupTab==='menu'){
     h+='<div class="panel" style="margin-bottom:12px"><h3 style="margin-top:0">Categories (decide where orders go)</h3><table><thead><tr><th>Category</th><th style="width:150px">Sent to</th><th style="width:70px"></th></tr></thead><tbody>'+S.cats.map(c=>'<tr><td><input '+bind('cat',c.id,'name')+' value="'+esc(c.name)+'"></td><td><select '+bind('cat',c.id,'station')+'>'+STATIONS.map(s=>'<option '+(c.station===s?'selected':'')+'>'+s+'</option>').join('')+'</select></td><td><button class="sm danger" data-act="delCat" data-id="'+c.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button data-act="addCat">+ Category</button></div></div>'+
       '<div class="panel"><h3 style="margin-top:0">Items & stock</h3><table><thead><tr><th>Item</th><th style="width:170px">Category</th><th style="width:110px">Price</th><th style="width:70px">Track stock</th><th style="width:100px">In stock</th><th style="width:150px"></th></tr></thead><tbody>'+
-      S.items.map(i=>'<tr><td><input '+bind('item',i.id,'name')+' value="'+esc(i.name)+'"></td><td><select '+bind('item',i.id,'catId')+'>'+S.cats.map(c=>'<option value="'+c.id+'" '+(c.id===i.catId?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></td><td><input type="number" min="0" '+bind('item',i.id,'price','num')+' value="'+i.price+'"></td><td style="text-align:center"><input type="checkbox" '+bind('item',i.id,'track','bool')+' '+(i.track?'checked':'')+' style="width:auto"></td><td><input type="number" min="0" '+bind('item',i.id,'stock','num')+' value="'+i.stock+'" '+(i.track?'':'disabled')+'></td><td style="white-space:nowrap"><button class="sm" data-act="recvStock" data-id="'+i.id+'" '+(i.track?'':'disabled')+'>+ Receive</button> <button class="sm danger" data-act="delItem" data-id="'+i.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addItemRow">+ Add item</button></div></div>';
+      S.items.map(i=>'<tr><td><input '+bind('item',i.id,'name')+' value="'+esc(i.name)+'"></td><td><select '+bind('item',i.id,'catId')+'>'+S.cats.map(c=>'<option value="'+c.id+'" '+(c.id===i.catId?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></td><td><input type="number" min="0" '+bind('item',i.id,'price','num')+' value="'+i.price+'"></td><td style="text-align:center"><input type="checkbox" '+bind('item',i.id,'track','bool')+' '+(i.track?'checked':'')+' style="width:auto"></td><td><input type="number" min="0" '+bind('item',i.id,'stock','num')+' value="'+i.stock+'" '+(i.track?'':'disabled')+'></td><td style="white-space:nowrap"><button class="sm" data-act="recvStock" data-id="'+i.id+'" '+(i.track?'':'disabled')+'>+ Receive</button> <button class="sm danger" data-act="delItem" data-id="'+i.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addItemRow">+ Add item</button> <button data-act="menuImport">⬇ Import Ikoro House menu (website)</button></div></div>';
   } else if(setupTab==='waiters'){
     const tabOpts=w=>'<div class="tabpick">'+Object.keys(TAB_NAMES).map(k=>'<label><input type="checkbox" data-act="wTabToggle" data-id="'+w.id+'" data-k="'+k+'" '+(wTabs(w).includes(k)?'checked':'')+'> '+esc(TAB_NAMES[k])+'</label>').join('')+(wTabs(w).length?'':'<span class="muted" style="font-size:12px">tick one or more tabs</span>')+'</div>';
     h+='<div class="panel"><p class="muted" style="margin-top:0">Everyone signs in with the same email and password, then chooses his name and types his PIN. The <b>manager</b> sees everything. Each <b>waiter</b> sees only the tabs you tick for him here (one or several), can <b>record, edit and delete everything inside them</b>, and cannot change anything else (Setup stays with the manager).</p><table><thead><tr><th>Name</th><th style="width:300px">Tabs he can use</th><th style="width:210px">PIN</th><th style="width:70px"></th></tr></thead><tbody>'+
@@ -769,7 +917,7 @@ function viewSetup(){
     const st=S.settings; const f=(k,l,t,w)=>'<div><label>'+l+'</label><input '+bind('setting','s',k,t||'str')+' value="'+esc(st[k])+'" style="width:'+(w||'260px')+'"></div>';
     h+='<div class="panel"><p class="muted" style="margin-top:0">These details are printed at the top of every receipt, bill, debt and loan receipt.</p><div class="row">'+f('name','Business name (real name)','str','300px')+f('tin','TIN number','str','180px')+f('phone','Phone')+'</div><div class="row" style="margin-top:12px">'+f('address','Address','str','380px')+f('email','Email','str','260px')+'</div><div class="row" style="margin-top:12px">'+f('vatPct','VAT %','num','90px')+f('tourismPct','Tourism levy % on room nights','num','110px')+
       '<div><label>Menu prices</label><select '+bind('setting','s','vatIncl','bool')+'><option value="1" '+(st.vatIncl?'selected':'')+'>Include VAT</option><option value="0" '+(!st.vatIncl?'selected':'')+'>VAT added on top</option></select></div>'+'<div><label>Manager PIN (cancel / discount / setup)</label><div class="row" style="gap:8px;align-items:center"><span style="min-width:70px">'+(st.managerPin?'<b>●●●●</b> set':'<span class="muted">not set</span>')+'</span><button data-act="pinModal">'+(st.managerPin?'Change PIN':'Set a PIN')+'</button></div></div></div>'+
-      '<div class="row" style="margin-top:12px">'+f('footer','Receipt footer','str','420px')+'</div></div>'+
+      '<div class="row" style="margin-top:12px">'+f('footer','Receipt footer','str','420px')+'</div><div class="row" style="margin-top:12px">'+f('momoCode','MoMo code printed on bills (e.g. *182*8*1*123456#)','str','300px')+f('momoName','MoMo name printed on bills','str','260px')+'</div></div>'+
       '<div class="panel" style="margin-top:12px"><h3 style="margin-top:0">Dashboard banner photos</h3><p class="muted">Up to 3 photos shown at the top of the Dashboard (the first is the large one). Choose them together.</p><div class="row" style="align-items:center">'+dashPics().map(x=>'<img src="'+x+'" style="height:64px;border-radius:8px" alt="">').join('')+'<input type="file" id="bannerFiles" accept="image/*" multiple style="max-width:240px">'+(st.banner?'<button data-act="bannerReset">Use the default photos</button>':'')+'</div></div>';
   } else {
     h+='<div class="panel"><h3 style="margin-top:0">Install HaviGo</h3><p>Put HaviGo on this phone, tablet or computer like an app (own icon, full screen, works without internet once opened).</p><div class="row"><button class="primary" data-act="installApp">⬇ Install HaviGo</button><button data-act="downloadApp">Download the app file (.html)</button></div><p class="muted" id="installHint">On an iPhone: open this page in Safari → Share → Add to Home Screen.</p><h3>Updates</h3><p>HaviGo checks by itself, each time it is opened, whether a new version has been put online. Version on this device: <b>'+esc(BUILD_NOW)+'</b></p><div class="row"><button data-act="checkUpdate">↻ Check for updates</button></div><h3>Your data</h3><p>All data is stored in this browser on this device. Download a backup regularly.</p><div class="row"><button class="primary" data-act="exportJson">⬇ Download backup</button><div><label>Restore from backup</label><input type="file" id="importFile" accept=".json"></div></div>'+
@@ -798,7 +946,7 @@ const ACT={
   delTable:d=>{ if(openOrderAt(d.id)){ toast('This table has an open order'); return; } S.tables=S.tables.filter(t=>t.id!==d.id); save(); render(); },
   addCat:()=>{ const n=prompt('Category name:'); if(n&&n.trim()){ S.cats.push({id:uid(),name:n.trim(),station:'Kitchen'}); save(); render(); } },
   delCat:d=>{ if(S.items.some(i=>i.catId===d.id)){ toast('Move or delete the items in this category first'); return; } S.cats=S.cats.filter(c=>c.id!==d.id); save(); render(); },
-  addItemRow:()=>{ if(!S.cats.length){ toast('Add a category first'); return; } S.items.unshift({id:uid(),catId:S.cats[0].id,name:'New item',price:0,track:false,stock:0}); save(); render(); },
+  posCat:()=>posModal('cat'), posCash:()=>posModal('cash'), posChg:()=>posModal('charge'), posShow:()=>posModal(posModal.kind||'cat'), menuImport:()=>menuImportModal(), menuImportGo:()=>menuImportGo(), addItemRow:()=>{ if(!S.cats.length){ toast('Add a category first'); return; } S.items.unshift({id:uid(),catId:S.cats[0].id,name:'New item',price:0,track:false,stock:0}); save(); render(); },
   delItem:d=>{ if(!confirm('Delete this item from the menu?')) return; S.items=S.items.filter(i=>i.id!==d.id); save(); render(); },
   recvStock:d=>{ const n=Number(prompt('Quantity received:','24')); if(n>0){ item(d.id).stock+=n; save(); render(); toast('Stock updated'); } },
   addWaiter:()=>{ const n=prompt('Waiter name:'); if(n&&n.trim()){ S.waiters.push({id:uid(),name:n.trim(),pin:'',tab:'',tabs:[]}); save(); render(); } },
@@ -2519,7 +2667,7 @@ const myTabs = ()=>{ const u=curUser(); const t=(u&&!u.manager)?wTabs(u):[]; ret
 const hasTab = k=> isMgr()||myTabs().includes(k);
 /* A waiter may change EVERYTHING inside a tab the manager gave him (record, edit, void, delete). Only the Setup
    screens (menu, rooms, tables, waiters, PINs, currencies, data export/reset) stay with the manager. */
-const SETUP_ONLY=['resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','delCompany','addCompany','addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','recvStock','importJson','downloadApp'];
+const SETUP_ONLY=['resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','delCompany','addCompany','menuImport','menuImportGo','addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','recvStock','importJson','downloadApp'];
 function tabHere(){
   if(view==='front'||view==='stay') return 'front';
   if(view==='floor'||view==='order') return 'floor';
@@ -3023,7 +3171,7 @@ Object.assign(ACT,{
   tkReport:()=>{ tkRTrip=tkTripF; tkRD=!!tkTripF; tkReportModal(); }, tkPrint
 });
 const MGR_ONLY=['tkEdit','tkDel','tkInfo','tkInfoSave','tkCats','tkCatAdd','tkCatRen','tkCatDel','tkTripEdit','tkTripDel','reopenOrder','removeOrder','drillDo','voidCharge','editCharge','saveCharge','editPay','savePay','delPay','editGuest','saveGuest','deleteStay','restoreStay','undoCheckOut','cancelStay','loanVoid','repayDel','loanEdit','loanEditSave','loanDelete','repayEdit','repayEditSave','drillRepayEdit','delExp','editExp','delCompany','addCompany','resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','addLoan','saveLoan','repayModal','saveRepay','extend','doExtend','roomChange','doRoomChange',
-  'addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','custPay','cpSave','cpAll','recvStock','drillEditDaily','drillEditExp','dailyDel','dailyEdit','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
+  'menuImport','menuImportGo','addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','custPay','cpSave','cpAll','recvStock','drillEditDaily','drillEditExp','dailyDel','dailyEdit','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
 function applyRoleGuards(){
   MGR_ONLY.forEach(n=>{ if(!ACT[n]||ACT[n].__guard) return; const f=ACT[n]; const g=function(d){ if(!(isMgr() || (!SETUP_ONLY.includes(n) && canEditTab()))){ toast('Only the manager can do this'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
   ['addExp'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ if(!canEditTab()&&d.t&&d.t!=='expense'){ toast('Only the manager can record owner drawings or contributions'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
@@ -3034,7 +3182,7 @@ function applyRoleGuards(){
   ['openTable','newTake'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ const r=f(d); const u=curUser(); if(signedIn()&&u&&!u.manager&&curOrder){ const o=order(curOrder); if(o&&!o.waiterId){ o.waiterId=u.id; save(); render(); } } return r; }; g.__guard=true; ACT[n]=g; });
 }
 /* ---------- the app owner: view only ---------- */
-const VIEW_OK=['tkMonth','tkLast','tkReport','tkPrint','tkTab','tkThisYear','tkTripStmt','tkToggle','tkOpenAll','tkCloseAll','tkAllTrips','nav','back','backFront','frontTab','kst','kTab','expTab','expMonth','catTab','roomTab','debtTab','debtFilter','debtSearchSet','resFilter','calMove','calToday','repMonth','repToday','repLastMonth','reportModal','rdrill','printReport','repCsv','rpFull','drill','receipt','expReceipt','loanReceipt','repayReceipt','custPayReceipt','drillReceipt','drillLoanReceipt','drillRepayReceipt','drillExpReceipt','drillOpenStay','openStay','openOrder','printIt','printLetter','resLetter','folioPrint','closeModal','acct','signOut','syncNowBtn','setupTab','dailyToReports','checkUpdate','updateNow','updateLater','installApp','recallFind','recallModal','recallOpen','lockBack','dtToday','loanOpen'];
+const VIEW_OK=['posCat','posCash','posChg','posShow',  'tkMonth','tkLast','tkReport','tkPrint','tkTab','tkThisYear','tkTripStmt','tkToggle','tkOpenAll','tkCloseAll','tkAllTrips','nav','back','backFront','frontTab','kst','kTab','expTab','expMonth','catTab','roomTab','debtTab','debtFilter','debtSearchSet','resFilter','calMove','calToday','repMonth','repToday','repLastMonth','reportModal','rdrill','printReport','repCsv','rpFull','drill','receipt','expReceipt','loanReceipt','repayReceipt','custPayReceipt','drillReceipt','drillLoanReceipt','drillRepayReceipt','drillExpReceipt','drillOpenStay','openStay','openOrder','printIt','printLetter','resLetter','folioPrint','closeModal','acct','signOut','syncNowBtn','setupTab','dailyToReports','checkUpdate','updateNow','updateLater','installApp','recallFind','recallModal','recallOpen','lockBack','dtToday','loanOpen'];
 const VIEW_SKIP_EV=['tkFrom','tkTo','tkCatF','tkTripF','tkSearch','tkRDaily','tkRTrips','tkRItems','deptSpread','search','debtSearch','resSearch','repFrom','repTo','dtDate','importFile'];
 function viewerGuards(){
   if(window.__vg) return; window.__vg=1;
