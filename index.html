@@ -135,6 +135,13 @@ td input,td select{width:100%;padding:5px 7px}
   body.print-a4 .receipt .big-title{display:block}
   body.print-roll .receipt{max-width:72mm;width:72mm;font-size:9.5pt;padding:0}
 }
+.receipt{position:relative}
+body.training{padding-top:34px}
+body.training #top{top:34px}
+body.training #bar{top:34px}
+#trainBar{position:fixed;top:0;left:0;right:0;height:34px;z-index:99999;background:#c62828;color:#fff;display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;padding:0 10px;white-space:nowrap;overflow:hidden}
+#trainBar button{background:#fff;color:#c62828;border:0;border-radius:6px;padding:3px 10px;font-weight:700;font-size:12px;cursor:pointer}
+body.training .receipt::after{content:'TRAINING — NOT REAL';position:absolute;left:50%;top:45%;transform:translate(-50%,-50%) rotate(-24deg);font-size:30px;font-weight:700;letter-spacing:.08em;color:rgba(198,40,40,.22);white-space:nowrap;pointer-events:none}
 .receipt .big-title{display:none;text-align:center;font-size:15pt;letter-spacing:.2em;font-weight:700;margin-bottom:6px}
 
 /* ===== new look: navy sidebar, light-blue pages, green accents ===== */
@@ -237,7 +244,11 @@ tr.res-p td{background:#d9f0df;color:#136b3a} tr.res-l td{background:#fbe0dc;col
 <script>
 'use strict';
 /* ================= data ================= */
-const KEY = 'havigo.v1', OLD_KEY = 'softtable.v1';
+/* TRAINING MODE: a practice copy of the app. It lives only in this browser tab's session, reads and writes its OWN storage key,
+   never signs in and never syncs, so nothing done in it can touch the real sales, stock, rooms, debts, cloud data or backups. */
+const TRAINING = (function(){ try{ return sessionStorage.getItem('havigo.training')==='1'; }catch(e){ return false; } })();
+const TKEY = 'havigo.training.v1';
+const KEY = TRAINING ? TKEY : 'havigo.v1', OLD_KEY = TRAINING ? 'havigo.training.none' : 'softtable.v1';
 const STATIONS = ['Kitchen','Bar'];
 const uid = ()=> Math.random().toString(36).slice(2,9);
 const esc = s=> String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -587,7 +598,7 @@ function renderTop(){
     (()=>{ const bn=(S.settings.name||'').trim(), own=bn&&!/^My (Hotel & )?Restaurant$|^My Hotel$/.test(bn); return own?'<div class="brand biz">'+(S.settings.logo?'<img class="blogo" src="'+S.settings.logo+'" alt="">':logo)+'<b class="bname"'+(bn.length>22?' style="font-size:18px"':'')+'>'+esc(bn)+'</b><small>'+esc(S.settings.tagline||'Grow Smarter')+'</small></div>':'<div class="brand">'+logo+'HaviGo<small>Grow Smarter</small></div>'; })()+
     '<nav>'+tabs.map(([k,n])=>'<button data-act="nav" data-v="'+k+'" class="'+((view===k||(k==='floor'&&view==='order')||(k==='front'&&view==='stay'))?'on':'')+'">'+ic(k)+'<span>'+n+'</span>'+(k==='kitchen'&&readyCount&&hasTab('kitchen')?' <span class="chip" style="border-color:#fff;color:#fff">'+readyCount+'</span>':'')+'</button>').join('')+
     ((HG_ACCOUNTS||signedIn())?'<button data-act="acct" title="Account — lock, switch user or sign out">'+ic('logout')+'<span>Logout</span></button>':'')+'</nav>'+
-    '<div class="sbfoot"><button class="help" data-act="helpModal">'+ic('help')+'<b>Need Help?</b><small>Contact Support</small></button></div>';
+    '<div class="sbfoot">'+(!TRAINING&&isMgr()&&!isViewer()?'<button class="help" data-act="trainModal"><span style="font-size:20px">🎓</span><b>Training mode</b><small>Practise safely</small></button>':'')+'<button class="help" data-act="helpModal">'+ic('help')+'<b>Need Help?</b><small>Contact Support</small></button></div>';
   document.getElementById('bar').innerHTML=
     '<button class="burger" data-act="toggleSb" title="Menu">'+ic('menu')+'</button>'+(view==='dash'?(()=>{ const u=curUser(), who=u&&u.name&&u.name!=='Manager'?u.name:'', pk=periodKey(), w={today:'today',month:'this month',last:'last month',year:'this year'}[pk]||'in this period'; return '<div class="welcome"><b>Welcome back'+(who?', '+esc(who):'')+'!</b><small>Here’s what’s happening at '+esc(S.settings.name||'your business')+' '+w+'.</small></div>'; })():'')+'<span class="sp"></span>'+
     ((view==='reports'||view==='dash')?'<label class="per no-print" style="margin:0;text-transform:none;letter-spacing:0">'+ic('cal')+'<span class="lbl">Current Period:</span><select id="periodSel">'+PERIODS.map(([k,n])=>'<option value="'+k+'"'+(periodKey()===k?' selected':'')+'>'+n+'</option>').join('')+(periodKey()==='custom'?'<option value="custom" selected>Custom dates</option>':'')+'</select></label>':'')+
@@ -728,7 +739,7 @@ function repCsv(){
     rows.push([o.no,dkey(o.paidAt),tm(o.paidAt),tb?(room(tb.roomId)||{}).name:'Takeaway',tb?tb.name:'',(waiter(o.waiterId)||{}).name||'',o.guests||'',t.sub,t.disc,t.vat,t.total,pm('cash')+pm('card'),pm('momo'),pm('debt'),pm('room')]); });
   download('sales_'+repFrom+'_'+repTo+'.csv', rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n'), 'text/csv');
 }
-function download(name,text,type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); }
+function download(name,text,type){ if(TRAINING) name='TRAINING_'+name; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); }
 
 const IKORO_MENU=[["Tea", "Bar", "African Tea", 5000, ""], ["Tea", "Bar", "Ginger", 3000, ""], ["Tea", "Bar", "Ginger Tea", 5000, ""], ["Tea", "Bar", "Lemon Tea", 5500, ""], ["Tea", "Bar", "Lemon and Water", 1500, ""], ["Tea", "Bar", "Spice Tea", 5000, ""], ["Breakfast", "Kitchen", "Agatogo with Chicken", 15000, "Boiled potatoes, bananas, vegetables with chicken"], ["Breakfast", "Kitchen", "Agatogo with Fish", 15000, ""], ["Breakfast", "Kitchen", "Agatogo with Meats", 13000, "Boiled potatoes, bananas, vegetables with meat"], ["Breakfast", "Kitchen", "Beef Boil", 13000, "Boiled potatoes, vegetables with beef"], ["Breakfast", "Kitchen", "Chicken Boil", 15000, "Boiled potatoes, vegetables with chicken"], ["Breakfast", "Kitchen", "Eggs with Toasted Bread", 5000, "Boiled, fried, scrambled or beaten eggs, cooked to your preferred style"], ["Breakfast", "Kitchen", "Fish Soup (Potage)", 8000, "Blended fish served with toasted bread"], ["Breakfast", "Kitchen", "Pancake", 2000, "Soft and fluffy pancakes served warm with your favourite topping"], ["Breakfast", "Kitchen", "Pumpkin Soup (Potage)", 8000, "Blended pumpkin with vegetables, served with toasted bread"], ["Breakfast", "Kitchen", "Spanish Omelette", 5000, "Beaten eggs, chips, onions, salt"], ["Breakfast", "Kitchen", "Special Omelette", 8000, "Beaten eggs, meat, onions, tomatoes and peppers"], ["Breakfast", "Kitchen", "Vegetable Soup (Potage)", 8000, "Blended vegetables served with toasted bread"], ["Wine", "Bar", "Amarone", 95000, ""], ["Wine", "Bar", "Bercanto Reseva", 60000, ""], ["Wine", "Bar", "Bercanto Cabernet Sauvignon", 55000, ""], ["Wine", "Bar", "Cielo Cuvee Prive (White)", 40000, ""], ["Wine", "Bar", "Droit de bouchon", 10000, ""], ["Wine", "Bar", "Four Cousins", 35000, ""], ["Wine", "Bar", "Freye Parellada Muscat (White)", 40000, ""], ["Wine", "Bar", "Freye Syrah Sumol (Rose)", 40000, ""], ["Wine", "Bar", "Prima Sole Primitivo", 45000, ""], ["Wine", "Bar", "The Heritage Lady Ann Darling", 70000, ""], ["Cream Liquor", "Bar", "Amarula", 70000, ""], ["Beer", "Bar", "Amstel", 3000, ""], ["Beer", "Bar", "Desperados", 5000, ""], ["Beer", "Bar", "Guinness", 4000, ""], ["Beer", "Bar", "Heineken", 3500, ""], ["Beer", "Bar", "Kiki", 5000, ""], ["Beer", "Bar", "Leffe", 6000, ""], ["Beer", "Bar", "Mutzig", 2500, ""], ["Beer", "Bar", "Pablo", 5000, ""], ["Beer", "Bar", "Savanna", 6000, ""], ["Beer", "Bar", "Skol Malt", 2500, ""], ["Beer", "Bar", "Smirnoff Guarana", 5000, ""], ["Beer", "Bar", "Smirnoff Ice", 5000, ""], ["Beer", "Bar", "Stella Artois", 4000, ""], ["Beer", "Bar", "Tusker Malt", 4000, ""], ["Side Accompaniments", "Kitchen", "Banana", 1000, ""], ["Side Accompaniments", "Kitchen", "Beans", 3000, ""], ["Side Accompaniments", "Kitchen", "Green Peas", 3000, ""], ["Side Accompaniments", "Kitchen", "Isombe", 3000, ""], ["Side Accompaniments", "Kitchen", "Mashed Potatoes", 3000, ""], ["Side Accompaniments", "Kitchen", "Potatoes", 3000, ""], ["Side Accompaniments", "Kitchen", "Rice", 3000, ""], ["Side Accompaniments", "Kitchen", "Side Accompaniment", 3000, ""], ["Side Accompaniments", "Kitchen", "Spinach", 3000, ""], ["Side Accompaniments", "Kitchen", "White Sauce", 5000, ""], ["Main Course", "Kitchen", "Beef Burger", 13000, "Grilled beef patty, soft bread roll, lettuce, tomatoes, onion, cheese (optional), sauce; served with chips"], ["Main Course", "Kitchen", "Beef Steak", 15000, "With potatoes or bananas, served with salad"], ["Main Course", "Kitchen", "Beef Stew", 13000, ""], ["Main Course", "Kitchen", "Boiled Potatoes", 10000, "With spinach and green peas"], ["Main Course", "Kitchen", "Boneless Chicken", 15000, "Cooked with milk and eggs, with French fries"], ["Main Course", "Kitchen", "Chicken Breast", 15000, "With bananas or potatoes, served with salad"], ["Main Course", "Kitchen", "Chicken Leg", 15000, "With bananas or potatoes, served with salad"], ["Main Course", "Kitchen", "Chicken Thighs", 15000, "With bananas or potatoes, served with salad"], ["Main Course", "Kitchen", "Chicken Wings", 15000, "Grilled chicken wings with chips, served with salad"], ["Main Course", "Kitchen", "Chopped Beef Meat", 13000, "With pommes sautees or chips, served with salad"], ["Main Course", "Kitchen", "Fish Fillet", 15000, "With bananas or potatoes, served with salad"], ["Main Course", "Kitchen", "Fish Finger", 15000, "With French fries or rice, served with salad"], ["Main Course", "Kitchen", "Fried Rice", 10000, "Rice, eggs and chopped beef"], ["Main Course", "Kitchen", "Meat Chops", 13000, ""], ["Main Course", "Kitchen", "Plate of Fries", 6000, "Served with salad"], ["Main Course", "Kitchen", "Pork Chop", 15000, "With bananas or potatoes, served with salad"], ["Main Course", "Kitchen", "Spaghetti Bolognese", 15000, ""], ["Pizza", "Kitchen", "Beef Pizza - Medium", 15000, "Cheese, beef, dough, tomatoes, onions"], ["Pizza", "Kitchen", "Chicken Pizza - Medium", 15000, "Cheese, chicken, dough, tomatoes, onions"], ["Pizza", "Kitchen", "Chicken Pizza - Medium (takeaway)", 17000, ""], ["Snacks", "Kitchen", "Beef Samosa", 1250, ""], ["Snacks", "Kitchen", "Cashew Nuts", 15000, ""], ["Snacks", "Kitchen", "Cheese", 3000, ""], ["Snacks", "Kitchen", "Strawberry", 5000, ""], ["Sparkling Wine", "Bar", "Canetelli Prosecco", 45000, ""], ["Salads", "Kitchen", "Chicken Salad", 10000, "Mixed salad, chicken, avocado, served with toasted bread"], ["Salads", "Kitchen", "Ikoro Salad", 8000, "Mixed salad with eggs"], ["Non-Alcoholic", "Bar", "CocaCola Canette", 2500, ""], ["Non-Alcoholic", "Bar", "Cocktail Juice", 8000, ""], ["Non-Alcoholic", "Bar", "Fanta", 1500, ""], ["Non-Alcoholic", "Bar", "Fanta Plastic", 2000, ""], ["Non-Alcoholic", "Bar", "Fresh Mango Juice", 6000, ""], ["Non-Alcoholic", "Bar", "Fresh Pineapple Juice", 6000, ""], ["Non-Alcoholic", "Bar", "Heineken 0%", 3000, ""], ["Non-Alcoholic", "Bar", "Inyange Juice", 2000, ""], ["Non-Alcoholic", "Bar", "Panache", 1500, ""], ["Non-Alcoholic", "Bar", "Redbull", 5000, ""], ["Non-Alcoholic", "Bar", "Tonic", 2500, ""], ["Non-Alcoholic", "Bar", "Water", 1000, ""], ["Non-Alcoholic", "Bar", "Vitalo", 1500, ""], ["Charges", "Bar", "Droit de bouchon (charge)", 1000, ""], ["Charges", "Bar", "External Food Fee", 15000, ""], ["Charges", "Bar", "External Food Fee (small)", 5000, ""], ["Charges", "Bar", "Takeaway", 1000, ""], ["Charges", "Bar", "Charging Bottle", 15000, ""], ["Barbecue", "Kitchen", "Fruits", 8000, "Mixed fruits"], ["Whisky", "Bar", "Glenfiddich", 180000, ""], ["Whisky", "Bar", "Jack Daniels", 100000, ""], ["Whisky", "Bar", "Kavalan Whiskey", 100000, ""], ["Liquor", "Bar", "Gordon Half", 25000, ""], ["Liquor", "Bar", "Jameson Black Barrel", 95000, ""], ["Shorts", "Bar", "Gordon's Short", 4000, ""], ["Gin", "Bar", "Gordons", 65000, ""], ["Cognac", "Bar", "Hennessy VSOP", 200000, ""], ["Cognac", "Bar", "Martel VSOP", 190000, ""], ["Cognac", "Bar", "Remy Martin VSOP", 200000, ""], ["Milk", "Bar", "Milk", 4000, ""], ["Champagne", "Bar", "Moet Chandon", 170000, ""], ["Champagne", "Bar", "Veuve Cliquot", 180000, ""], ["Spirit, Tequila", "Bar", "Tequila Camino", 70000, ""], ["Spirit, Tequila", "Bar", "Tequila Olmeca Silver", 100000, ""], ["Spirit, Tequila", "Bar", "Tequila Shot", 5000, ""], ["Main Local Dishes", "Kitchen", "Traditional Ikoro Signature Plate", 15000, "Starter (select one): beef boilo or chicken boilo. Main (select three): boiled sweet potato, pumpkin, yams, green banana, cassava, umunyigi. Side (select two): ibishyimbo, ibitonore and carrot, dodo, ikinyobwa and intoryi, isombe"]];
 
@@ -867,6 +878,34 @@ function posModal(kind){
     body=posChargeReport(); }
   modal('<div class="no-print"><h2>'+title+'</h2><div class="row" style="align-items:flex-end;margin-bottom:12px">'+ctl+'<button class="primary" data-act="posShow">Show</button></div></div>'+body+'<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>');
 }
+
+/* ---- training mode ---- */
+function trainBuild(src){
+  const base = src&&src.v===1 ? JSON.parse(JSON.stringify(src)) : seed();
+  const T={v:1,settings:base.settings||{},rooms:base.rooms||[],tables:base.tables||[],cats:base.cats||[],items:base.items||[],waiters:base.waiters||[],
+    orders:[],counters:{order:0,ticket:0,stay:0,loan:0,repay:0,exp:0},waiter:'',
+    hotel:{rooms:((base.hotel&&base.hotel.rooms)||[]).map(r=>Object.assign({},r,{hk:r.hk==='maint'?'maint':'clean'})),stays:[]},
+    expenses:[],loans:[],customers:[],companies:[]};
+  T.settings.managerPin=''; delete T.settings.lastCashier; T.waiters.forEach(w=>{ w.pin=''; });
+  return T;
+}
+function trainModal(){
+  let has=false; try{ has=!!localStorage.getItem(TKEY); }catch(e){}
+  modal('<h2>🎓 Training mode</h2><p style="margin-top:0">A practice copy of HaviGo for you and your staff to learn on: take orders, print bills, check guests in, record expenses and debts, run the reports.</p>'+
+    '<div class="panel" style="margin-bottom:10px"><b>What is separate</b><ul style="margin:6px 0 0 18px;padding:0"><li>Everything you do is saved in a different place. Your real sales, stock, rooms, debts, expenses and cloud data are not touched and are not changed.</li><li>You start with your real menu, prices, tables and rooms, but with <b>no</b> orders, guests, debts or expenses.</li><li>Nothing is sent to the cloud. Closing this tab, or pressing <b>Exit training</b>, takes you back to the real app.</li></ul></div>'+
+    '<div class="acts"><button data-act="closeModal">Cancel</button>'+(has?'<button data-act="trainStart" data-fresh="0">Continue my last practice</button>':'')+'<button class="primary" data-act="trainStart" data-fresh="1">'+(has?'Start a fresh practice':'Start training')+'</button></div>');
+}
+function trainStart(fresh){
+  if(TRAINING) return;
+  try{ if(fresh||!localStorage.getItem(TKEY)) localStorage.setItem(TKEY,JSON.stringify(trainBuild(S))); sessionStorage.setItem('havigo.training','1'); }catch(e){ toast('This browser cannot start training mode'); return; }
+  location.reload();
+}
+function trainExit(){ try{ sessionStorage.removeItem('havigo.training'); }catch(e){} location.reload(); }
+function trainReset(){
+  if(!TRAINING||!confirm('Delete everything entered in training and start the practice again from your real menu?')) return;
+  let real=null; try{ real=JSON.parse(localStorage.getItem('havigo.v1')||'null'); }catch(e){}
+  S=trainBuild(real||S); save(); closeModal(); view='dash'; render(); toast('Practice data cleared');
+}
 /* ---- setup ---- */
 const bind=(kind,id,f,t)=>'data-e="'+kind+'|'+id+'|'+f+'|'+(t||'str')+'"';
 function pmUsed(id){ return S.expenses.some(e=>e.method===id||e.loanVia===id)||S.loans.some(l=>l.method===id||l.repayments.some(r=>r.method===id))||S.orders.some(o=>o.payments.some(p=>p.method===id))||S.hotel.stays.some(st=>st.payments.some(p=>p.method===id)); }
@@ -946,7 +985,7 @@ const ACT={
   delTable:d=>{ if(openOrderAt(d.id)){ toast('This table has an open order'); return; } S.tables=S.tables.filter(t=>t.id!==d.id); save(); render(); },
   addCat:()=>{ const n=prompt('Category name:'); if(n&&n.trim()){ S.cats.push({id:uid(),name:n.trim(),station:'Kitchen'}); save(); render(); } },
   delCat:d=>{ if(S.items.some(i=>i.catId===d.id)){ toast('Move or delete the items in this category first'); return; } S.cats=S.cats.filter(c=>c.id!==d.id); save(); render(); },
-  posCat:()=>posModal('cat'), posCash:()=>posModal('cash'), posChg:()=>posModal('charge'), posShow:()=>posModal(posModal.kind||'cat'), menuImport:()=>menuImportModal(), menuImportGo:()=>menuImportGo(), addItemRow:()=>{ if(!S.cats.length){ toast('Add a category first'); return; } S.items.unshift({id:uid(),catId:S.cats[0].id,name:'New item',price:0,track:false,stock:0}); save(); render(); },
+  posCat:()=>posModal('cat'), posCash:()=>posModal('cash'), posChg:()=>posModal('charge'), posShow:()=>posModal(posModal.kind||'cat'), trainModal:()=>trainModal(), trainStart:d=>trainStart(d.fresh==='1'), trainExit:()=>trainExit(), trainReset:()=>trainReset(), menuImport:()=>menuImportModal(), menuImportGo:()=>menuImportGo(), addItemRow:()=>{ if(!S.cats.length){ toast('Add a category first'); return; } S.items.unshift({id:uid(),catId:S.cats[0].id,name:'New item',price:0,track:false,stock:0}); save(); render(); },
   delItem:d=>{ if(!confirm('Delete this item from the menu?')) return; S.items=S.items.filter(i=>i.id!==d.id); save(); render(); },
   recvStock:d=>{ const n=Number(prompt('Quantity received:','24')); if(n>0){ item(d.id).stock+=n; save(); render(); toast('Stock updated'); } },
   addWaiter:()=>{ const n=prompt('Waiter name:'); if(n&&n.trim()){ S.waiters.push({id:uid(),name:n.trim(),pin:'',tab:'',tabs:[]}); save(); render(); } },
@@ -2634,7 +2673,7 @@ Object.assign(ACT,{
 /* ================= Accounts, roles and shared data (Supabase) ================= */
 const HG_SUPA = (function(){ try{ const o=JSON.parse(localStorage.getItem('havigo.supa')||'null'); if(o&&o.url&&o.key) return o; }catch(e){} return {url:'https://bajgcymbxzigkqrzasxu.supabase.co',key:'sb_publishable_vnblBBBvSpc-S05jVDgJOQ_gyfT3wkG'}; })();
 /* Accounts are ON. (Developer switch only: localStorage 'havigo.accounts'='0' turns the sign-in off on that device.) */
-const HG_ACCOUNTS = (function(){ try{ return localStorage.getItem('havigo.accounts')!=='0'; }catch(e){ return true; } })();
+const HG_ACCOUNTS = TRAINING ? false : (function(){ try{ return localStorage.getItem('havigo.accounts')!=='0'; }catch(e){ return true; } })();
 const HG_OWNER = 'gastonrurangirwa1@gmail.com';       // the only email that can create the business (manager)
 /* the app owner (view only) is recognised by a fingerprint, so his address is not written anywhere on screen or in a message */
 const hgFp = s=>{ let a=0xdeadbeef,b=0x41c6ce57; for(let i=0;i<s.length;i++){ const c=s.charCodeAt(i); a=Math.imul(a^c,2654435761); b=Math.imul(b^c,1597334677); } a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909); b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909); return (4294967296*(2097151&b)+(a>>>0)).toString(36); };
@@ -2644,9 +2683,9 @@ const LS = {
   set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} },
   del(k){ try{ localStorage.removeItem(k); }catch(e){} }
 };
-let AUTH = LS.get('havigo.auth') || {};          // {access,refresh,exp,email,uid}
-let CL   = LS.get('havigo.cloud') || {};         // {biz,name,role,version,dname}
-let cloudDirty = localStorage.getItem('havigo.dirty')==='1';
+let AUTH = TRAINING ? {} : (LS.get('havigo.auth') || {});          // {access,refresh,exp,email,uid}
+let CL   = TRAINING ? {} : (LS.get('havigo.cloud') || {});         // {biz,name,role,version,dname}
+let cloudDirty = TRAINING ? false : localStorage.getItem('havigo.dirty')==='1';
 let syncBusy=false, syncAgain=false, syncTimer=null, syncState='idle', syncErr='', lastSync=0, pendingRender=false, STAFF=null, gateMode='in', gateMsg='';
 const signedIn = ()=> !!(AUTH.access && CL.biz);
 /* One shared email login. Inside the app each person unlocks with his own PIN: the manager sees everything,
@@ -2654,7 +2693,7 @@ const signedIn = ()=> !!(AUTH.access && CL.biz);
 const TAB_NAMES={front:'Front desk',floor:'Restaurant',kitchen:'Live orders (kitchen & bar)',daily:'Daily takings',expenses:'Expenses (purchases)',debts:'Debts & Loans',reports:'Reports',truck:'Truck report'};
 const TAB_VIEWS={front:['front','stay'],floor:['floor','order'],kitchen:['kitchen'],daily:['kitchen'],expenses:['expenses','owner'],debts:['debts'],reports:['reports'],truck:['truck']};
 const tabView = t=> (TAB_VIEWS[t]||[t])[0];
-let WHO = LS.get('havigo.who') || null;          // {id, ts} who unlocked this device
+let WHO = TRAINING ? null : (LS.get('havigo.who') || null);          // {id, ts} who unlocked this device
 let lastAct = Date.now(), lockSel='', lockMsg='', failN=0, failUntil=0;
 const OWNER_USER = {id:'__owner',name:'Olivier (support)',manager:true};   // the app owner's support seat: manager rights, no PIN, not listed anywhere
 const curUser = ()=> (WHO&&S&&S.waiters&&S.waiters.find(w=>w.id===WHO.id))||(isOwner()?OWNER_USER:null);
@@ -2667,7 +2706,7 @@ const myTabs = ()=>{ const u=curUser(); const t=(u&&!u.manager)?wTabs(u):[]; ret
 const hasTab = k=> isMgr()||myTabs().includes(k);
 /* A waiter may change EVERYTHING inside a tab the manager gave him (record, edit, void, delete). Only the Setup
    screens (menu, rooms, tables, waiters, PINs, currencies, data export/reset) stay with the manager. */
-const SETUP_ONLY=['resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','delCompany','addCompany','menuImport','menuImportGo','addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','recvStock','importJson','downloadApp'];
+const SETUP_ONLY=['resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','delCompany','addCompany','trainModal','trainStart','menuImport','menuImportGo','addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','recvStock','importJson','downloadApp'];
 function tabHere(){
   if(view==='front'||view==='stay') return 'front';
   if(view==='floor'||view==='order') return 'floor';
@@ -3171,7 +3210,7 @@ Object.assign(ACT,{
   tkReport:()=>{ tkRTrip=tkTripF; tkRD=!!tkTripF; tkReportModal(); }, tkPrint
 });
 const MGR_ONLY=['tkEdit','tkDel','tkInfo','tkInfoSave','tkCats','tkCatAdd','tkCatRen','tkCatDel','tkTripEdit','tkTripDel','reopenOrder','removeOrder','drillDo','voidCharge','editCharge','saveCharge','editPay','savePay','delPay','editGuest','saveGuest','deleteStay','restoreStay','undoCheckOut','cancelStay','loanVoid','repayDel','loanEdit','loanEditSave','loanDelete','repayEdit','repayEditSave','drillRepayEdit','delExp','editExp','delCompany','addCompany','resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','addLoan','saveLoan','repayModal','saveRepay','extend','doExtend','roomChange','doRoomChange',
-  'menuImport','menuImportGo','addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','custPay','cpSave','cpAll','recvStock','drillEditDaily','drillEditExp','dailyDel','dailyEdit','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
+  'trainModal','trainStart','menuImport','menuImportGo','addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','custPay','cpSave','cpAll','recvStock','drillEditDaily','drillEditExp','dailyDel','dailyEdit','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
 function applyRoleGuards(){
   MGR_ONLY.forEach(n=>{ if(!ACT[n]||ACT[n].__guard) return; const f=ACT[n]; const g=function(d){ if(!(isMgr() || (!SETUP_ONLY.includes(n) && canEditTab()))){ toast('Only the manager can do this'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
   ['addExp'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ if(!canEditTab()&&d.t&&d.t!=='expense'){ toast('Only the manager can record owner drawings or contributions'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
@@ -3365,6 +3404,7 @@ else { gateMode='in'; showGate(); }
 
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); window.__installEvt=e; });
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && location.hostname!=='localhost'){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+if(TRAINING){ document.body.classList.add('training'); document.title='TRAINING — '+document.title; const tb=document.createElement('div'); tb.id='trainBar'; tb.innerHTML='<b>TRAINING MODE</b><span>practice only — nothing here is real or saved in your books</span><button data-act="trainReset">Reset practice</button><button data-act="trainExit">Exit training</button>'; document.body.appendChild(tb); }
 render();
 </script>
 </body>
