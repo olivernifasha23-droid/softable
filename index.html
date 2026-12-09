@@ -795,6 +795,24 @@ function posRoomSales(from,to){
     else if(c.kind==='extra'){ const k=String(c.desc||'Extra').toUpperCase(); const g=extras[k]=extras[k]||{q:0,s:0}; g.q+=1; g.s+=c.amount; } }));
   return Object.assign({},rooms,extras);
 }
+
+/* money that came in during a period, by how it was paid (for the category sales report) */
+function posMoneyIn(from,to,withRooms){
+  const m={momo:0,cash:0,pos:0,bank:0,loan:0,room:0}; let back=0;
+  const key=k=>k==='momo'?'momo':k==='card'||k==='pos'?'pos':k==='bank'||k==='cheque'?'bank':k==='debt'||k==='loan'?'loan':k==='room'?'room':'cash';
+  const inR=at=>{ const d=dkey(at); return d>=from&&d<=to; };
+  S.orders.forEach(o=>o.payments.forEach(p=>{ const at=p.at||o.paidAt||o.createdAt; if(inR(at)) m[key(p.method)]+=p.amount; }));
+  if(withRooms) (S.hotel&&S.hotel.stays||[]).forEach(st=>st.payments.forEach(p=>{ if(p.at&&inR(p.at)&&p.method!=='debt'&&p.method!=='room') m[key(p.method)]+=p.amount; }));
+  S.loans.forEach(l=>{ if(l.void||l.kind!=='customer'||l.dir!=='lent') return; l.repayments.forEach(r=>{ const at=r.at||new Date(r.date+'T12:00:00').getTime(); if(inR(at)){ m[key(r.method||'cash')]+=r.amount; back+=r.amount; } }); });
+  m.received=m.momo+m.cash+m.pos+m.bank; m.back=back; return m;
+}
+function posMoneyHtml(from,to,withRooms){
+  const m=posMoneyIn(from,to,withRooms), row=(a,v,b)=>'<div class="r"'+(b?' style="font-size:1.1em"':'')+'><span>'+a+'</span><span>'+(b?'<b>':'')+posRwf(v)+(b?'</b>':'')+'</span></div>';
+  return '<div style="margin-top:16px"><div class="c"><b>MONEY RECEIVED</b></div>'+posBar+
+    row('Mobile Money',m.momo)+row('Cash',m.cash)+row('POS (card)',m.pos)+row('Bank',m.bank)+posBar+row('<b>TOTAL MONEY RECEIVED</b>',m.received,1)+
+    (m.back?'<div style="font-size:.85em;padding-left:10px">includes '+posRwf(m.back)+' paid back on earlier debts</div>':'')+
+    '<div style="margin-top:8px">'+row('Loan (sold on credit, not paid yet)',m.loan)+(m.room?row('Charged to a room',m.room):'')+'</div></div>';
+}
 function posCatReport(){
   const c=POS_CFG, from=c.from||repFrom, to=c.to||repTo;
   const os=S.orders.filter(o=>o.status==='paid' && dkey(o.paidAt)>=from && dkey(o.paidAt)<=to);
@@ -808,6 +826,7 @@ function posCatReport(){
       Object.entries(g.items).sort((a,b)=>a[0].localeCompare(b[0])).map(([n,x])=>posRow(esc(n),posQty(x.q),posRwf(x.s))).join('')+posBar+posRow('<b>'+esc(k)+'</b>','<b>'+posQty(g.q)+'</b>','<b>'+posRwf(g.s)+'</b>')+'</div>'; });
   if(!order.length) h='<p class="muted">No sales in this period.</p>';
   else h+='<div style="margin-top:16px;border-top:2px solid #000;padding-top:4px">'+posRow('<b>TOTAL SALES</b>','<b>'+posQty(tq)+'</b>','<b>'+posRwf(ts)+'</b>')+'</div>';
+  h+=posMoneyHtml(from,to,c.rooms);
   return '<div class="receipt" style="max-width:640px"><div class="big-title">SPECIFIC MENU CATEGORY SALES REPORT</div>'+bizHeader()+'<hr><div class="c"><b>Specific Menu Category Sales Report</b></div><div class="r"><span>Report From: '+from.split('-').reverse().join('/')+'</span><span>Report To: '+to.split('-').reverse().join('/')+'</span></div>'+h+'<hr><div class="c" style="font-size:.9em">Report time: '+billDateTime(Date.now())+'</div></div>';
 }
 function posCashierNames(){ const set=new Set(S.waiters.map(w=>w.name)); S.orders.forEach(o=>o.payments.forEach(p=>{ if(p.by) set.add(p.by); })); return [...set].filter(Boolean); }
