@@ -541,6 +541,7 @@ function receiptHtml(o){
   const groups=[]; liveLines(o).forEach(l=>{ const g=groups.find(x=>x.n===l.name&&x.p===l.price&&!l.note&&!x.note); if(g) g.q+=l.qty; else groups.push({n:l.name,p:l.price,q:l.qty,note:l.note||'',st:lineDept(l)}); });
   const sub=k=>liveLines(o).filter(l=>lineDept(l)===k).reduce((a,l)=>a+l.qty*l.price,0);
   const bar=sub('Bar'), food=sub('Kitchen');
+  const debtors=creditTakers({orderId:o.id});
   const pmLab=p=>p.method==='room'?'Charged to room '+(((stay(p.stayId)||{}).roomId&&(hroom(stay(p.stayId).roomId)||{}).no)||''):(p.method==='debt'?'House account (on credit)':PM[p.method]||p.method);
   return '<div class="receipt"><div class="big-title">RECEIPT</div>'+bizHeader()+'<hr>'+
     '<div class="r"><span>Served by: <b>'+esc(w?w.name:'—')+'</b></span><span>'+(tb?esc((room(tb.roomId)||{}).name||''):'')+'</span></div><hr>'+
@@ -553,7 +554,7 @@ function receiptHtml(o){
     '<div class="r" style="justify-content:flex-end">========</div>'+
     '<div class="r" style="font-size:1.35em"><b>TOTAL:</b><b>rwf '+fmt2(t.total)+'</b></div>'+
     (S.settings.vatIncl&&Number(st.vatPct)>0?'<div class="r" style="font-size:.9em"><span>incl. VAT '+st.vatPct+'%</span><span>'+fmt2(t.vat)+'</span></div>':'')+
-    (o.payments.length?'<hr>'+o.payments.map(p=>'<div class="r"><span>'+esc(pmLab(p))+'</span><span>'+fmt2(p.amount)+'</span></div>'+(p.fx?'<div class="r" style="font-size:.9em"><span>Paid '+esc(p.fx.cur)+' '+fmtFx(p.fx.amt)+' @ '+fmtFx(p.fx.rate)+'</span><span>= RWF '+fmt(p.fx.rwf)+'</span></div>':'')+(p.change?'<div class="r"><span>Change</span><span>'+fmt2(p.change)+'</span></div>':'')).join(''):'')+
+    (o.payments.length?'<hr>'+o.payments.map(p=>'<div class="r"><span>'+esc(pmLab(p))+'</span><span>'+fmt2(p.amount)+'</span></div>'+(p.method==='debt'&&debtors.length?'<div class="r"><b>Credit taken by: '+esc(debtors.join(', '))+'</b><span></span></div>':'')+(p.fx?'<div class="r" style="font-size:.9em"><span>Paid '+esc(p.fx.cur)+' '+fmtFx(p.fx.amt)+' @ '+fmtFx(p.fx.rate)+'</span><span>= RWF '+fmt(p.fx.rwf)+'</span></div>':'')+(p.change?'<div class="r"><span>Change</span><span>'+fmt2(p.change)+'</span></div>':'')).join(''):'')+
     '<div class="c" style="font-size:1.25em;margin:10px 0 2px"><b>&gt;&gt; Ticket #: '+ticketNoOf(o)+' &lt;&lt;</b></div>'+
     rcptStamp({by:(w?w.name:''),created:o.createdAt,settled:o.paidAt})+'<hr><div class="c">'+esc(st.footer||'THANK YOU!')+'</div>'+momoBlock()+'</div>';
 }
@@ -1264,7 +1265,7 @@ function folioModal(id){
     '<div><b>'+esc(s.guest.name)+'</b>'+(s.guest.company?' · '+esc(s.guest.company):'')+'</div><div>Folio '+stayNo(s)+' · Room '+esc(r.no)+'</div><div>'+fd(s.checkIn)+' → '+fd(s.checkOut)+' ('+nightsBetween(s.checkIn,s.checkOut)+' nights)</div><hr>'+
     s.charges.filter(c=>!c.void).sort((a,b)=>a.date.localeCompare(b.date)).map(c=>'<div class="r"><span>'+fd(c.date)+' '+esc(c.desc)+'</span><span>'+fmt(c.amount)+'</span></div>').join('')+'<hr>'+
     (f.vat?'<div class="r"><span>'+(st.vatIncl?'incl. VAT '+st.vatPct+'% (room/extras)':'VAT '+st.vatPct+'%')+'</span><span>'+fmt(f.vat)+'</span></div>':'')+(f.tour?'<div class="r"><span>Tourism levy '+st.tourismPct+'%</span><span>'+fmt(f.tour)+'</span></div>':'')+
-    '<div class="r"><b>TOTAL (RWF)</b><b>'+fmt(f.total)+'</b></div>'+s.payments.map(p=>'<div class="r"><span>'+METH[p.method]+' '+fd(dkey(p.at))+'</span><span>−'+fmt(p.amount)+'</span></div>'+(p.fx?'<div class="r" style="font-size:.9em"><span>Paid '+esc(p.fx.cur)+' '+fmtFx(p.fx.amt)+' @ '+fmtFx(p.fx.rate)+'</span><span>= RWF '+fmt(p.fx.rwf)+'</span></div>':'')).join('')+'<div class="r"><b>BALANCE</b><b>'+fmt(f.due)+'</b></div>'+rcptFoot({by:(s.by||(curUser()&&curUser().name)||''),created:s.createdAt||(s.checkIn&&new Date(s.checkIn+'T12:00:00').getTime()),settled:(f.due<=0.5&&s.payments.length)?Math.max(...s.payments.map(p=>p.at)):null})+'</div>'+
+    '<div class="r"><b>TOTAL (RWF)</b><b>'+fmt(f.total)+'</b></div>'+s.payments.map(p=>'<div class="r"><span>'+METH[p.method]+' '+fd(dkey(p.at))+'</span><span>−'+fmt(p.amount)+'</span></div>'+(p.fx?'<div class="r" style="font-size:.9em"><span>Paid '+esc(p.fx.cur)+' '+fmtFx(p.fx.amt)+' @ '+fmtFx(p.fx.rate)+'</span><span>= RWF '+fmt(p.fx.rwf)+'</span></div>':'')).join('')+'<div class="r"><b>BALANCE</b><b>'+fmt(f.due)+'</b></div>'+(creditTakers({stayId:s.id}).length?'<div class="r"><b>Credit taken by: '+esc(creditTakers({stayId:s.id}).join(', '))+'</b><span></span></div>':'')+rcptFoot({by:(s.by||(curUser()&&curUser().name)||''),created:s.createdAt||(s.checkIn&&new Date(s.checkIn+'T12:00:00').getTime()),settled:(f.due<=0.5&&s.payments.length)?Math.max(...s.payments.map(p=>p.at)):null})+'</div>'+
     '<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>');
 }
 
@@ -1337,6 +1338,8 @@ const loanBal = l=> Math.max(0, l.amount-loanPaid(l));
 const loanStatus = l=> l.void ? 'Cancelled' : (loanBal(l)<=0.5 ? 'Settled' : (loanPaid(l)>0 ? 'Part-paid' : 'Open'));
 const custByName = n=> S.customers.find(c=>c.name.trim().toLowerCase()===String(n||'').trim().toLowerCase());
 function createLoan(o){ const l=Object.assign({id:uid(),no:++S.counters.loan,void:false,repayments:[],createdAt:Date.now()},o); S.loans.push(l); return l; }
+/* who took the credit on a bill: name and phone of the customer(s) behind its debt(s) */
+function creditTakers(q){ const seen={}; S.loans.filter(x=>!x.void&&x.kind==='customer'&&((q.orderId&&x.orderId===q.orderId)||(q.stayId&&x.stayId===q.stayId))).forEach(x=>{ const c=S.customers.find(k=>k.id===x.partyId)||{}; seen[x.to]=c.phone||seen[x.to]||''; }); return Object.entries(seen).map(([n,ph])=>n+(ph?' · '+ph:'')); }
 function createDebtFromSale(o){
   let c=custByName(o.name); if(!c){ c={id:uid(),name:o.name.trim(),phone:(o.phone||'').trim()}; S.customers.push(c); } else if(o.phone&&!c.phone) c.phone=o.phone.trim();
   return createLoan({kind:'customer',dir:'lent',from:myName(),to:c.name,partyId:c.id,amount:o.amount,date:today(),due:o.due||'',purpose:o.purpose||'',method:'none',orderId:o.orderId||'',stayId:o.stayId||''});
