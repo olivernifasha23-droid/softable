@@ -123,6 +123,12 @@ td input,td select{width:100%;padding:5px 7px}
 .receipt .r{display:flex;justify-content:space-between;gap:8px}
 .receipt .c{text-align:center}
 .empty{padding:34px;text-align:center;color:var(--soft)}
+.mgrid{display:grid;grid-template-columns:minmax(250px,320px) minmax(0,1fr);gap:12px;align-items:start}
+@media(max-width:900px){.mgrid{grid-template-columns:1fr}}
+.mcats .ctab{width:100%}.mcats .ctab td{padding:3px 3px}.mcats .ctab td:nth-child(2){width:84px}.mcats .ctab td:nth-child(3){width:34px}.mcats .ctab select{width:84px;padding:6px 4px}.mcats .ctab input{width:100%}
+table.stk{width:100%;border-collapse:collapse}table.stk th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);padding:6px 6px}table.stk td{padding:4px 6px;vertical-align:middle}
+table.stk tr.catrow td{background:#eaf1f9;padding:5px 8px;font-size:13px}
+table.stk select.mv{margin-top:3px;width:100%;font-size:12px;padding:3px 4px;color:var(--soft)}
 @media print{
   html,body{background:#fff !important;height:auto}
   body>*:not(#modalRoot){display:none !important}
@@ -320,6 +326,12 @@ const room = id=> S.rooms.find(r=>r.id===id);
 const table = id=> S.tables.find(t=>t.id===id);
 const waiter = id=> S.waiters.find(w=>w.id===id);
 const item = id=> S.items.find(i=>i.id===id);
+/* ---- stock log: every change of a counted item's quantity is recorded (who, when, why), so Stock in / Stock out / Remaining can be shown for any dates ---- */
+const STOCK_KINDS={in:'Stock in',out:'Sold',ret:'Returned to stock',oth:'Stock out',adj:'Correction'};
+function stockLogArr(){ return S.stockLog||(S.stockLog=[]); }
+function stockMove(it,delta,kind,ref,note){ if(!it||!delta) return 0; const before=Number(it.stock)||0, after=Math.max(0,before+delta), real=after-before; it.stock=after; if(!real) return 0;
+  const at=Date.now(); stockLogArr().push({id:uid(),i:it.id,at,d:dkey(at),k:kind,q:real,b:after,ref:ref||'',by:(typeof myName==='function'?myName():''),note:note||''}); return real; }
+const itemStation = i=>{ const c=S.cats.find(x=>x.id===i.catId); return c?c.station:'Kitchen'; };
 const cat = id=> S.cats.find(c=>c.id===id);
 const order = id=> S.orders.find(o=>o.id===id);
 const openOrderAt = tid=> S.orders.find(o=>o.status==='open' && o.tableId===tid);
@@ -400,7 +412,7 @@ function lineVoid(lid){
   needMgr(()=>{
     const why=prompt('Reason for cancelling "'+l.name+'" (already sent):',''); if(why===null) return;
     l.status='void'; l.voidReason=why.trim()||'—'; l.voidAt=Date.now();
-    const it=item(l.itemId); if(it&&it.track) it.stock+=l.qty;
+    const it=item(l.itemId); if(it&&it.track) stockMove(it,+l.qty,'ret','Order #'+o.no+' — item cancelled');
     save(); render(); toast('Item cancelled');
   });
 }
@@ -412,7 +424,7 @@ function sendOrder(silent){
   STATIONS.forEach(st=>{
     const ls=fresh.filter(l=>l.station===st); if(!ls.length) return;
     const tn=++S.counters.ticket;
-    ls.forEach(l=>{ l.status='sent'; l.ticket=tn; l.sentAt=Date.now(); const it=item(l.itemId); if(it&&it.track) it.stock=Math.max(0,it.stock-l.qty); });
+    ls.forEach(l=>{ l.status='sent'; l.ticket=tn; l.sentAt=Date.now(); const it=item(l.itemId); if(it&&it.track) stockMove(it,-l.qty,'out','Order #'+o.no); });
     sent[st]=ls.length;
   });
   save(); if(!silent){ toast('Sent: '+Object.keys(sent).map(k=>k+' ('+sent[k]+')').join(' & ')); render(); }
@@ -439,7 +451,7 @@ function cancelWholeOrder(){
   const sentAny=o.lines.some(l=>l.status!=='new'&&l.status!=='void');
   needMgr(()=>{
     if(!confirm(sentAny?'Cancel this whole order? Items already sent will be marked cancelled and stock restored.':'Cancel this order?')) return;
-    o.lines.forEach(l=>{ if(l.status!=='void'){ if(l.status!=='new'){ const it=item(l.itemId); if(it&&it.track) it.stock+=l.qty; } l.status='void'; l.voidReason='Order cancelled'; } });
+    o.lines.forEach(l=>{ if(l.status!=='void'){ if(l.status!=='new'){ const it=item(l.itemId); if(it&&it.track) stockMove(it,+l.qty,'ret','Order #'+o.no+' cancelled'); } l.status='void'; l.voidReason='Order cancelled'; } });
     o.status='void'; o.closedAt=Date.now(); save(); view='floor'; curOrder=null; render(); toast('Order cancelled');
   });
 }
@@ -581,7 +593,7 @@ function removeOrder(id){
   needMgr(()=>{
     const dnote=loans.length?'\n\nIts debt '+loans.map(loanNo).join(', ')+' ('+fmt(loans.reduce((a,l)=>a+l.amount,0))+' RWF)'+(reps?' and the '+reps+' payment(s) received on it':'')+' will be deleted too — nothing of this order is kept.':'';
     const why=prompt('Delete order #'+o.no+' ('+orderLabel(o)+', '+fmt(totals(o).total)+' RWF)'+(past?' from '+fdl(dkey(o.paidAt||o.createdAt))+' — an earlier day':'')+' completely.'+dnote+'\n\nReason:',''); if(why===null) return;
-    o.lines.forEach(l=>{ if(l.status!=='void'){ if(l.status!=='new'){ const it=item(l.itemId); if(it&&it.track) it.stock+=l.qty; } l.status='void'; l.voidReason='Order removed'; } });
+    o.lines.forEach(l=>{ if(l.status!=='void'){ if(l.status!=='new'){ const it=item(l.itemId); if(it&&it.track) stockMove(it,+l.qty,'ret','Order #'+o.no+' removed'); } l.status='void'; l.voidReason='Order removed'; } });
     dropRoomCharges(o); o.status='void'; o.voidReason=why.trim()||'—'; o.voidedAt=Date.now(); o.closedAt=Date.now();
     if(curOrder===o.id){ curOrder=null; view='floor'; }
     save(); render(); toast('Order #'+o.no+(loans.length?' and its debt':'')+' deleted');
@@ -1036,6 +1048,85 @@ document.addEventListener('change',e=>{ const t=e.target; if(!t||!t.dataset) ret
     else c.group=t.value;
     save(); render(); } });
 
+/* ================= STOCK: items & stock by Bar / Kitchen, stock in / out, movement by dates ================= */
+let stockTab='Bar', stFrom=dkey(Date.now()).slice(0,8)+'01', stTo=dkey(Date.now()), stStation='all', stItem='all';
+const stDayBefore = d=>{ const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()-1); return dkey(x); };
+const sgn = q=> (q>0?'+':q<0?'−':'')+Math.abs(q);
+function stockModal(id,dir){ const it=item(id); if(!it) return; const out=dir==='out';
+  modal('<h2 style="margin-top:0">'+(out?'− Stock out':'+ Stock in')+' — '+esc(it.name)+'</h2><p class="muted" style="margin:0 0 10px">Now in stock: <b>'+(Number(it.stock)||0)+'</b></p>'+
+    '<div class="row"><div><label>Quantity</label><input id="stQty" type="number" min="1" step="1" style="width:120px"></div>'+(out?'<div><label>Reason</label><select id="stWhy"><option>Breakage</option><option>Spoiled / expired</option><option>Staff / own use</option><option>Free / gift</option><option>Other</option></select></div>':'')+
+    '<div style="flex:1;min-width:190px"><label>'+(out?'Note (optional)':'Supplier / note (optional)')+'</label><input id="stNote" style="width:100%"></div></div>'+
+    '<p class="muted" style="font-size:12.5px;margin:10px 0 0">'+(out?'Use this for stock that leaves without a sale (breakage, spoiled, staff use, gifts). Sales take stock out by themselves.':'Use this when new stock is delivered. It is added to what is already in stock.')+'</p>'+
+    '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="stockSave" data-id="'+id+'" data-dir="'+(out?'out':'in')+'">Save</button></div>');
+  setTimeout(()=>{ const q=document.getElementById('stQty'); if(q) q.focus(); },60);
+}
+function stockSave(d){ const it=item(d.id); if(!it) return; const q=Math.round(Number((document.getElementById('stQty')||{}).value)||0); if(q<=0){ toast('Type the quantity'); return; }
+  const note=((document.getElementById('stNote')||{}).value||'').trim(), why=(document.getElementById('stWhy')||{}).value||'';
+  if(d.dir==='out'){ if(q>(Number(it.stock)||0)){ toast('Only '+(Number(it.stock)||0)+' in stock'); return; } stockMove(it,-q,'oth','',(why+(note?' — '+note:'')).trim()); }
+  else stockMove(it,+q,'in','',note);
+  if(!it.track){ it.track=true; }
+  save(); closeModal(); render(); toast('Stock updated: '+it.name+' → '+it.stock); }
+function stockMovesFor(id){ return stockLogArr().filter(m=>m.i===id).sort((a,b)=>b.at-a.at); }
+function stockHistModal(id){ const it=item(id); if(!it) return; const mv=stockMovesFor(id).slice(0,300);
+  modal('<h2 style="margin-top:0">'+esc(it.name)+' — stock history</h2><p class="muted" style="margin:0 0 8px">Remaining now: <b>'+(Number(it.stock)||0)+'</b>'+(it.track?'':' (stock is not counted for this item)')+'</p>'+
+    '<div style="max-height:420px;overflow:auto"><table class="gl"><thead><tr><th>Date</th><th>Time</th><th>What</th><th class="num">Qty</th><th class="num">Remaining</th><th>Ref / note</th><th>By</th></tr></thead><tbody>'+
+    (mv.length?mv.map(m=>'<tr><td>'+esc(fdl(m.d))+'</td><td>'+tm(m.at)+'</td><td><b>'+esc(STOCK_KINDS[m.k]||m.k)+'</b></td><td class="num" style="color:'+(m.q>0?'#1f6fd0':'#b4541a')+'">'+sgn(m.q)+'</td><td class="num">'+m.b+'</td><td>'+esc((m.ref||'')+(m.ref&&m.note?' — ':'')+(m.note||''))+'</td><td>'+esc(m.by||'')+'</td></tr>').join(''):'<tr><td colspan="7" class="muted" style="padding:12px">No movement recorded yet. Sales, stock in, stock out and corrections will appear here.</td></tr>')+'</tbody></table></div>'+
+    '<div class="acts"><button data-act="closeModal">Close</button><button data-act="stockOut" data-id="'+id+'">− Stock out</button><button class="primary" data-act="recvStock" data-id="'+id+'">+ Stock in</button></div>'); }
+/* per-item numbers for the chosen dates: opening, received, sold, other out, corrections, remaining */
+function stockReport(){ const log=stockLogArr(), items=S.items.filter(i=>i.track&&(stStation==='all'||itemStation(i)===stStation)&&(stItem==='all'||i.id===stItem));
+  const rows=items.map(i=>{ const cur=Number(i.stock)||0, mv=log.filter(m=>m.i===i.id);
+    const after=(d,incl)=>mv.filter(m=>incl?m.d>=d:m.d>d).reduce((a,m)=>a+m.q,0);
+    const inP=mv.filter(m=>m.d>=stFrom&&m.d<=stTo);
+    const rec=inP.filter(m=>m.k==='in').reduce((a,m)=>a+m.q,0), sold=-inP.filter(m=>m.k==='out'||m.k==='ret').reduce((a,m)=>a+m.q,0), oth=-inP.filter(m=>m.k==='oth').reduce((a,m)=>a+m.q,0), adj=inP.filter(m=>m.k==='adj').reduce((a,m)=>a+m.q,0);
+    return {i,st:itemStation(i),cat:(S.cats.find(c=>c.id===i.catId)||{}).name||'',open:cur-after(stFrom,true),rec,sold,oth,adj,close:cur-after(stTo,false),n:inP.length}; });
+  const moves=log.filter(m=>m.d>=stFrom&&m.d<=stTo&&items.some(i=>i.id===m.i)).sort((a,b)=>b.at-a.at);
+  return {rows,moves}; }
+function stockSummaryTable(R){ if(!R.rows.length) return '<p class="muted" style="padding:8px 0">No counted items match. Tick “Count in units” on an item in the Bar or Kitchen list to follow its stock.</p>';
+  const grp=[]; ['Bar','Kitchen'].forEach(st=>{ const rs=R.rows.filter(r=>r.st===st); if(rs.length) grp.push([st,rs]); });
+  const num=v=>v?fmt(v):'<span class="muted">0</span>';
+  return '<table class="gl"><thead><tr><th>Item</th><th class="num">Opening</th><th class="num">Stock in</th><th class="num">Sold</th><th class="num">Other out</th><th class="num">Corrections</th><th class="num">Remaining</th></tr></thead><tbody>'+
+   grp.map(([st,rs])=>{ const cats=[...new Set(rs.map(r=>r.cat))]; const tot=k=>rs.reduce((a,r)=>a+r[k],0);
+     return '<tr class="gld"><td colspan="7"><b>'+(st==='Bar'?'BAR':'KITCHEN')+'</b> <span class="muted">· '+rs.length+' counted item'+(rs.length===1?'':'s')+'</span></td></tr>'+
+      cats.map(c=>'<tr><td colspan="7" style="background:#f6f8fb;font-weight:700;font-size:12px;padding:4px 8px">'+esc(c)+'</td></tr>'+rs.filter(r=>r.cat===c).map(r=>'<tr class="click" data-act="stockHist" data-id="'+r.i.id+'"><td>'+esc(r.i.name)+'</td><td class="num">'+r.open+'</td><td class="num" style="color:#1f6fd0">'+(r.rec?'+'+fmt(r.rec):'<span class="muted">0</span>')+'</td><td class="num" style="color:#b4541a">'+(r.sold?'−'+fmt(r.sold):'<span class="muted">0</span>')+'</td><td class="num" style="color:#b4541a">'+(r.oth?'−'+fmt(r.oth):'<span class="muted">0</span>')+'</td><td class="num">'+(r.adj?sgn(r.adj):'<span class="muted">0</span>')+'</td><td class="num"><b'+(r.close<=10?' style="color:var(--red)"':'')+'>'+r.close+'</b></td></tr>').join('')).join('')+
+      '<tr class="glt"><td><b>Total '+(st==='Bar'?'Bar':'Kitchen')+'</b></td><td class="num"><b>'+fmt(tot('open'))+'</b></td><td class="num"><b>'+fmt(tot('rec'))+'</b></td><td class="num"><b>'+fmt(tot('sold'))+'</b></td><td class="num"><b>'+fmt(tot('oth'))+'</b></td><td class="num"><b>'+sgn(tot('adj'))+'</b></td><td class="num"><b>'+fmt(tot('close'))+'</b></td></tr>'; }).join('')+'</tbody></table>'; }
+function stockMovesTable(R,print){ if(!R.moves.length) return '<p class="muted" style="padding:8px 0">No stock movement in these dates.</p>';
+  const days=[]; R.moves.slice(0,600).forEach(m=>{ let g=days[days.length-1]; if(!g||g.d!==m.d){ g={d:m.d,r:[]}; days.push(g); } g.r.push(m); });
+  const nm=id=>{ const it=item(id); return it?it.name:'(deleted item)'; };
+  return '<table class="gl"><thead><tr><th style="width:62px">Time</th><th>Item</th><th style="width:130px">What happened</th><th class="num" style="width:70px">Quantity</th><th class="num" style="width:80px">Remaining</th><th>Ref / note</th><th style="width:90px">By</th></tr></thead><tbody>'+
+    days.map(g=>{ const inn=g.r.filter(m=>m.q>0&&m.k!=='ret'&&m.k!=='adj').reduce((a,m)=>a+m.q,0), out=-g.r.filter(m=>m.q<0&&m.k!=='adj').reduce((a,m)=>a+m.q,0);
+      return '<tr class="gld"><td colspan="7"><b>'+esc(fdl(g.d))+'</b> <span class="muted">· '+g.r.length+' movement'+(g.r.length===1?'':'s')+' · in '+fmt(inn)+' · out '+fmt(out)+'</span></td></tr>'+
+       g.r.map(m=>'<tr'+(print?'':' class="click" data-act="stockHist" data-id="'+m.i+'"')+'><td>'+tm(m.at)+'</td><td><b>'+esc(nm(m.i))+'</b></td><td>'+esc(STOCK_KINDS[m.k]||m.k)+'</td><td class="num" style="color:'+(m.q>0?'#1f6fd0':'#b4541a')+'"><b>'+sgn(m.q)+'</b></td><td class="num">'+m.b+'</td><td>'+esc((m.ref||'')+(m.ref&&m.note?' — ':'')+(m.note||''))+'</td><td>'+esc(m.by||'')+'</td></tr>').join(''); }).join('')+'</tbody></table>'+(R.moves.length>600?'<p class="muted" style="font-size:12px">Showing the latest 600 of '+R.moves.length+' movements — narrow the dates to see the rest.</p>':''); }
+function stockCsv(){ const R=stockReport(), q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const a=[['STOCK SUMMARY '+stFrom+' to '+stTo],['Station','Category','Item','Opening','Stock in','Sold','Other out','Corrections','Remaining']].concat(R.rows.map(r=>[r.st,r.cat,r.i.name,r.open,r.rec,r.sold,r.oth,r.adj,r.close])).concat([[],['MOVEMENTS'],['Date','Time','Item','What happened','Quantity','Remaining','Ref / note','By']]).concat(R.moves.map(m=>[m.d,tm(m.at),(item(m.i)||{}).name||'(deleted item)',STOCK_KINDS[m.k]||m.k,m.q,m.b,(m.ref||'')+(m.ref&&m.note?' — ':'')+(m.note||''),m.by||'']));
+  download('stock_'+stFrom+'_'+stTo+'.csv',a.map(r=>r.map(q).join(',')).join('\n'),'text/csv'); }
+function stockPrintModal(){ const R=stockReport();
+  modal('<div class="no-print"><h2 style="margin-top:0">Stock movement — print</h2></div><div class="glbox glprint">'+bizHeader()+'<div class="c" style="margin:8px 0"><b style="font-size:1.25em">STOCK MOVEMENT</b><br>'+esc(fdl(stFrom))+' → '+esc(fdl(stTo))+(stStation!=='all'?' · '+esc(stStation):'')+(stItem!=='all'?' · '+esc((item(stItem)||{}).name||''):'')+'</div>'+stockSummaryTable(R)+'<h3 style="margin:16px 0 6px">Movements by date</h3>'+stockMovesTable(R,true)+'<div class="muted" style="font-size:11px;margin-top:8px">Printed '+esc(billDateTime(Date.now()))+'</div></div>'+
+    '<div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="stockDoPrint">🖨 Print (A4 landscape)</button></div>'); }
+function stockItemsHtml(st){
+  const cats=S.cats.filter(c=>c.station===st), mine=S.items.filter(i=>cats.some(c=>c.id===i.catId));
+  const counted=mine.filter(i=>i.track).length;
+  let h='<p class="muted" style="margin:0 0 8px;font-size:12.5px">'+(st==='Bar'?'Everything sent to the <b>Bar</b>':'Everything sent to the <b>Kitchen</b>')+' — '+mine.length+' item'+(mine.length===1?'':'s')+', '+counted+' counted in units. Tick <b>Count in units</b> for things you buy by number (bottles, cans, packs); cooked dishes can stay unticked. Every sale, stock in, stock out and correction is recorded in <b>Stock movement</b>.</p>'+
+   '<div style="overflow-x:auto"><table class="stk"><thead><tr><th>Item</th><th style="width:96px">Price</th><th style="width:70px;text-align:center">Count in units</th><th style="width:96px">Remaining</th><th style="width:250px">Stock</th></tr></thead><tbody>';
+  cats.forEach(c=>{ const its=mine.filter(i=>i.catId===c.id); h+='<tr class="catrow"><td colspan="5"><b>'+esc(c.name)+'</b> <span class="muted">· '+its.length+' item'+(its.length===1?'':'s')+'</span></td></tr>';
+    its.forEach(i=>{ const low=i.track&&(Number(i.stock)||0)<=10;
+      h+='<tr><td><input '+bind('item',i.id,'name')+' value="'+esc(i.name)+'"><select class="mv" title="Move to another category" '+bind('item',i.id,'catId')+'>'+S.cats.map(x=>'<option value="'+x.id+'" '+(x.id===i.catId?'selected':'')+'>'+esc(x.name)+(x.station!==st?' ('+x.station+')':'')+'</option>').join('')+'</select></td>'+
+        '<td><input type="number" min="0" '+bind('item',i.id,'price','num')+' value="'+i.price+'"></td><td style="text-align:center"><input type="checkbox" '+bind('item',i.id,'track','bool')+' '+(i.track?'checked':'')+' style="width:auto"></td>'+
+        '<td>'+(i.track?'<input type="number" min="0" '+bind('item',i.id,'stock','num')+' value="'+(Number(i.stock)||0)+'"'+(low?' style="border-color:var(--red);color:var(--red);font-weight:700"':'')+'>':'<span class="muted">—</span>')+'</td>'+
+        '<td style="white-space:nowrap"><button class="sm" data-act="recvStock" data-id="'+i.id+'">+ In</button> <button class="sm" data-act="stockOut" data-id="'+i.id+'" '+(i.track?'':'disabled')+'>− Out</button> <button class="sm" data-act="stockHist" data-id="'+i.id+'" title="Stock history">History</button> <button class="sm danger" data-act="delItem" data-id="'+i.id+'">✕</button></td></tr>'; }); });
+  const orphan=S.items.filter(i=>!S.cats.some(c=>c.id===i.catId)); if(orphan.length) h+='<tr class="catrow"><td colspan="5" class="muted">'+orphan.length+' item(s) without a category — give them one in the other list.</td></tr>';
+  return h+'</tbody></table></div><div style="margin-top:10px"><button class="primary" data-act="addItemSt" data-st="'+st+'">+ Add '+(st==='Bar'?'bar':'kitchen')+' item</button> <button data-act="menuImport">⬇ Import Ikoro House menu (website)</button></div>'; }
+function stockMoveHtml(){ const R=stockReport(); const itemsOpt=[['all','All counted items']].concat(S.items.filter(i=>i.track).map(i=>[i.id,i.name+(itemStation(i)==='Bar'?' (Bar)':' (Kitchen)')]));
+  const opt=(arr,cur)=>arr.map(([v,n])=>'<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(n)+'</option>').join('');
+  const tot=k=>R.rows.reduce((a,r)=>a+r[k],0);
+  return '<div class="row" style="align-items:flex-end;margin-bottom:10px"><div><label>From</label><input type="date" id="stFrom" value="'+stFrom+'"></div><div><label>To</label><input type="date" id="stTo" value="'+stTo+'"></div>'+
+    ['today|Today','7|Last 7 days','month|This month','last|Last month'].map(x=>{ const [k,n]=x.split('|'); return '<button class="sm" data-act="stockRange" data-k="'+k+'">'+n+'</button>'; }).join('')+
+    '<div><label>Station</label><select id="stStation">'+opt([['all','Bar & Kitchen'],['Bar','Bar'],['Kitchen','Kitchen']],stStation)+'</select></div><div><label>Item</label><select id="stItem">'+opt(itemsOpt,stItem)+'</select></div>'+
+    '<div style="margin-left:auto;white-space:nowrap"><button data-act="stockCsv">⬇ Export CSV</button> <button class="primary" data-act="stockPrint">🖨 Print</button></div></div>'+
+    '<div class="row" style="gap:10px;margin-bottom:10px;flex-wrap:wrap"><div class="chip">Stock in <b>+'+fmt(tot('rec'))+'</b></div><div class="chip">Sold <b>−'+fmt(tot('sold'))+'</b></div><div class="chip">Other out <b>−'+fmt(tot('oth'))+'</b></div><div class="chip">Corrections <b>'+sgn(tot('adj'))+'</b></div><div class="chip">Remaining now <b>'+fmt(R.rows.reduce((a,r)=>a+(Number(r.i.stock)||0),0))+'</b></div></div>'+
+    '<div style="overflow-x:auto">'+stockSummaryTable(R)+'</div><h3 style="margin:16px 0 6px">Movements by date <span class="muted" style="font-weight:400;font-size:12.5px">— newest first · click a line for the item’s history</span></h3><div style="overflow-x:auto">'+stockMovesTable(R,false)+'</div>'+
+    '<p class="muted" style="font-size:12px;margin-top:10px">Opening = what was in stock at the start of the first day. Remaining = what is in stock at the end of the last day. Movements are recorded from this update on; before that the opening figure is worked back from today’s stock.</p>'; }
+document.addEventListener('change',e=>{ const t=e.target; if(!t||!t.id) return; if(t.id==='stFrom'){ stFrom=t.value||stFrom; if(stFrom>stTo) stTo=stFrom; render(); } else if(t.id==='stTo'){ stTo=t.value||stTo; if(stTo<stFrom) stFrom=stTo; render(); } else if(t.id==='stStation'){ stStation=t.value; stItem='all'; render(); } else if(t.id==='stItem'){ stItem=t.value; render(); } });
+
 function viewSetup(){
   const tabs=[['business','Business details'],['companies','Companies & partners'],['guestrooms','Guest rooms'],['rooms','Dining areas & tables'],['menu','Menu & stock'],['waiters','Waiters'],['paymethods','Payment methods'],['currencies','Currencies & rates']].concat([['data','Backup']]);
   let h=pageHead('setup','Setup','Business details, rooms, menu, people')+'<div class="tabs">'+tabs.map(([k,n])=>'<button data-act="setupTab" data-id="'+k+'" class="'+(setupTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
@@ -1050,9 +1141,10 @@ function viewSetup(){
   } else if(setupTab==='guestrooms'){
     h+=setupGuestRooms();
   } else if(setupTab==='menu'){
-    h+='<div class="panel" style="margin-bottom:12px"><h3 style="margin-top:0">Categories (decide where orders go)</h3><table><thead><tr><th>Category</th><th style="width:150px">Sent to</th><th style="width:70px"></th></tr></thead><tbody>'+S.cats.map(c=>'<tr><td><input '+bind('cat',c.id,'name')+' value="'+esc(c.name)+'"></td><td><select '+bind('cat',c.id,'station')+'>'+STATIONS.map(s=>'<option '+(c.station===s?'selected':'')+'>'+s+'</option>').join('')+'</select></td><td><button class="sm danger" data-act="delCat" data-id="'+c.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button data-act="addCat">+ Category</button></div></div>'+
-      '<div class="panel"><h3 style="margin-top:0">Items & stock</h3><table><thead><tr><th>Item</th><th style="width:170px">Category</th><th style="width:110px">Price</th><th style="width:70px">Track stock</th><th style="width:100px">In stock</th><th style="width:150px"></th></tr></thead><tbody>'+
-      S.items.map(i=>'<tr><td><input '+bind('item',i.id,'name')+' value="'+esc(i.name)+'"></td><td><select '+bind('item',i.id,'catId')+'>'+S.cats.map(c=>'<option value="'+c.id+'" '+(c.id===i.catId?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></td><td><input type="number" min="0" '+bind('item',i.id,'price','num')+' value="'+i.price+'"></td><td style="text-align:center"><input type="checkbox" '+bind('item',i.id,'track','bool')+' '+(i.track?'checked':'')+' style="width:auto"></td><td><input type="number" min="0" '+bind('item',i.id,'stock','num')+' value="'+i.stock+'" '+(i.track?'':'disabled')+'></td><td style="white-space:nowrap"><button class="sm" data-act="recvStock" data-id="'+i.id+'" '+(i.track?'':'disabled')+'>+ Receive</button> <button class="sm danger" data-act="delItem" data-id="'+i.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button class="primary" data-act="addItemRow">+ Add item</button> <button data-act="menuImport">⬇ Import Ikoro House menu (website)</button></div></div>';
+    const stTabs=[['Bar','🍺 Bar items & stock'],['Kitchen','🍽 Kitchen items & stock'],['move','📦 Stock movement']];
+    h+='<div class="mgrid"><div class="panel mcats"><h3 style="margin-top:0">Categories</h3><p class="muted" style="margin:0 0 8px;font-size:12px">Decide where orders go: Bar or Kitchen.</p><table class="ctab"><tbody>'+S.cats.map(c=>'<tr><td><input '+bind('cat',c.id,'name')+' value="'+esc(c.name)+'"></td><td><select '+bind('cat',c.id,'station')+'>'+STATIONS.map(s=>'<option '+(c.station===s?'selected':'')+'>'+s+'</option>').join('')+'</select></td><td><button class="sm danger" data-act="delCat" data-id="'+c.id+'">✕</button></td></tr>').join('')+'</tbody></table><div style="margin-top:8px"><button data-act="addCat">+ Category</button></div></div>'+
+      '<div class="panel mitems"><div class="tabs" style="margin-bottom:10px">'+stTabs.map(([k,n])=>'<button data-act="stockTab" data-id="'+k+'" class="'+(stockTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>'+
+      (stockTab==='move'?stockMoveHtml():stockItemsHtml(stockTab==='Kitchen'?'Kitchen':'Bar'))+'</div></div>';
   } else if(setupTab==='waiters'){
     const tabOpts=w=>'<div class="tabpick">'+Object.keys(TAB_NAMES).map(k=>'<label><input type="checkbox" data-act="wTabToggle" data-id="'+w.id+'" data-k="'+k+'" '+(wTabs(w).includes(k)?'checked':'')+'> '+esc(TAB_NAMES[k])+'</label>').join('')+(wTabs(w).length?'':'<span class="muted" style="font-size:12px">tick one or more tabs</span>')+'</div>';
     h+='<div class="panel"><p class="muted" style="margin-top:0">Everyone signs in with the same email and password, then chooses his name and types his PIN. The <b>manager</b> sees everything. Each <b>waiter</b> sees only the tabs you tick for him here (one or several), can <b>record, edit and delete everything inside them</b>, and cannot change anything else (Setup stays with the manager).</p><table><thead><tr><th>Name</th><th style="width:300px">Tabs he can use</th><th style="width:210px">PIN</th><th style="width:70px"></th></tr></thead><tbody>'+
@@ -1100,7 +1192,8 @@ const ACT={
   delCat:d=>{ if(S.items.some(i=>i.catId===d.id)){ toast('Move or delete the items in this category first'); return; } S.cats=S.cats.filter(c=>c.id!==d.id); save(); render(); },
   posCat:()=>posModal('cat'), posCash:()=>posModal('cash'), posChg:()=>posModal('charge'), posShow:()=>posModal(posModal.kind||'cat'), trainModal:()=>trainModal(), trainStart:d=>trainStart(d.fresh==='1'), trainExit:()=>trainExit(), trainReset:()=>trainReset(), menuImport:()=>menuImportModal(), menuImportGo:()=>menuImportGo(), addItemRow:()=>{ if(!S.cats.length){ toast('Add a category first'); return; } S.items.unshift({id:uid(),catId:S.cats[0].id,name:'New item',price:0,track:false,stock:0}); save(); render(); },
   delItem:d=>{ if(!confirm('Delete this item from the menu?')) return; S.items=S.items.filter(i=>i.id!==d.id); save(); render(); },
-  recvStock:d=>{ const n=Number(prompt('Quantity received:','24')); if(n>0){ item(d.id).stock+=n; save(); render(); toast('Stock updated'); } },
+  recvStock:d=>stockModal(d.id,'in'), stockOut:d=>stockModal(d.id,'out'), stockSave:d=>stockSave(d), stockHist:d=>stockHistModal(d.id), stockTab:d=>{ stockTab=d.id; render(); }, stockRange:d=>{ const t=today(), dt=new Date(); if(d.k==='today'){ stFrom=stTo=t; } else if(d.k==='7'){ const x=new Date(); x.setDate(x.getDate()-6); stFrom=dkey(x); stTo=t; } else if(d.k==='month'){ stFrom=t.slice(0,8)+'01'; stTo=t; } else if(d.k==='last'){ const a=new Date(dt.getFullYear(),dt.getMonth()-1,1), z=new Date(dt.getFullYear(),dt.getMonth(),0); stFrom=dkey(a); stTo=dkey(z); } render(); }, stockCsv:()=>stockCsv(), stockPrint:()=>stockPrintModal(), stockDoPrint:()=>{ document.body.classList.remove('print-roll'); document.body.classList.add('print-a4'); let st=document.getElementById('pgStyle'); if(!st){ st=document.createElement('style'); st.id='pgStyle'; document.head.appendChild(st); } st.textContent='@page{size:A4 landscape;margin:9mm}'; window.print(); },
+  addItemSt:d=>{ const cs=S.cats.filter(c=>c.station===d.st); if(!cs.length){ toast('Add a '+d.st+' category first'); return; } S.items.unshift({id:uid(),catId:cs[0].id,name:'New item',price:0,track:false,stock:0}); save(); render(); },
   addWaiter:()=>{ const n=prompt('Waiter name:'); if(n&&n.trim()){ S.waiters.push({id:uid(),name:n.trim(),pin:'',tab:'',tabs:[]}); save(); render(); } },
   wTabToggle:d=>{ const w=S.waiters.find(x=>x.id===d.id); if(!w||w.manager) return; const a=wTabs(w), i=a.indexOf(d.k); if(i>=0) a.splice(i,1); else a.push(d.k); w.tabs=Object.keys(TAB_NAMES).filter(k=>a.includes(k)); w.tab=w.tabs[0]||''; save(); render(); },
   delWaiter:d=>{ if((waiter(d.id)||{}).manager){ toast('The manager cannot be removed'); return; } if(S.waiters.filter(w=>!w.manager).length<2){ toast('Keep at least one waiter'); return; } S.waiters=S.waiters.filter(w=>w.id!==d.id); if(S.waiter===d.id) S.waiter=S.waiters[0].id; save(); render(); },
@@ -1117,7 +1210,7 @@ document.addEventListener('change',e=>{
   if(el.id==='periodSel'){ if(el.value!=='custom'){ const r=periodRange(el.value); repFrom=r[0]; repTo=r[1]; render(); } return; }
   if(el.id==='tkFrom'){ tkFrom=el.value||tkFrom; render(); return; } if(el.id==='tkTo'){ tkTo=el.value||tkTo; render(); return; }
   if(el.id==='deptSpread'){ deptSpread=el.value; render(); return; }
-  if(el.id==='glFrom'){ glFrom=el.value||glFrom; if(glFrom>glTo) glTo=glFrom; render(); return; } if(el.id==='glTo'){ glTo=el.value||glTo; if(glTo<glFrom) glFrom=glTo; render(); return; } if(el.id==='glType'){ glType=el.value; render(); return; } if(el.id==='glBy'){ glBy=el.value; render(); return; }
+  if(el.id==='glFrom'){ glFrom=el.value||glFrom; if(glFrom>glTo) glTo=glFrom; render(); return; } if(el.id==='glTo'){ glTo=el.value||glTo; if(glTo<glFrom) glFrom=glTo; render(); return; } if(el.id==='glType'){ glType=el.value; render(); return; } if(el.id==='glOrder'){ glOrder=el.value; render(); return; } if(el.id==='glBy'){ glBy=el.value; render(); return; }
   if(el.id==='repFrom'){ repFrom=el.value||repFrom; render(); return; } if(el.id==='repTo'){ repTo=el.value||repTo; render(); return; }
   if(el.id==='importFile'){ const f=el.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d||d.v!==1||!d.rooms) throw 0; if(!confirm('Replace current data with this backup?')) return; S=d; save(); view='floor'; render(); toast('Backup restored'); }catch(x){ toast('That is not a HaviGo backup'); } }; r.readAsText(f); return; }
   if(el.id==='guests'){ setGuests(el.value); return; }
@@ -1126,6 +1219,7 @@ document.addEventListener('change',e=>{
   const [kind,id,f,t]=de.split('|'); let v=el.type==='checkbox'?el.checked:el.value;
   if(t==='num') v=Number(v)||0; else if(t==='bool') v=(v===true||v==='1'||v===1);
   const coll={room:S.rooms,table:S.tables,cat:S.cats,item:S.items,waiter:S.waiters,hroom:S.hotel.rooms,company:S.companies}[kind];
+  if(kind==='item'&&f==='stock'){ const it=item(id); if(it){ const nv=Math.max(0,Math.round(Number(v)||0)), d=nv-(Number(it.stock)||0); if(d) stockMove(it,d,'adj','','Remaining changed by hand'); } save(); render(); return; }
   if(kind==='setting') S.settings[f]=v; else { const o=coll&&coll.find(x=>x.id===id); if(o) o[f]=v; }
   save(); render();
 });
@@ -1746,7 +1840,7 @@ const EXP_TYPES={expense:'Expense',drawing:'Owner drawing',contribution:'Owner c
 const EXP_CATS=['Salaries','Rent','Electricity & water','Fuel','Food & drinks supplies','Cleaning','Repairs & maintenance','Marketing','Transport','Taxes & fees','Bank charges','Other'];
 const expIn = e=> e.type==='contribution';
 /* ================= General Ledger: every recording of the business, by date, in one list ================= */
-let glFrom=today().slice(0,8)+'01', glTo=today(), glType='all', glBy='all', glQ='';
+let glFrom=today().slice(0,8)+'01', glTo=today(), glType='all', glBy='all', glQ='', glOrder='new';   // glOrder: 'new' = newest recording first (default), 'old' = oldest first
 const GL_GROUPS=[['all','Everything'],['sale','Sales & charges'],['in','Money received'],['out','Money paid out'],['debt','Debts & credit'],['room','Guest stays'],['void','Cancelled / removed']];
 const glKey = k=> k==='momo'?'momo':(k==='card'||k==='pos')?'pos':(k==='bank'||k==='cheque')?'bank':'cash';
 function glItemsText(lines){ const g=[]; lines.forEach(l=>{ const x=g.find(y=>y.n===l.name); if(x) x.q+=l.qty; else g.push({n:l.name,q:l.qty}); }); return g.map(x=>x.q+' '+x.n).join(', '); }
@@ -1806,7 +1900,7 @@ function glEntries(){
 }
 function glRows(noType){
   const q=glQ.trim().toLowerCase();
-  const all=glEntries().filter(e=>{ const d=dkey(e.ts); return d>=glFrom&&d<=glTo; }).sort((a,b)=>a.ts-b.ts||a.seq-b.seq);
+  const all=glEntries().filter(e=>{ const d=dkey(e.ts); return d>=glFrom&&d<=glTo; }).sort(glOrder==='old'?((a,b)=>a.ts-b.ts||a.seq-b.seq):((a,b)=>b.ts-a.ts||b.seq-a.seq));
   const rows=all.filter(e=>(noType||glType==='all'||e.grps.includes(glType))&&(glBy==='all'||e.by===glBy)&&(!q||(e.ref+' '+e.type+' '+e.text+' '+e.by+' '+e.method).toLowerCase().includes(q)));
   return {all,rows,bys:[...new Set(all.map(e=>e.by).filter(Boolean))].sort()};
 }
@@ -1827,10 +1921,10 @@ function glTable(rows,print){
 function viewLedger(){
   const R=glRows(), K=glSum(glRows(true).rows), s=K;
   const opt=(arr,cur)=>arr.map(([v,n])=>'<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(n)+'</option>').join('');
-  return pageHead('ledger','General Ledger','Every recording of the business in order — sales, payments, expenses, debts, guest stays and cancellations','')+
+  return pageHead('ledger','General Ledger','Every recording of the business, newest first — sales, payments, expenses, debts, guest stays and cancellations','')+
     '<div class="panel row" style="margin-bottom:14px;align-items:flex-end"><div><label>From</label><input type="date" id="glFrom" value="'+glFrom+'"></div><div><label>To</label><input type="date" id="glTo" value="'+glTo+'"></div>'+
     '<button data-act="glRange" data-k="today">Today</button><button data-act="glRange" data-k="week">Last 7 days</button><button data-act="glRange" data-k="month">This month</button><button data-act="glRange" data-k="last">Last month</button><button data-act="glRange" data-k="year">This year</button></div>'+
-    '<div class="panel row" style="margin-bottom:14px;align-items:flex-end"><div><label>Show</label><select id="glType">'+opt(GL_GROUPS,glType)+'</select></div><div><label>Recorded by</label><select id="glBy">'+opt([['all','Everyone']].concat(R.bys.map(b=>[b,b])),glBy)+'</select></div>'+
+    '<div class="panel row" style="margin-bottom:14px;align-items:flex-end"><div><label>Show</label><select id="glType">'+opt(GL_GROUPS,glType)+'</select></div><div><label>Recorded by</label><select id="glBy">'+opt([['all','Everyone']].concat(R.bys.map(b=>[b,b])),glBy)+'</select></div><div><label>Order</label><select id="glOrder">'+opt([['new','Newest first (today on top)'],['old','Oldest first']],glOrder)+'</select></div>'+
     '<div style="flex:1;min-width:180px"><label>Search</label><input id="glQ" value="'+esc(glQ)+'" placeholder="Name, item, order #, supplier, amount…"></div><button data-act="glCsv">⬇ Export CSV</button><button class="primary" data-act="glPrint">🖨 Print</button></div>'+
     '<div class="kpis"><div class="kpi click" data-act="glBox" data-k="sale"><div class="l">Sales &amp; charges</div><div class="v">'+fmt(s.sale)+'</div></div><div class="kpi click" data-act="glBox" data-k="in"><div class="l">Money received</div><div class="v">'+fmt(s.inn)+'</div><div class="muted" style="font-size:12px">MoMo '+fmt(s.m.momo)+' · Cash '+fmt(s.m.cash)+' · POS '+fmt(s.m.pos)+' · Bank '+fmt(s.m.bank)+'</div></div><div class="kpi click" data-act="glBox" data-k="out"><div class="l">Money paid out</div><div class="v">'+fmt(s.out)+'</div></div><div class="kpi click" data-act="glBox" data-k="net"><div class="l">Net money (in − out)</div><div class="v">'+fmt(s.inn-s.out)+'</div></div><div class="kpi click" data-act="glBox" data-k="void"><div class="l">Cancelled / removed</div><div class="v">'+s.vo+'</div>'+(s.vv?'<div class="muted" style="font-size:12px">worth '+fmt(s.vv)+'</div>':'')+'</div></div>'+
     '<div class="panel glbox" style="padding:0;overflow:auto">'+glTable(R.rows,false)+'</div>'+
@@ -3035,7 +3129,7 @@ const myTabs = ()=>{ const u=curUser(); const t=(u&&!u.manager)?wTabs(u):[]; ret
 const hasTab = k=> isMgr()||myTabs().includes(k);
 /* A waiter may change EVERYTHING inside a tab the manager gave him (record, edit, void, delete). Only the Setup
    screens (menu, rooms, tables, waiters, PINs, currencies, data export/reset) stay with the manager. */
-const SETUP_ONLY=['resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','delCompany','addCompany','trainModal','trainStart','menuImport','menuImportGo','addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','recvStock','importJson','downloadApp'];
+const SETUP_ONLY=['resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','delCompany','addCompany','trainModal','trainStart','menuImport','menuImportGo','addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','addItemSt','stockOut','stockSave','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','recvStock','importJson','downloadApp'];
 function tabHere(){
   if(view==='front'||view==='stay') return 'front';
   if(view==='floor'||view==='order') return 'floor';
@@ -3539,7 +3633,7 @@ Object.assign(ACT,{
   tkReport:()=>{ tkRTrip=tkTripF; tkRD=!!tkTripF; tkReportModal(); }, tkPrint
 });
 const MGR_ONLY=['tkEdit','tkDel','tkInfo','tkInfoSave','tkCats','tkCatAdd','tkCatRen','tkCatDel','tkTripEdit','tkTripDel','reopenOrder','removeOrder','drillDo','voidCharge','editCharge','saveCharge','editPay','savePay','delPay','editGuest','saveGuest','deleteStay','restoreStay','undoCheckOut','cancelStay','loanVoid','repayDel','loanEdit','loanEditSave','loanDelete','repayEdit','repayEditSave','drillRepayEdit','delExp','editExp','delCompany','addCompany','resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','addLoan','saveLoan','repayModal','saveRepay','extend','doExtend','roomChange','doRoomChange',
-  'trainModal','trainStart','menuImport','menuImportGo','addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','custPay','cpSave','cpAll','recvStock','drillEditDaily','drillEditExp','dailyDel','dailyEdit','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
+  'trainModal','trainStart','menuImport','menuImportGo','addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','addItemSt','stockOut','stockSave','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','custPay','cpSave','cpAll','recvStock','drillEditDaily','drillEditExp','dailyDel','dailyEdit','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
 function applyRoleGuards(){
   MGR_ONLY.forEach(n=>{ if(!ACT[n]||ACT[n].__guard) return; const f=ACT[n]; const g=function(d){ if(!(isMgr() || (!SETUP_ONLY.includes(n) && canEditTab()))){ toast('Only the manager can do this'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
   ['addExp'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ if(!canEditTab()&&d.t&&d.t!=='expense'){ toast('Only the manager can record owner drawings or contributions'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
