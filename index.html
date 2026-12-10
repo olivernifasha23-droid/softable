@@ -133,7 +133,19 @@ td input,td select{width:100%;padding:5px 7px}
   body.print-a4 .receipt{max-width:165mm;width:100%;font-size:12.5pt;line-height:1.55;padding:0}
   body.print-a4 .receipt hr{border-top:1px solid #000}
   body.print-a4 .receipt .big-title{display:block}
-  body.print-roll .receipt{max-width:72mm;width:72mm;font-size:9.5pt;padding:0}
+  /* 80 mm thermal roll (E-POS TEP-220 and other ESC/POS printers): 72 mm printable width, no page margins, pure black, room for the cutter */
+  html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-roll{margin:0;padding:0 !important;width:80mm}
+  body.print-roll #modalRoot,body.print-roll #modalRoot .ov,body.print-roll .modal{width:80mm !important;max-width:80mm !important;margin:0 !important;padding:0 !important;overflow:visible !important}
+  body.print-roll .receipt{max-width:72mm;width:72mm;font-size:8.8pt;line-height:1.28;padding:2mm 0 14mm;margin:0 auto;color:#000;font-weight:400;overflow-wrap:break-word}
+  body.print-roll .receipt [style*="color:#5"],body.print-roll .receipt [style*="color:#6"],body.print-roll .receipt [style*="color:#7"],body.print-roll .receipt [style*="color:#8"],body.print-roll .receipt [style*="color:#9"],body.print-roll .receipt [style*="color: #"],body.print-roll .receipt .muted{color:#000 !important}
+  body.print-roll .receipt [style*="opacity"]{opacity:1 !important}
+  body.print-roll .receipt .r>:first-child{flex:1 1 auto;min-width:0}
+  body.print-roll .receipt .r>:last-child{flex:0 0 auto;max-width:72%;text-align:right}
+  body.print-roll .receipt img{filter:grayscale(1) contrast(1.35);max-width:100%}
+  body.print-roll .receipt hr{border-top:1px dashed #000}
+  body.print-roll.training .receipt::after{color:rgba(0,0,0,.4);font-size:22px;letter-spacing:.04em}
+  body.print-roll .receipt table{width:100%;font-size:inherit}
 }
 .receipt{position:relative}
 body.training{padding-top:34px}
@@ -604,17 +616,36 @@ function receiptHtml(o){
     '<div class="r" style="font-size:1.35em"><b>TOTAL:</b><b>rwf '+fmt2(t.total)+'</b></div>'+
     (S.settings.vatIncl&&Number(st.vatPct)>0?'<div class="r" style="font-size:.9em"><span>incl. VAT '+st.vatPct+'%</span><span>'+fmt2(t.vat)+'</span></div>':'')+
     (o.payments.some(p=>!p.payer)?'<hr>'+o.payments.filter(p=>!p.payer).map(p=>'<div class="r"><span>'+esc(pmLab(p))+'</span><span>'+fmt2(p.amount)+'</span></div>'+(p.method==='debt'&&debtors.length?'<div class="r"><b>Credit taken by: '+esc(debtors.join(', '))+'</b><span></span></div>':'')+(p.fx?'<div class="r" style="font-size:.9em"><span>Paid '+esc(p.fx.cur)+' '+fmtFx(p.fx.amt)+' @ '+fmtFx(p.fx.rate)+'</span><span>= RWF '+fmt(p.fx.rwf)+'</span></div>':'')+(p.change?'<div class="r"><span>Change</span><span>'+fmt2(p.change)+'</span></div>':'')).join(''):'')+paidByHtml(o)+
+    (o.status==='open'?'<div class="c" style="margin:8px 0 0;font-size:1.1em"><b>— PAYMENT PENDING —</b></div>'+(t.paid?'<div class="r"><span>Already paid</span><span>'+fmt2(t.paid)+'</span></div><div class="r"><b>STILL TO PAY</b><b>'+fmt2(t.due)+'</b></div>':''):'')+
     '<div class="c" style="font-size:1.25em;margin:10px 0 2px"><b>&gt;&gt; Ticket #: '+ticketNoOf(o)+' &lt;&lt;</b></div>'+
     rcptStamp({by:(w?w.name:''),created:o.createdAt,settled:o.paidAt})+'<hr><div class="c">'+esc(st.footer||'THANK YOU!')+'</div>'+momoBlock()+'</div>';
 }
+/* bill handed to the guests BEFORE they pay: prints the receipt of the open order, marked "PAYMENT PENDING"; the order is flagged "bill requested" so the floor sees it; the waiter settles it after the guests have paid */
+function printBill(){ const o=order(curOrder); if(!o||!liveLines(o).length){ toast('Nothing to print yet'); return; } if(!o.billRequested){ o.billRequested=true; } o.billPrintedAt=Date.now(); save(); receiptModal(o.id); setTimeout(()=>{ try{ printNow(); }catch(e){} },250); }
 /* ---- printing: A4 page or 80 mm roll ---- */
-function printSizeSel(){ const v=S.settings.printSize||'a4'; return '<select id="pSize" title="Paper" style="margin-right:auto"><option value="a4" '+(v==='a4'?'selected':'')+'>A4 paper</option><option value="roll" '+(v==='roll'?'selected':'')+'>80 mm receipt roll</option></select>'; }
+function printSizeSel(){ const v=S.settings.printSize||'roll'; return '<select id="pSize" title="Paper" style="margin-right:auto"><option value="roll" '+(v==='roll'?'selected':'')+'>80 mm receipt printer (E-POS TEP-220)</option><option value="a4" '+(v==='a4'?'selected':'')+'>A4 paper</option></select>'; }
+/* length of the receipt on the 80 mm roll, measured with the same width / font / padding the print layout uses, so one receipt = one slip of exactly that length (the printer feeds and cuts right after it) */
+function rollHeightMm(){
+  try{
+    const src=document.querySelector('#modalRoot .receipt'); if(!src) return 297;
+    const c=src.cloneNode(true); c.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden;box-sizing:content-box;border:0;margin:0;max-width:72mm;width:72mm;font-size:8.8pt;line-height:1.28;padding:2mm 0 14mm;overflow-wrap:break-word';
+    document.body.appendChild(c); const px=c.getBoundingClientRect().height; c.remove();
+    return Math.max(60,Math.min(2000,Math.ceil(px*25.4/96)+3));
+  }catch(e){ return 297; }
+}
 function printNow(){
-  const v=S.settings.printSize||'a4';
+  const v=S.settings.printSize||'roll';
   document.body.classList.remove('print-a4','print-roll'); document.body.classList.add(v==='roll'?'print-roll':'print-a4');
   let st=document.getElementById('pgStyle'); if(!st){ st=document.createElement('style'); st.id='pgStyle'; document.head.appendChild(st); }
-  st.textContent = v==='roll' ? '@page{size:80mm auto;margin:3mm}' : '@page{size:A4 portrait;margin:16mm}';
+  st.textContent = v==='roll' ? '@page{size:80mm '+rollHeightMm()+'mm;margin:0}' : '@page{size:A4 portrait;margin:16mm}';
   window.print();
+}
+function testPrintModal(){
+  const st=S.settings, ruler='123456789012345678901234567890123456789012';
+  modal('<div class="no-print"><h2>Test print — 80 mm receipt printer</h2></div><div class="receipt">'+bizHeader()+'<hr><div class="c"><b>PRINTER TEST</b></div><div class="c">'+ruler+'</div><div class="c">|'+'&nbsp;'.repeat(40)+'|</div><hr>'+
+    '<div class="r"><span>2 × Heineken</span><span>7,000</span></div><div class="r"><span>1 × Grilled Chicken (half)</span><span>9,000</span></div><div class="r"><b>TOTAL</b><b>16,000</b></div><hr>'+
+    '<div style="background:#000;color:#fff;padding:2px 4px;-webkit-print-color-adjust:exact;print-color-adjust:exact"><b>BLACK BAR — must print solid black</b></div><hr><div class="c">'+esc(st.footer||'THANK YOU!')+'</div>'+momoBlock()+'<div class="c" style="margin-top:6px">— end of test —</div></div>'+
+    '<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>');
 }
 function receiptModal(oid){ const o=order(oid); if(!o) return; modal('<div class="no-print"><h2>Receipt</h2></div>'+receiptHtml(o)+'<div class="acts no-print">'+printSizeSel()+o.payments.filter(p=>p.loanId).map(p=>'<button data-act="loanReceipt" data-id="'+p.loanId+'">Debt receipt</button>').join('')+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>'); }
 
@@ -744,7 +775,7 @@ function viewOrder(){
     '<div>'+lines+'</div>'+
     '<div class="tot"><span>Subtotal</span><span>'+fmt(t.sub)+'</span>'+(t.disc?'<span>Discount</span><span>−'+fmt(t.disc)+'</span>':'')+(S.settings.vatIncl?'':'<span>VAT '+S.settings.vatPct+'%</span><span>'+fmt(t.vat)+'</span>')+'<span class="big">Total</span><span class="big">'+fmt(t.total)+' RWF</span>'+(S.settings.vatIncl?'<span class="muted">incl. VAT '+S.settings.vatPct+'%</span><span class="muted">'+fmt(t.vat)+'</span>':'')+(t.paid?'<span>Paid</span><span>'+fmt(t.paid)+'</span><span><b>Still to pay</b></span><span><b>'+fmt(t.due)+'</b></span>':'')+'</div>'+
     '<div class="row" style="margin-top:14px"><button class="primary" data-act="send" '+(fresh.length?'':'disabled')+' style="flex:1">Send '+(fresh.length?'to '+stationsNew.join(' & ')+' ('+fresh.length+')':'(nothing new)')+'</button></div>'+
-    '<div class="row" style="margin-top:8px"><button data-act="discountModal">Discount</button><button data-act="splitModal" '+(liveLines(o).length&&!o.payments.length&&o.status==='open'?'':'disabled')+'>✂ Split bill</button><button class="primary" data-act="payModal" style="flex:1" '+(liveLines(o).length?'':'disabled')+'>Pay '+fmt(t.due)+'</button></div>'+
+    '<div class="row" style="margin-top:8px"><button data-act="discountModal">Discount</button><button data-act="splitModal" '+(liveLines(o).length&&!o.payments.length&&o.status==='open'?'':'disabled')+'>✂ Split bill</button><button data-act="printBill" '+(liveLines(o).length?'':'disabled')+'>🖨 Print bill</button><button class="primary" data-act="payModal" style="flex:1" '+(liveLines(o).length?'':'disabled')+'>Pay '+fmt(t.due)+'</button></div>'+
     '<div class="row" style="margin-top:8px"><button class="ghost danger sm" data-act="cancelOrder">Cancel whole order</button></div></div>';
   return '<div class="order">'+left+right+'</div>';
 }
@@ -1038,6 +1069,7 @@ function viewSetup(){
     h+='<div class="panel"><p class="muted" style="margin-top:0">These details are printed at the top of every receipt, bill, debt and loan receipt.</p><div class="row">'+f('name','Business name (real name)','str','300px')+f('tin','TIN number','str','180px')+f('phone','Phone')+'</div><div class="row" style="margin-top:12px">'+f('address','Address','str','380px')+f('email','Email','str','260px')+'</div><div class="row" style="margin-top:12px">'+f('vatPct','VAT %','num','90px')+f('tourismPct','Tourism levy % on room nights','num','110px')+
       '<div><label>Menu prices</label><select '+bind('setting','s','vatIncl','bool')+'><option value="1" '+(st.vatIncl?'selected':'')+'>Include VAT</option><option value="0" '+(!st.vatIncl?'selected':'')+'>VAT added on top</option></select></div>'+'<div><label>Manager PIN (cancel / discount / setup)</label><div class="row" style="gap:8px;align-items:center"><span style="min-width:70px">'+(st.managerPin?'<b>●●●●</b> set':'<span class="muted">not set</span>')+'</span><button data-act="pinModal">'+(st.managerPin?'Change PIN':'Set a PIN')+'</button></div></div></div>'+
       '<div class="row" style="margin-top:12px">'+f('footer','Receipt footer','str','420px')+'</div><div class="row" style="margin-top:12px">'+f('momoCode','MoMo pay code (printed on every receipt)','str','300px')+f('momoName','MoMo name (printed under the code)','str','260px')+'</div><p class="muted" style="margin:6px 0 0;font-size:12.5px">Type only the number, e.g. <b>756653</b>, and receipts print <b>'+esc(momoShown()||'*182*8*1*756653#')+'</b>. Change it here when the company changes its code — it updates <b>every</b> receipt at once: new ones, old ones you print again, and the guest bill. You can also type the whole text (e.g. *182*8*1*123456#) and it prints exactly as typed.</p></div>'+
+      '<div class="panel"><h3 style="margin-top:0">Receipt printer</h3><div class="row" style="align-items:flex-end"><div><label>Print receipts on</label>'+printSizeSel().replace(' style="margin-right:auto"','')+'</div><div><button class="primary" data-act="testPrint">🖨 Test print</button></div></div><p class="muted" style="margin:8px 0 0;font-size:12.5px"><b>E-POS TEP-220</b> (80 mm thermal, ESC/POS, USB / Serial / Ethernet) and any other 80 mm thermal receipt printer: every receipt, guest bill and voucher prints at 80 mm width (72 mm of text) with no margins and extra space at the bottom for the cutter. Do this once on the computer: (1) install the printer in Windows with the E-POS / generic 80 mm driver; (2) in the print window choose that printer, paper size <b>80 mm × receipt (roll)</b>, margins <b>None</b>, scale <b>100%</b>, and untick Headers and footers; (3) press <b>Test print</b> — the ruler line must reach both edges and the last line must not be cut. To print without the print window, start Chrome with the option <b>--kiosk-printing</b> and set the TEP-220 as the default printer. Reports (ledger, category sales…) still print on A4.</p></div>'+
       '<div class="panel" style="margin-top:12px"><h3 style="margin-top:0">Dashboard banner photos</h3><p class="muted">Up to 3 photos shown at the top of the Dashboard (the first is the large one). Choose them together.</p><div class="row" style="align-items:center">'+dashPics().map(x=>'<img src="'+x+'" style="height:64px;border-radius:8px" alt="">').join('')+'<input type="file" id="bannerFiles" accept="image/*" multiple style="max-width:240px">'+(st.banner?'<button data-act="bannerReset">Use the default photos</button>':'')+'</div></div>';
   } else {
     h+='<div class="panel"><h3 style="margin-top:0">Install HaviGo</h3><p>Put HaviGo on this phone, tablet or computer like an app (own icon, full screen, works without internet once opened).</p><div class="row"><button class="primary" data-act="installApp">⬇ Install HaviGo</button><button data-act="downloadApp">Download the app file (.html)</button></div><p class="muted" id="installHint">On an iPhone: open this page in Safari → Share → Add to Home Screen.</p><h3>Updates</h3><p>HaviGo checks by itself, each time it is opened, whether a new version has been put online. Version on this device: <b>'+esc(BUILD_NOW)+'</b></p><div class="row"><button data-act="checkUpdate">↻ Check for updates</button></div><h3>Your data</h3><p>All data is stored in this browser on this device. Download a backup regularly.</p><div class="row"><button class="primary" data-act="exportJson">⬇ Download backup</button><div><label>Restore from backup</label><input type="file" id="importFile" accept=".json"></div></div>'+
@@ -1054,7 +1086,7 @@ const ACT={
   catTab:d=>{ catTab=d.id; render(); }, addItem:d=>addItem(d.id), lineQty:d=>lineQty(d.id,Number(d.d)), lineNote:d=>lineNote(d.id), lineVoid:d=>lineVoid(d.id),
   serveLine:d=>{ const o=order(curOrder); const l=o.lines.find(x=>x.id===d.id); l.status='served'; l.servedAt=Date.now(); save(); render(); },
   serveAll:()=>serveReady(curOrder), send:()=>sendOrder(), back:backToFloor, moveModal, doMove:d=>doMove(d.id), toggleBill, discountModal, discApply, discClear, payModal,
-  payMethod:d=>{ payMethod=d.m; payModal(); }, paySplit, payAdd, dvOpen, dvRedo, dvPay, cancelOrder:cancelWholeOrder, closeModal, printIt:()=>printNow(),
+  payMethod:d=>{ payMethod=d.m; payModal(); }, paySplit, payAdd, dvOpen, dvRedo, dvPay, cancelOrder:cancelWholeOrder, closeModal, printIt:()=>printNow(), printBill, testPrint:()=>testPrintModal(),
   kst:d=>{ kStation=d.s; render(); }, tk:d=>ticketSet(d.o,Number(d.t),d.s),
   glOpen, glRange:d=>glRange(d.k), glBox:d=>glBoxModal(d.k), glShowType:d=>{ glType=d.k; closeModal(); render(); window.scrollTo(0,0); }, glCsv, glPrint, glDoPrint, repToday:()=>{ repFrom=repTo=dkey(Date.now()); render(); }, repMonth:()=>{ const n=new Date(); repFrom=dkey(new Date(n.getFullYear(),n.getMonth(),1)); repTo=dkey(Date.now()); render(); }, repCsv,
   receipt:d=>receiptModal(d.id), reopenOrder:d=>reopenOrder(d.id), removeOrder:d=>removeOrder(d.id),
