@@ -710,6 +710,7 @@ function renderTop(){
     '<span id="clock">'+tm(Date.now())+'</span><span id="acctChip">'+chipHtml()+'</span>';
 }
 function render(){
+  try{ if(!(view==='kitchen'&&kTab==='daily')&&!dtFresh){ dtFresh=true; dtDraft=null; dtSaved=null; } }catch(e){}   // left the daily-takings screen: any edit is closed, the form comes back blank
   renderTop();
   const app=document.getElementById('app');
   app.innerHTML = ({dash:viewDash,truck:viewTruck,expenses:viewExpenses,owner:viewOwner,debts:viewDebts,front:viewFront,stay:viewStay,floor:viewFloor,order:viewOrder,kitchen:viewKitchen,reports:viewReports,ledger:viewLedger,setup:viewSetup}[view]||viewFront)();
@@ -2676,7 +2677,7 @@ Object.assign(ACT,{
 
 /* ================= Kitchen, Bar & Rooms: the manager types the daily takings ================= */
 const daily = ()=> S.daily || (S.daily=[]);
-let dtSeenDay=today(), kTab='daily', dailyDate=today(), dtDraft=null, dtSaved=null, dtLock=false, dtFresh=false;   // dtFresh: after a save the form comes back blank, ready for the next entry
+let dtSeenDay=today(), kTab='daily', dailyDate=today(), dtDraft=null, dtSaved=null, dtLock=false, dtFresh=true;   // dtFresh: the form is ALWAYS blank, ready for a new entry — a saved day is never shown in it (so nobody types over someone else's entry); it only fills when the manager presses ✎ Edit on that day in the list
 const dtByName = ()=>{ const u=curUser(); return u?u.name:(gv('dtBy')||'').trim(); };
 const dtWhen = ts=> new Date(ts).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 const dtBadge = x=> x.by?'<br><span class="muted" style="font-size:12px">Saved by <b>'+esc(x.by)+'</b>'+(x.at?' · '+dtWhen(x.at):'')+'</span>'+(x.editedBy?'<br><span class="muted" style="font-size:12px">✎ changed by '+esc(x.editedBy)+(x.editedAt?' · '+dtWhen(x.editedAt):'')+'</span>':''):'<br><span class="muted" style="font-size:12px">Saved by —</span>';
@@ -2716,7 +2717,7 @@ function dailyFormHtml(){
 }
 const dailyFormHtml0=dailyFormHtml;
 dailyFormHtml=function(){
-  if(dtSeenDay!==today()){ dtSeenDay=today(); dailyDate=today(); dtDraft=null; dtSaved=null; dtFresh=false; }   // a screen left open overnight comes back on TODAY, not on yesterday
+  if(dtSeenDay!==today()){ dtSeenDay=today(); dailyDate=today(); dtDraft=null; dtSaved=null; dtFresh=true; }   // a screen left open overnight comes back on TODAY, not on yesterday
   const h=dailyFormHtml0(); if(!dtLock) return h;
   const s=dtOf(dailyDate), i=h.indexOf('<h3>Entries already recorded</h3>');   // a closed day: no figures, just the notice
   return '<div class="panel" style="max-width:760px"><h3 style="margin-top:0">Daily takings — type what was taken in the day</h3><div class="row"><div><label>Date</label><input id="dtDate" type="date" value="'+dailyDate+'" max="'+addDays(today(),1)+'"></div></div>'+
@@ -2771,8 +2772,8 @@ function drillDailySection(field){
   return '<div class="row" style="margin-bottom:12px"><div class="tabs" style="margin:0"><button data-act="kTab" data-id="daily" class="'+(kTab==='daily'?'on':'')+'">Daily takings</button><button data-act="kTab" data-id="live" class="'+(kTab==='live'?'on':'')+'">Live orders (kitchen &amp; bar)</button></div></div>'+(kTab==='daily'?dailyFormHtml():vk());
 }; }
 Object.assign(ACT,{
-  kTab:d=>{ kTab=d.id; render(); }, dtToday:()=>{ dailyDate=today(); dtSeenDay=today(); dtDraft=null; dtSaved=null; dtFresh=false; render(); window.scrollTo(0,0); }, dailySave:()=>dailySaveGo(), dailyDel:d=>delDailyGo(d.id),
-  dailyClear:()=>{ dtFresh=false; dtDraft=null; dtSaved=null; render(); document.querySelectorAll('.dtin').forEach(i=>{ i.value=''; }); const n=document.getElementById('dtNote'); if(n) n.value=''; document.querySelectorAll('#dtRows .dtl').forEach(r=>r.remove()); dtRefresh(); },
+  kTab:d=>{ kTab=d.id; render(); }, dtToday:()=>{ dailyDate=today(); dtSeenDay=today(); dtDraft=null; dtSaved=null; dtFresh=true; render(); window.scrollTo(0,0); }, dailySave:()=>dailySaveGo(), dailyDel:d=>delDailyGo(d.id),
+  dailyClear:()=>{ dtDraft=null; dtSaved=null; render(); document.querySelectorAll('.dtin').forEach(i=>{ i.value=''; }); const n=document.getElementById('dtNote'); if(n) n.value=''; document.querySelectorAll('#dtRows .dtl').forEach(r=>r.remove()); dtRefresh(); },
   dailyToReports:d=>{ repFrom=repTo=d.date; view='reports'; render(); window.scrollTo(0,0); },
   dtRowAdd:()=>{ dtTake(); dtDraft.loans.push({id:uid(),name:'',amount:0,loanId:''}); render(); const n=[...document.querySelectorAll('#dtRows .dtl-n')].pop(); if(n) n.focus(); },
   dtRowDel:d=>{ dtTake(); dtDraft.loans=dtDraft.loans.filter(r=>r.id!==d.rid); render(); },
@@ -2780,7 +2781,7 @@ Object.assign(ACT,{
   drillEditDaily:d=>{ const x=daily().find(e=>e.id===d.id); if(!x) return; dtFresh=false; closeModal(); dailyDate=x.date; dtDraft=null; dtSaved=null; kTab='daily'; view='kitchen'; render(); window.scrollTo(0,0); }
 });
 document.addEventListener('input',e=>{ const t=e.target; if(t.classList&&t.classList.contains('dtin')||t.id==='dtNote'||t.id==='dtBy'){ dtTake(); dtRefresh(); } });
-document.addEventListener('change',e=>{ if(e.target.id==='dtDate'){ if(document.getElementById('dtBar')&&dtDraft) dtTake(); const keep=dtDraft; dtFresh=false; dailyDate=e.target.value||today(); dtDraft=keep; dtSaved=null; render(); } });
+document.addEventListener('change',e=>{ if(e.target.id==='dtDate'){ if(document.getElementById('dtBar')&&dtDraft) dtTake(); const keep=dtDraft; dtFresh=true; dailyDate=e.target.value||today(); dtDraft=keep; dtSaved=null; render(); } });
 
 document.addEventListener('change',e=>{ if(e.target.id!=='rptLogo') return; if(!canEditTab()){ toast('Only the manager can change the logo'); return; } const f=e.target.files[0]; if(!f) return; const fr=new FileReader(); fr.onload=()=>{ const im=new Image(); im.onload=()=>{ const k=Math.min(1,320/Math.max(im.width,im.height)), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); logoNoRing(c.toDataURL('image/png'),out=>{ S.settings.logo=out; S.settings.logoFix2=true; save(); (logoBack||reportModal)(); }); }; im.src=fr.result; }; fr.readAsDataURL(f); });
 Object.assign(ACT,{ rptLogoDel:()=>{ S.settings.logo=''; save(); (logoBack||reportModal)(); } });
