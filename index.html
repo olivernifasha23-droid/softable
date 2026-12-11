@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-11.67">
+<meta name="sb-build" content="havigo-2026-12-11.68">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -3935,6 +3935,7 @@ const itemUnit = it=> String(it.unit||'').trim()||itemUnitGuess(it);
 function itemCode(it){ if(String(it.code||'').trim()) return String(it.code).trim();
   const pre=x=>{ const c=cat(x.catId); return ((((c&&c.name)||x.name||'IT').replace(/[^A-Za-z]/g,'').toUpperCase()).slice(0,2)||'IT'); };
   const p=pre(it), sib=S.items.filter(i=>!String(i.code||'').trim()&&pre(i)===p); const k=sib.findIndex(i=>i.id===it.id)+1; return p+String(k>0?k:sib.length+1).padStart(3,'0'); }
+const payLabel = m=> !m?'—':m==='debt'?'On credit':m==='cash'?'Cash':(PM[m]||m);
 function nextGrn(){ S.counters=S.counters||{}; const n=(Number(S.counters.grn)||0)+1; return 'GRN'+String(n).padStart(3,'0'); }
 
 /* stock in now asks for the supplier, the receipt / GRN number and the unit cost */
@@ -3968,7 +3969,7 @@ function skData(){ const R=skRows();
   R.rows.forEach(r=>{ r.use=0; r.dmg=0; });
   const byId={}; R.rows.forEach(r=>byId[r.i.id]=r);
   R.moves.forEach(m=>{ const k=outKind(m), r=byId[m.i]; if(k&&r) r[k]+=-m.q; });
-  const rec=R.moves.filter(m=>m.k==='in').slice().sort((a,b)=>a.at-b.at).map(m=>{ const it=item(m.i); return {d:m.d,grn:m.grn||m.ref||'',sup:m.sup||(m.note&&!m.cost?m.note:''),it:it?it.name:'(deleted item)',unit:it?itemUnit(it):'',q:m.q,cost:Number(m.cost)||0,by:m.by||''}; });
+  const rec=R.moves.filter(m=>m.k==='in').slice().sort((a,b)=>a.at-b.at).map(m=>{ const it=item(m.i); return {d:m.d,grn:m.grn||m.ref||'',sup:m.sup||(m.note&&!m.cost?m.note:''),it:it?it.name:'(deleted item)',unit:it?itemUnit(it):'',q:m.q,cost:Number(m.cost)||0,by:m.by||'',pay:m.pay||''}; });
   R.rec=rec; return R; }
 function stockMgmtDocHtml(){
   const st=S.settings, R=skData(), tot=k=>R.rows.reduce((a,r)=>a+r[k],0);
@@ -3981,9 +3982,9 @@ function stockMgmtDocHtml(){
   const n0=v=>fmt(v||0);
   // 1. receiving register
   const recQ=R.rec.reduce((a,x)=>a+x.q,0), recV=R.rec.reduce((a,x)=>a+x.q*x.cost,0);
-  const reg='<table class="smt reg"><thead><tr><th>Date</th><th>Receipt No.</th><th>Supplier</th><th>Item</th><th class="num">Quantity Received</th><th class="num">Unit Cost<small>(RWF)</small></th><th class="num">Total Cost<small>(RWF)</small></th><th>Received By</th></tr></thead><tbody>'+
-    (R.rec.length?R.rec.map(x=>'<tr><td>'+esc(x.d.slice(8,10)+'/'+x.d.slice(5,7)+'/'+x.d.slice(0,4))+'</td><td class="c">'+esc(x.grn||'—')+'</td><td>'+esc(x.sup||'—')+'</td><td>'+esc(x.it)+'</td><td class="num">'+fmt(x.q)+'</td><td class="num">'+(x.cost?fmt(x.cost):'—')+'</td><td class="num">'+(x.cost?fmt(x.q*x.cost):'—')+'</td><td>'+esc(x.by||'—')+'</td></tr>').join(''):'<tr><td colspan="8" class="c muted">No stock was received in this period.</td></tr>')+
-    '<tr class="smtot"><td colspan="4" class="c">Total Stock Received</td><td class="num">'+fmt(recQ)+'</td><td></td><td class="num">'+(recV?fmt(recV):'—')+'</td><td></td></tr></tbody></table>';
+  const reg='<table class="smt reg"><thead><tr><th>Date</th><th>Receipt No.</th><th>Supplier</th><th>Paid by</th><th>Item</th><th class="num">Quantity Received</th><th class="num">Unit Cost<small>(RWF)</small></th><th class="num">Total Cost<small>(RWF)</small></th><th>Received By</th></tr></thead><tbody>'+
+    (R.rec.length?R.rec.map(x=>'<tr><td>'+esc(x.d.slice(8,10)+'/'+x.d.slice(5,7)+'/'+x.d.slice(0,4))+'</td><td class="c">'+esc(x.grn||'—')+'</td><td>'+esc(x.sup||'—')+'</td><td'+(x.pay==='debt'?' style="color:#c0392b;font-weight:700"':'')+'>'+esc(payLabel(x.pay))+'</td><td>'+esc(x.it)+'</td><td class="num">'+fmt(x.q)+'</td><td class="num">'+(x.cost?fmt(x.cost):'—')+'</td><td class="num">'+(x.cost?fmt(x.q*x.cost):'—')+'</td><td>'+esc(x.by||'—')+'</td></tr>').join(''):'<tr><td colspan="9" class="c muted">No stock was received in this period.</td></tr>')+
+    '<tr class="smtot"><td colspan="5" class="c">Total Stock Received</td><td class="num">'+fmt(recQ)+'</td><td></td><td class="num">'+(recV?fmt(recV):'—')+'</td><td></td></tr></tbody></table>';
   // 2. movement statement
   const hasAdj=R.rows.some(r=>r.adj);
   const mov='<table class="smt mov"><thead><tr><th class="hn">Item Code</th><th class="hn">Item Description</th><th class="hn">Unit</th><th class="h-op">Opening<br>Stock<small>(Qty)</small></th><th class="h-in">Stock Received<br>(Purchases)<small>(Qty)</small></th><th class="h-so">Stock Sold<br>(Sales)<small>(Qty)</small></th><th class="h-us">Internal Use<small>(Qty)</small></th><th class="h-dm">Damaged /<br>Expired<small>(Qty)</small></th>'+(hasAdj?'<th class="h-aj">Corrections<small>(Qty)</small></th>':'')+'<th class="h-cl">Closing<br>Stock<small>(Qty)</small></th></tr></thead><tbody>'+
@@ -4013,11 +4014,11 @@ ACT.stockDoPrint=()=>{ document.body.classList.remove('print-roll'); document.bo
 /* the Dashboard stock tab also shows the receiving register */
 { const _dsh=dashStockHtml; dashStockHtml=function(){ let h=_dsh(); if(!S.items.some(i=>i.track)) return h;
   const R=skData(), recV=R.rec.reduce((a,x)=>a+x.q*x.cost,0);
-  const reg='<div class="dp sktbl" style="margin-bottom:14px"><div class="dph">'+ic('truck')+'<b>Stock Receiving Register (stock coming in)</b><span class="dtagp">'+R.rec.length+' receipt'+(R.rec.length===1?'':'s')+(recV?' · RWF '+fmt(recV):'')+'</span></div><div class="dpb"><div style="overflow-x:auto"><table class="gl"><thead><tr><th>Date</th><th>Receipt No.</th><th>Supplier</th><th>Item</th><th class="num">Qty received</th><th class="num">Unit cost</th><th class="num">Total cost</th><th>Received by</th></tr></thead><tbody>'+
-    (R.rec.length?R.rec.slice().reverse().map(x=>'<tr><td>'+esc(fd(x.d))+'</td><td>'+esc(x.grn||'—')+'</td><td>'+esc(x.sup||'—')+'</td><td><b>'+esc(x.it)+'</b></td><td class="num" style="color:'+SKC.in+'"><b>+'+fmt(x.q)+'</b></td><td class="num">'+(x.cost?fmt(x.cost):'—')+'</td><td class="num">'+(x.cost?fmt(x.q*x.cost):'—')+'</td><td>'+esc(x.by||'—')+'</td></tr>').join(''):'<tr><td colspan="8" class="muted">No stock received in these dates. Use “+ In” in Setup → Menu &amp; stock when a delivery arrives.</td></tr>')+'</tbody></table></div></div></div>';
+  const reg='<div class="dp sktbl" style="margin-bottom:14px"><div class="dph">'+ic('truck')+'<b>Stock Receiving Register (stock coming in)</b><span class="dtagp">'+R.rec.length+' receipt'+(R.rec.length===1?'':'s')+(recV?' · RWF '+fmt(recV):'')+'</span></div><div class="dpb"><div style="overflow-x:auto"><table class="gl"><thead><tr><th>Date</th><th>Receipt No.</th><th>Supplier</th><th>Paid by</th><th>Item</th><th class="num">Qty received</th><th class="num">Unit cost</th><th class="num">Total cost</th><th>Received by</th></tr></thead><tbody>'+
+    (R.rec.length?R.rec.slice().reverse().map(x=>'<tr><td>'+esc(fd(x.d))+'</td><td>'+esc(x.grn||'—')+'</td><td>'+esc(x.sup||'—')+'</td><td'+(x.pay==='debt'?' style="color:#c0392b;font-weight:700"':'')+'>'+esc(payLabel(x.pay))+'</td><td><b>'+esc(x.it)+'</b></td><td class="num" style="color:'+SKC.in+'"><b>+'+fmt(x.q)+'</b></td><td class="num">'+(x.cost?fmt(x.cost):'—')+'</td><td class="num">'+(x.cost?fmt(x.q*x.cost):'—')+'</td><td>'+esc(x.by||'—')+'</td></tr>').join(''):'<tr><td colspan="9" class="muted">No stock received in these dates. Use “+ In” in Setup → Menu &amp; stock when a delivery arrives.</td></tr>')+'</tbody></table></div></div></div>';
   const k=h.indexOf('<div class="dp sktbl">'); return k>-1?h.slice(0,k)+reg+h.slice(k):h+reg; }; }
 { const _csv=stockCsv; stockCsv=function(){ const R=skData(), q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-  const a=[['STOCK RECEIVING REGISTER '+stFrom+' to '+stTo],['Date','Receipt No.','Supplier','Item','Quantity received','Unit cost (RWF)','Total cost (RWF)','Received by']].concat(R.rec.map(x=>[x.d,x.grn,x.sup,x.it,x.q,x.cost,x.q*x.cost,x.by]))
+  const a=[['STOCK RECEIVING REGISTER '+stFrom+' to '+stTo],['Date','Receipt No.','Supplier','Paid by','Item','Quantity received','Unit cost (RWF)','Total cost (RWF)','Received by']].concat(R.rec.map(x=>[x.d,x.grn,x.sup,payLabel(x.pay),x.it,x.q,x.cost,x.q*x.cost,x.by]))
     .concat([[],['STOCK MOVEMENT STATEMENT'],['Item code','Item description','Unit','Opening','Received','Sold','Internal use','Damaged / expired','Corrections','Closing']]).concat(R.rows.map(r=>[itemCode(r.i),r.i.name,itemUnit(r.i),r.open,r.rec,r.sold,r.use,r.dmg,r.adj,r.close]));
   download('stock_report_'+stFrom+'_'+stTo+'.csv',a.map(r=>r.map(q).join(',')).join('\n'),'text/csv'); }; ACT.stockCsv=()=>stockCsv(); }
 (function(){ const st=document.createElement('style'); st.textContent=
@@ -4075,6 +4076,7 @@ function recvModal(firstId){
   const sups=[...new Set(stockLogArr().map(m=>m.sup).filter(Boolean).concat(S.items.map(i=>i.supplier).filter(Boolean)))];
   modal('<h2 style="margin-top:0">+ Add stock (receiving)</h2><p class="muted" style="margin:0 0 10px">Record a whole delivery at once: add one line per item, then <b>Save all</b>. Every line goes into the Stock Receiving Register under the same receipt number.</p>'+
     '<div class="row"><div><label>Receipt / GRN No.</label><input id="rvGrn" value="'+esc(nextGrn())+'" style="width:130px"></div><div style="flex:1;min-width:200px"><label>Supplier</label><input id="rvSup" list="rvSupList" style="width:100%"><datalist id="rvSupList">'+sups.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div><div style="flex:1;min-width:180px"><label>Note (optional)</label><input id="rvNote" style="width:100%"></div></div>'+
+    '<div class="row" style="margin-top:8px"><div style="min-width:240px"><label>How was it paid? <span style="color:var(--red)">*</span></label><select id="rvPay" style="width:100%"><option value="">— choose —</option>'+['cash','momo','bank','cheque'].concat(pmCustomIds()).map(m=>'<option value="'+m+'">'+esc(m==='cash'?'Cash':PM[m])+'</option>').join('')+'<option value="debt">On credit — not paid yet (we owe the supplier)</option></select></div><div style="flex:1;min-width:240px;align-self:flex-end"><label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:13px;margin-bottom:8px"><input type="checkbox" id="rvExp" checked style="width:auto"> Also record this purchase in <b>Expenses</b> (Bar / Kitchen)</label></div></div>'+
     '<div class="row" style="margin-top:8px"><div style="flex:1;min-width:240px"><label>Received by — your full name <span style="color:var(--red)">*</span></label><input id="rvBy" placeholder="Type your name (required)" autocomplete="off" style="width:100%"></div></div>'+
     '<datalist id="rvList">'+S.items.map(i=>'<option value="'+esc(recvItemLabel(i))+'">').join('')+'</datalist>'+
     '<div style="overflow-x:auto;margin-top:10px"><table class="rvt"><thead><tr><th>Item</th><th style="width:110px">Quantity</th><th style="width:130px">Unit cost (RWF)</th><th style="width:120px" class="num">Total (RWF)</th><th style="width:40px"></th></tr></thead><tbody id="rvBody">'+recvRowHtml(firstId?item(firstId):null)+'</tbody>'+
@@ -4100,10 +4102,21 @@ function recvSave(){
   if(bad){ toast(bad); return; } if(!lines.length){ toast('Add at least one item'); return; }
   const byEl=document.getElementById('rvBy'), by=((byEl||{}).value||'').trim().replace(/\s+/g,' ');
   if(by.length<3){ toast('Type the name of the person receiving this stock — it cannot be saved without a name'); if(byEl){ byEl.style.borderColor='var(--red)'; byEl.focus(); } return; }
-  lines.forEach(L=>{ const real=stockMove(L.it,+L.q,'in',grn,note); if(real){ const m=stockLogArr()[stockLogArr().length-1]; if(m&&m.i===L.it.id){ m.cost=L.c; m.sup=sup; m.grn=grn; m.by=by; if(typeof myName==='function'&&myName()&&myName()!==by) m.acct=myName(); } } if(L.c) L.it.cost=L.c; if(sup) L.it.supplier=sup; L.it.track=true; });
+  const payEl=document.getElementById('rvPay'), pay=(payEl||{}).value||'', mkExp=!!(document.getElementById('rvExp')||{}).checked;
+  if(!pay){ toast('Choose how this stock was paid — Cash, Mobile Money, Bank… or On credit'); if(payEl){ payEl.style.borderColor='var(--red)'; payEl.focus(); } return; }
+  if(pay==='debt'&&!sup){ toast('Bought on credit — type the supplier we owe'); const x=document.getElementById('rvSup'); if(x){ x.style.borderColor='var(--red)'; x.focus(); } return; }
+  if(mkExp&&lines.some(L=>!L.c)){ toast('Type the unit cost of every item so the purchase can be recorded in Expenses'); return; }
+  const expIds={};
+  if(mkExp){ const dep={}; lines.forEach(L=>{ const d=itemStation(L.it)==='Bar'?'Bar':'Kitchen'; (dep[d]=dep[d]||[]).push(L); });
+    Object.keys(dep).forEach(d=>{ const Ls=dep[d], amt=Ls.reduce((a,L)=>a+L.q*L.c,0); if(!amt) return;
+      const desc='Stock purchase'+(grn?' '+grn:'')+' — '+Ls.map(L=>L.it.name+' ×'+L.q).join(', ');
+      const e={id:uid(),no:++S.counters.exp,type:'expense',createdAt:Date.now(),by,date:today(),amount:amt,method:pay,desc,ref:grn,who:sup,category:'Food & drinks supplies',dept:d,items:Ls.map(L=>({desc:L.it.name+' ×'+L.q+' @ '+fmt(L.c),amount:L.q*L.c,dept:d})),stockGrn:grn||undefined};
+      if(pay==='debt'){ e.loanVia='loan'; const l=createLoan({kind:'loan',dir:'borrowed',from:sup,to:myName(),amount:amt,date:e.date,due:'',purpose:desc,method:'none'}); e.loanId=l.id; }
+      S.expenses.push(e); Ls.forEach(L=>expIds[L.it.id]=e.id); }); }
+  lines.forEach(L=>{ const real=stockMove(L.it,+L.q,'in',grn,note); if(real){ const m=stockLogArr()[stockLogArr().length-1]; if(m&&m.i===L.it.id){ m.cost=L.c; m.sup=sup; m.grn=grn; m.by=by; m.pay=pay; if(expIds[L.it.id]) m.exp=expIds[L.it.id]; if(typeof myName==='function'&&myName()&&myName()!==by) m.acct=myName(); } } if(L.c) L.it.cost=L.c; if(sup) L.it.supplier=sup; L.it.track=true; });
   const mm=/^GRN(\d+)$/i.exec(grn); if(mm){ S.counters=S.counters||{}; S.counters.grn=Math.max(Number(S.counters.grn)||0,Number(mm[1])); }
   save(); closeModal(); render(); const tq=lines.reduce((a,L)=>a+L.q,0), tv=lines.reduce((a,L)=>a+L.q*L.c,0);
-  toast('Delivery saved'+(grn?' ('+grn+')':'')+': '+lines.length+' item'+(lines.length===1?'':'s')+', '+fmt(tq)+' units'+(tv?', RWF '+fmt(tv):''));
+  toast('Delivery saved'+(grn?' ('+grn+')':'')+': '+lines.length+' item'+(lines.length===1?'':'s')+', '+fmt(tq)+' units'+(tv?', RWF '+fmt(tv):'')+' — '+payLabel(pay)+(mkExp&&tv?(pay==='debt'?'; recorded in Expenses and a debt to '+sup+' added':'; recorded in Expenses'):''));
 }
 Object.assign(ACT,{ dashStockIn:()=>recvModal(), recvStock:d=>recvModal(d.id), rvSave:()=>recvSave(),
   rvAddLine:()=>{ const b=document.getElementById('rvBody'); if(!b) return; b.insertAdjacentHTML('beforeend',recvRowHtml(null)); const r=b.lastElementChild; if(r) r.querySelector('.rvItem').focus(); } });
