@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-11.64">
+<meta name="sb-build" content="havigo-2026-12-11.65">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -3870,8 +3870,8 @@ function dashStockHtml(){
     '<div style="margin-left:auto;white-space:nowrap"><button data-act="stockCsv">⬇ Export CSV</button> <button class="primary" data-act="stockPrint">🖨 Print / PDF</button></div></div></div>';
   if(!S.items.some(i=>i.track)) return ctl+'<div class="dp"><div class="dph">'+ic('orders')+'<b>Stock movement</b></div><div class="dpb"><p>No item is counted yet. In <b>Setup → Menu &amp; stock</b>, tick <b>Count in units</b> on the drinks and goods you buy by number (bottles, cans, packs). From then on every delivery, sale and stock out shows here.</p>'+(isMgr()||!signedIn()?'<button class="primary" data-act="dashStockSetup">Open Menu &amp; stock</button>':'')+'</div></div>';
   return ctl+'<p class="muted" style="margin:0 0 8px">Stock for: <b>'+esc(per)+'</b>'+(stStation!=='all'?' · '+esc(stStation):'')+(stItem!=='all'?' · '+esc((item(stItem)||{}).name||''):'')+'</p>'+
-    '<div class="sktiles">'+tile('t-in','trend','Stock in (received)','+'+fmt(tot('rec')),'deliveries &amp; purchases')+tile('t-sold','orders','Sold','−'+fmt(tot('sold')),'sent to customers')+tile('t-oth','alert','Other out','−'+fmt(tot('oth')),'broken, used, given')+tile('t-adj','setup','Corrections',sgn(tot('adj')),'stock counts')+tile('t-rem','bar','Remaining now',fmt(remNow),R.rows.length+' counted item'+(R.rows.length===1?'':'s'))+'</div>'+
-    '<div class="dgrid2 skio">'+dp('trend','What came in','<span class="dtagp">+'+fmt(tot('rec'))+'</span>',skBars(R.rows,'rec',SKC.in,'+'),'skin')+dp('orders','What went out','<span class="dtagp">−'+fmt(tot('out'))+'</span>',skBars(R.rows,'out',SKC.sold,'−'),'skout')+'</div>'+
+    '<div class="sktiles">'+tile('t-in','trend','Stock in (received)',(tot('rec')?'+':'')+fmt(tot('rec')),'deliveries &amp; purchases')+tile('t-sold','orders','Sold',(tot('sold')?'−':'')+fmt(tot('sold')),'sent to customers')+tile('t-oth','alert','Other out',(tot('oth')?'−':'')+fmt(tot('oth')),'broken, used, given')+tile('t-adj','setup','Corrections',sgn(tot('adj')),'stock counts')+tile('t-rem','bar','Remaining now',fmt(remNow),R.rows.length+' counted item'+(R.rows.length===1?'':'s'))+'</div>'+
+    '<div class="dgrid2 skio">'+dp('trend','What came in','<span class="dtagp">'+(tot('rec')?'+':'')+fmt(tot('rec'))+'</span>',skBars(R.rows,'rec',SKC.in,'+'),'skin')+dp('orders','What went out','<span class="dtagp">'+(tot('out')?'−':'')+fmt(tot('out'))+'</span>',skBars(R.rows,'out',SKC.sold,'−'),'skout')+'</div>'+
     (low.length?'<div class="sklow"><b>'+ic('alert')+' Running low (10 or less):</b> '+low.slice(0,14).map(r=>'<span class="chip click" data-act="stockHist" data-id="'+r.i.id+'">'+esc(r.i.name)+': <b>'+(Number(r.i.stock)||0)+'</b></span>').join(' ')+'</div>':'')+
     dp('bar','Stock in and out by item','<span class="dtagp">click a line for its history</span>','<div style="overflow-x:auto">'+stockSummaryTable(R)+'</div>','sktbl')+
     '<div style="height:14px"></div>'+dp('cal','Movements by date','<span class="dtagp">newest first</span>','<div style="overflow-x:auto">'+stockMovesTable(R,false)+'</div>','sktbl');
@@ -3892,7 +3892,7 @@ function stockDocHtml(){
   const head='<div class="rh1"><div class="rbrand">'+logo+'<div><div class="rname">'+esc(st.name)+'</div>'+(st.tagline?'<div class="rtag">'+esc(st.tagline)+'</div>':'')+'<div class="rcontact">'+[st.tin?'TIN: '+esc(st.tin):'',esc(st.address||''),st.phone?'Tel: '+esc(st.phone):'',esc(st.email||'')].filter(Boolean).join(' · ')+'</div></div></div>'+
     '<div class="rtitle">'+rptIcon('chart','rgba(255,255,255,.18)')+'<div><div class="rt1">Stock Movement Report</div><div class="rt2">Period: '+per+(stStation!=='all'?' · '+esc(stStation):'')+(stItem!=='all'?' · '+esc((item(stItem)||{}).name||''):'')+'</div></div></div></div><div class="rline"></div>';
   const k=(l,v,icn,c,bg)=>'<div class="k4" style="background:'+bg+'"><div class="k4h">'+rptIcon(icn,c)+'<b>'+l+'</b></div><div class="k4v" style="color:'+c+'">'+v+'</div><div class="k4u" style="color:'+c+'">units</div></div>';
-  const kpis='<div class="kpis4" style="grid-template-columns:repeat(4,1fr)">'+k('Stock In','+'+fmt(tot('rec')),'coins',SKC.in,'#e4f3e6')+k('Sold','−'+fmt(tot('sold')),'people',SKC.sold,'#fdeedd')+k('Other Out','−'+fmt(tot('oth')),'hand',SKC.oth,'#fbe6e3')+k('Remaining Now',fmt(remNow),'wallet',SKC.rem,'#e4eefc')+'</div>';
+  const kpis='<div class="kpis4" style="grid-template-columns:repeat(4,1fr)">'+k('Stock In',(tot('rec')?'+':'')+fmt(tot('rec')),'coins',SKC.in,'#e4f3e6')+k('Sold',(tot('sold')?'−':'')+fmt(tot('sold')),'people',SKC.sold,'#fdeedd')+k('Other Out',(tot('oth')?'−':'')+fmt(tot('oth')),'hand',SKC.oth,'#fbe6e3')+k('Remaining Now',fmt(remNow),'wallet',SKC.rem,'#e4eefc')+'</div>';
   const sec=(n,t,icn,body)=>'<div class="rsec"><div class="rsh">'+rptIcon(icn,'rgba(255,255,255,.2)')+'<b>'+n+'. '+t+'</b></div><div class="rsb">'+body+'</div></div>';
   const z=v=>v?fmt(v):'<span class="muted">0</span>';
   let sum='<table class="rt2t"><thead><tr><th>Item</th><th class="num">Opening</th><th class="num">In</th><th class="num">Sold</th><th class="num">Other out</th><th class="num">Corr.</th><th class="num">Remaining</th></tr></thead><tbody>';
@@ -4039,6 +4039,30 @@ ACT.stockDoPrint=()=>{ document.body.classList.remove('print-roll'); document.bo
 '@media print{.smdoc{border:0;border-radius:0;font-size:11px}.smdoc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.smttl .t1{font-size:28px}.smt th,.smt td{padding:3px 6px}.smsh{font-size:14px;padding:4px 10px}.smins li,.smnotes li{font-size:11.5px;margin:3px 0}}'+
 '@media(max-width:900px){.smh{grid-template-columns:1fr}.smpic{display:none}.smbrand{border-right:0}.smrow{grid-template-columns:1fr}}';
 document.head.appendChild(st); })();
+
+/* ================= Dashboard stock tab: add stock (in) / take stock out straight from here ================= */
+function stockPickModal(dir){
+  const out=dir==='out', pool=out?S.items.filter(i=>i.track&&(Number(i.stock)||0)>0):S.items;
+  if(!pool.length){ toast(out?'No item has stock to take out yet':'No items in the menu yet'); return; }
+  const grp=['Bar','Kitchen'].map(st=>{ const cs=S.cats.filter(c=>c.station===st); return cs.map(c=>{ const its=pool.filter(i=>i.catId===c.id); return its.length?'<optgroup label="'+esc(st+' · '+c.name)+'">'+its.map(i=>'<option value="'+i.id+'">'+esc(i.name)+(i.track?' — '+(Number(i.stock)||0)+' in stock':'')+'</option>').join('')+'</optgroup>':''; }).join(''); }).join('');
+  modal('<h2 style="margin-top:0">'+(out?'− Stock out':'+ Add stock (receiving)')+'</h2><p class="muted" style="margin:0 0 10px">'+(out?'Choose the item that leaves the store without a sale (breakage, expired, staff use, gift).':'Choose the item that was delivered. Items from Setup → Menu &amp; stock are listed; an item not yet counted starts being counted from this delivery.')+'</p>'+
+    '<div class="row"><div style="flex:1;min-width:260px"><label>Search</label><input id="spQ" placeholder="Type part of the name…" style="width:100%"></div></div><div style="margin-top:8px"><label>Item</label><select id="spItem" size="10" style="width:100%;height:auto">'+grp+'</select></div>'+
+    '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="stockPickGo" data-dir="'+(out?'out':'in')+'">Next →</button></div>');
+  setTimeout(()=>{ const q=document.getElementById('spQ'); if(q) q.focus(); },60);
+}
+document.addEventListener('input',e=>{ if(e.target.id!=='spQ') return; const q=e.target.value.trim().toLowerCase(), sel=document.getElementById('spItem'); if(!sel) return; let first=null;
+  sel.querySelectorAll('option').forEach(o=>{ const ok=!q||o.textContent.toLowerCase().includes(q); o.hidden=!ok; if(ok&&!first) first=o; });
+  sel.querySelectorAll('optgroup').forEach(g=>{ g.hidden=![...g.querySelectorAll('option')].some(o=>!o.hidden); }); if(first) sel.value=first.value; });
+document.addEventListener('dblclick',e=>{ if(e.target&&e.target.closest&&e.target.closest('#spItem')){ const b=document.querySelector('[data-act="stockPickGo"]'); if(b) b.click(); } });
+Object.assign(ACT,{ dashStockIn:()=>stockPickModal('in'), dashStockOut:()=>stockPickModal('out'),
+  stockPickGo:d=>{ const v=(document.getElementById('spItem')||{}).value; if(!v){ toast('Choose an item'); return; } closeModal(); stockModal(v,d.dir); } });
+{ const _dsh2=dashStockHtml; dashStockHtml=function(){ let h=_dsh2(); if(typeof isViewer==='function'&&isViewer()) return h;
+  const btns='<button class="primary skadd" data-act="dashStockIn">+ Add stock</button> <button class="skout2" data-act="dashStockOut">− Stock out</button> ';
+  h=h.replace('<div style="margin-left:auto;white-space:nowrap"><button data-act="stockCsv">','<div style="margin-left:auto;white-space:nowrap">'+btns+'<button data-act="stockCsv">');
+  h=h.replace('<button class="primary" data-act="dashStockSetup">Open Menu &amp; stock</button>','<button class="primary skadd" data-act="dashStockIn">+ Add stock</button> <button data-act="dashStockSetup">Open Menu &amp; stock</button>');
+  h=h.replace('No item is counted yet. In <b>Setup → Menu &amp; stock</b>, tick <b>Count in units</b> on the drinks and goods you buy by number (bottles, cans, packs).','No item is counted yet. Press <b>+ Add stock</b> when a delivery arrives and choose the item — it is counted from then on. You can also tick <b>Count in units</b> in <b>Setup → Menu &amp; stock</b>.');
+  return h; }; }
+(function(){ const st=document.createElement('style'); st.textContent='.skadd{background:linear-gradient(140deg,#2a9a5a,#14532f)!important;border-color:#14532f!important;color:#fff!important;font-weight:700}.skout2{border-color:#d9731a!important;color:#b4541a!important;font-weight:700}#spItem option{padding:3px 6px}'; document.head.appendChild(st); })();
 
 render();
 </script>
