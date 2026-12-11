@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-11.65">
+<meta name="sb-build" content="havigo-2026-12-11.66">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -4063,6 +4063,48 @@ Object.assign(ACT,{ dashStockIn:()=>stockPickModal('in'), dashStockOut:()=>stock
   h=h.replace('No item is counted yet. In <b>Setup → Menu &amp; stock</b>, tick <b>Count in units</b> on the drinks and goods you buy by number (bottles, cans, packs).','No item is counted yet. Press <b>+ Add stock</b> when a delivery arrives and choose the item — it is counted from then on. You can also tick <b>Count in units</b> in <b>Setup → Menu &amp; stock</b>.');
   return h; }; }
 (function(){ const st=document.createElement('style'); st.textContent='.skadd{background:linear-gradient(140deg,#2a9a5a,#14532f)!important;border-color:#14532f!important;color:#fff!important;font-weight:700}.skout2{border-color:#d9731a!important;color:#b4541a!important;font-weight:700}#spItem option{padding:3px 6px}'; document.head.appendChild(st); })();
+
+/* ================= Stock in: receive one or several items in one delivery, saved at once ================= */
+function recvItemLabel(i){ return i.name+' ('+(itemStation(i)==='Bar'?'Bar':'Kitchen')+(((cat(i.catId)||{}).name)?' · '+cat(i.catId).name:'')+')'; }
+function recvFind(txt){ const t=String(txt||'').trim().toLowerCase(); if(!t) return null; return S.items.find(i=>recvItemLabel(i).toLowerCase()===t)||S.items.find(i=>i.name.trim().toLowerCase()===t)||null; }
+function recvRowHtml(it){
+  return '<tr class="rvrow"><td><input class="rvItem" list="rvList" placeholder="Type to search an item…" value="'+(it?esc(recvItemLabel(it)):'')+'" style="width:100%"><div class="rvHint muted">'+(it?(it.track?(Number(it.stock)||0)+' '+esc(itemUnit(it).toLowerCase())+'(s) in stock now':'not counted yet — starts with this delivery'):'')+'</div></td>'+
+    '<td><input class="rvQty" type="number" min="1" step="1" style="width:100%"></td><td><input class="rvCost" type="number" min="0" step="1" value="'+(it&&Number(it.cost)||'')+'" style="width:100%"></td><td class="num rvTot">—</td><td><button class="sm danger rvDel" title="Remove this line">✕</button></td></tr>';
+}
+function recvModal(firstId){
+  const sups=[...new Set(stockLogArr().map(m=>m.sup).filter(Boolean).concat(S.items.map(i=>i.supplier).filter(Boolean)))];
+  modal('<h2 style="margin-top:0">+ Add stock (receiving)</h2><p class="muted" style="margin:0 0 10px">Record a whole delivery at once: add one line per item, then <b>Save all</b>. Every line goes into the Stock Receiving Register under the same receipt number.</p>'+
+    '<div class="row"><div><label>Receipt / GRN No.</label><input id="rvGrn" value="'+esc(nextGrn())+'" style="width:130px"></div><div style="flex:1;min-width:200px"><label>Supplier</label><input id="rvSup" list="rvSupList" style="width:100%"><datalist id="rvSupList">'+sups.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div><div style="flex:1;min-width:180px"><label>Note (optional)</label><input id="rvNote" style="width:100%"></div></div>'+
+    '<datalist id="rvList">'+S.items.map(i=>'<option value="'+esc(recvItemLabel(i))+'">').join('')+'</datalist>'+
+    '<div style="overflow-x:auto;margin-top:10px"><table class="rvt"><thead><tr><th>Item</th><th style="width:110px">Quantity</th><th style="width:130px">Unit cost (RWF)</th><th style="width:120px" class="num">Total (RWF)</th><th style="width:40px"></th></tr></thead><tbody id="rvBody">'+recvRowHtml(firstId?item(firstId):null)+'</tbody>'+
+    '<tfoot><tr><td><button class="sm" id="rvAdd" data-act="rvAddLine">+ Add another item</button></td><td class="num" id="rvQtyT">0</td><td></td><td class="num" id="rvAll"><b>0</b></td><td></td></tr></tfoot></table></div>'+
+    '<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="rvSave">✓ Save all</button></div>');
+  setTimeout(()=>{ const f=document.querySelector(firstId?'#rvBody .rvQty':'#rvBody .rvItem'); if(f) f.focus(); },60);
+}
+function recvRecalc(){ let tq=0, tv=0; document.querySelectorAll('#rvBody .rvrow').forEach(r=>{ const q=Number(r.querySelector('.rvQty').value)||0, c=Number(r.querySelector('.rvCost').value)||0; tq+=q; tv+=q*c; r.querySelector('.rvTot').textContent=q&&c?fmt(q*c):'—'; });
+  const a=document.getElementById('rvQtyT'), b=document.getElementById('rvAll'); if(a) a.textContent=fmt(tq); if(b) b.innerHTML='<b>'+fmt(tv)+'</b>'; }
+document.addEventListener('input',e=>{ const t=e.target; if(!t||!t.closest||!t.closest('#rvBody')) return;
+  if(t.classList.contains('rvItem')){ const it=recvFind(t.value), r=t.closest('.rvrow'), h=r.querySelector('.rvHint');
+    if(it){ h.textContent=it.track?(Number(it.stock)||0)+' '+itemUnit(it).toLowerCase()+'(s) in stock now':'not counted yet — starts with this delivery'; const c=r.querySelector('.rvCost'); if(!c.value&&Number(it.cost)) c.value=it.cost; const s=document.getElementById('rvSup'); if(s&&!s.value&&it.supplier) s.value=it.supplier; }
+    else h.textContent=t.value.trim()?'choose an item from the list':''; }
+  recvRecalc(); });
+document.addEventListener('keydown',e=>{ const t=e.target; if(e.key!=='Enter'||!t||!t.closest||!t.closest('#rvBody')) return; e.preventDefault();
+  const r=t.closest('.rvrow'); if(t.classList.contains('rvItem')) r.querySelector('.rvQty').focus(); else if(t.classList.contains('rvQty')) r.querySelector('.rvCost').focus(); else if(t.classList.contains('rvCost')) ACT.rvAddLine(); });
+document.addEventListener('click',e=>{ const b=e.target&&e.target.closest&&e.target.closest('.rvDel'); if(!b) return; e.preventDefault(); const rows=document.querySelectorAll('#rvBody .rvrow'); if(rows.length>1) b.closest('.rvrow').remove(); else { b.closest('.rvrow').querySelectorAll('input').forEach(x=>x.value=''); } recvRecalc(); });
+function recvSave(){
+  const grn=((document.getElementById('rvGrn')||{}).value||'').trim(), sup=((document.getElementById('rvSup')||{}).value||'').trim(), note=((document.getElementById('rvNote')||{}).value||'').trim();
+  const lines=[]; let bad='';
+  document.querySelectorAll('#rvBody .rvrow').forEach((r,k)=>{ const txt=r.querySelector('.rvItem').value.trim(), q=Math.round(Number(r.querySelector('.rvQty').value)||0), c=Math.max(0,Number(r.querySelector('.rvCost').value)||0);
+    if(!txt&&!q) return; const it=recvFind(txt); if(!it){ bad=bad||'Line '+(k+1)+': choose the item from the list'; return; } if(q<=0){ bad=bad||'Line '+(k+1)+': type the quantity'; return; } lines.push({it,q,c}); });
+  if(bad){ toast(bad); return; } if(!lines.length){ toast('Add at least one item'); return; }
+  lines.forEach(L=>{ const real=stockMove(L.it,+L.q,'in',grn,note); if(real){ const m=stockLogArr()[stockLogArr().length-1]; if(m&&m.i===L.it.id){ m.cost=L.c; m.sup=sup; m.grn=grn; } } if(L.c) L.it.cost=L.c; if(sup) L.it.supplier=sup; L.it.track=true; });
+  const mm=/^GRN(\d+)$/i.exec(grn); if(mm){ S.counters=S.counters||{}; S.counters.grn=Math.max(Number(S.counters.grn)||0,Number(mm[1])); }
+  save(); closeModal(); render(); const tq=lines.reduce((a,L)=>a+L.q,0), tv=lines.reduce((a,L)=>a+L.q*L.c,0);
+  toast('Delivery saved'+(grn?' ('+grn+')':'')+': '+lines.length+' item'+(lines.length===1?'':'s')+', '+fmt(tq)+' units'+(tv?', RWF '+fmt(tv):''));
+}
+Object.assign(ACT,{ dashStockIn:()=>recvModal(), recvStock:d=>recvModal(d.id), rvSave:()=>recvSave(),
+  rvAddLine:()=>{ const b=document.getElementById('rvBody'); if(!b) return; b.insertAdjacentHTML('beforeend',recvRowHtml(null)); const r=b.lastElementChild; if(r) r.querySelector('.rvItem').focus(); } });
+(function(){ const st=document.createElement('style'); st.textContent='.modal:has(#rvBody){max-width:860px}.rvt{width:100%;border-collapse:collapse}.rvt th{background:#e8eef8;color:#0b2447;text-align:left;padding:6px 8px;font-size:12.5px}.rvt td{padding:6px 6px;vertical-align:top;border-bottom:1px solid #eef1f5}.rvt .rvHint{font-size:11.5px;margin-top:2px;min-height:14px}.rvt tfoot td{border-bottom:0;background:#f4f8f2;font-weight:700}.rvt .rvTot{padding-top:14px}'; document.head.appendChild(st); })();
 
 render();
 </script>
