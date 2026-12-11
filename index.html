@@ -868,11 +868,7 @@ function menuImportModal(){
 }
 function menuImportGo(){
   const rm=!!(document.getElementById('miRm')||{}).checked, pl=menuImportPlan(rm);
-  const catFor=(name,st)=>{ let c=S.cats.find(x=>menuKey(x.name)===menuKey(name)); if(!c){ c={id:uid(),name,station:st}; S.cats.push(c); } return c; };
-  pl.chg.forEach(x=>{ x.it.price=x.p; if(x.d && !x.it.desc) x.it.desc=x.d; });
-  pl.same.forEach(x=>{ if(x.d && !x.it.desc) x.it.desc=x.d; });
-  pl.add.forEach(x=>{ const c=catFor(x.c,x.st); S.items.push({id:uid(),catId:c.id,name:x.n,price:x.p,track:false,stock:0,desc:x.d||''}); });
-  if(pl.drop.length){ const ids=new Set(pl.drop.map(i=>i.id)); S.items=S.items.filter(i=>!ids.has(i.id)); S.cats=S.cats.filter(c=>S.items.some(i=>i.catId===c.id)); }
+  menuApplyPlan(pl);
   save(); closeModal(); render(); toast('Menu updated: '+pl.add.length+' added, '+pl.chg.length+' prices changed'+(pl.drop.length?', '+pl.drop.length+' removed':''));
 }
 
@@ -3829,6 +3825,106 @@ else { gateMode='in'; showGate(); }
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); window.__installEvt=e; });
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && location.hostname!=='localhost'){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 if(TRAINING){ document.body.classList.add('training'); document.title='TRAINING — '+document.title; const tb=document.createElement('div'); tb.id='trainBar'; tb.innerHTML='<b>TRAINING MODE</b><span>practice only — nothing here is real or saved in your books</span><button data-act="trainReset">Reset practice</button><button data-act="trainExit">Exit training</button>'; document.body.appendChild(tb); }
+/* ================= Menu: keep only the items on the Ikoro House website menu (runs once, by itself) ================= */
+function menuApplyPlan(pl){
+  const catFor=(name,st)=>{ let c=S.cats.find(x=>menuKey(x.name)===menuKey(name)); if(!c){ c={id:uid(),name,station:st}; S.cats.push(c); } return c; };
+  pl.chg.forEach(x=>{ x.it.price=x.p; if(x.d && !x.it.desc) x.it.desc=x.d; });
+  pl.same.forEach(x=>{ if(x.d && !x.it.desc) x.it.desc=x.d; });
+  pl.add.forEach(x=>{ const c=catFor(x.c,x.st); S.items.push({id:uid(),catId:c.id,name:x.n,price:x.p,track:false,stock:0,desc:x.d||''}); });
+  if(pl.drop.length){ const ids=new Set(pl.drop.map(i=>i.id)); S.items=S.items.filter(i=>!ids.has(i.id)); S.cats=S.cats.filter(c=>S.items.some(i=>i.catId===c.id)); }
+}
+const MENU_SYNC_V=1;
+function menuAutoSync(){
+  try{
+    if(!S||!S.settings||!Array.isArray(S.items)||S.settings.menuSyncV===MENU_SYNC_V) return;
+    if(typeof isViewer==='function'&&isViewer()) return;
+    if(typeof signedIn==='function'&&signedIn()&&!(typeof isMgr==='function'&&isMgr())) return;
+    const pl=menuImportPlan(true); menuApplyPlan(pl); S.settings.menuSyncV=MENU_SYNC_V; save();
+    if(pl.add.length||pl.chg.length||pl.drop.length) setTimeout(()=>toast('Menu matched to the Ikoro House website: '+pl.drop.length+' removed, '+pl.add.length+' added, '+pl.chg.length+' prices updated'),400);
+  }catch(e){ console.warn('menu sync',e); }
+}
+{ const _rMenu=render; render=function(){ menuAutoSync(); return _rMenu.apply(this,arguments); }; }
+
+/* ================= Dashboard → Stock movement tab: what comes in and what goes out ================= */
+let dashTab='over';
+const SKC={in:'#1e7a46',sold:'#d9731a',oth:'#c0392b',adj:'#6b3fa0',rem:'#17408f'};
+function dashTabsHtml(){ return '<div class="dtabs">'+[['over','dash','Overview'],['stock','orders','Stock movement']].map(([k,i,n])=>'<button data-act="dashTab" data-id="'+k+'" class="'+(dashTab===k?'on':'')+'">'+ic(i)+'<span>'+n+'</span></button>').join('')+'</div>'; }
+function skRows(){ const R=stockReport(); R.rows.forEach(r=>{ r.out=r.sold+r.oth; }); return R; }
+function skBars(rows,key,col,sign){
+  const r=rows.filter(x=>x[key]>0).sort((a,b)=>b[key]-a[key]).slice(0,8);
+  if(!r.length) return '<p class="muted" style="margin:6px 0">Nothing in these dates.</p>';
+  const m=r[0][key];
+  return '<div class="skbars">'+r.map(x=>'<div class="skb click" data-act="stockHist" data-id="'+x.i.id+'" title="Open the history of this item"><span class="n">'+esc(x.i.name)+' <small>'+(x.st==='Bar'?'Bar':'Kitchen')+'</small></span><span class="t"><i style="width:'+Math.max(4,Math.round(x[key]/m*100))+'%;background:'+col+'"></i></span><b style="color:'+col+'">'+sign+fmt(x[key])+'</b></div>').join('')+'</div>';
+}
+function dashStockHtml(){
+  const R=skRows(), tot=k=>R.rows.reduce((a,r)=>a+r[k],0), remNow=R.rows.reduce((a,r)=>a+(Number(r.i.stock)||0),0);
+  const per=stFrom===stTo?fdl(stFrom):fdl(stFrom)+' → '+fdl(stTo);
+  const itemsOpt=[['all','All counted items']].concat(S.items.filter(i=>i.track).map(i=>[i.id,i.name+(itemStation(i)==='Bar'?' (Bar)':' (Kitchen)')]));
+  const opt=(arr,cur)=>arr.map(([v,n])=>'<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(n)+'</option>').join('');
+  const dp=(i,t,right,body,cls)=>'<div class="dp'+(cls?' '+cls:'')+'"><div class="dph">'+ic(i)+'<b>'+t+'</b>'+(right||'')+'</div><div class="dpb">'+body+'</div></div>';
+  const tile=(cls,i,l,v,sub)=>'<div class="sktile '+cls+'"><span class="ski">'+ic(i)+'</span><div><div class="l">'+l+'</div><div class="v">'+v+'</div>'+(sub?'<div class="s">'+sub+'</div>':'')+'</div></div>';
+  const low=R.rows.filter(r=>(Number(r.i.stock)||0)<=10).sort((a,b)=>(Number(a.i.stock)||0)-(Number(b.i.stock)||0));
+  const ctl='<div class="panel skctl"><div class="row" style="align-items:flex-end"><div><label>From</label><input type="date" id="stFrom" value="'+stFrom+'"></div><div><label>To</label><input type="date" id="stTo" value="'+stTo+'"></div>'+
+    ['today|Today','7|Last 7 days','month|This month','last|Last month'].map(x=>{ const [k,n]=x.split('|'); return '<button class="sm" data-act="stockRange" data-k="'+k+'">'+n+'</button>'; }).join('')+
+    '<div><label>Station</label><select id="stStation">'+opt([['all','Bar & Kitchen'],['Bar','Bar'],['Kitchen','Kitchen']],stStation)+'</select></div><div><label>Item</label><select id="stItem">'+opt(itemsOpt,stItem)+'</select></div>'+
+    '<div style="margin-left:auto;white-space:nowrap"><button data-act="stockCsv">⬇ Export CSV</button> <button class="primary" data-act="stockPrint">🖨 Print / PDF</button></div></div></div>';
+  if(!S.items.some(i=>i.track)) return ctl+'<div class="dp"><div class="dph">'+ic('orders')+'<b>Stock movement</b></div><div class="dpb"><p>No item is counted yet. In <b>Setup → Menu &amp; stock</b>, tick <b>Count in units</b> on the drinks and goods you buy by number (bottles, cans, packs). From then on every delivery, sale and stock out shows here.</p>'+(isMgr()||!signedIn()?'<button class="primary" data-act="dashStockSetup">Open Menu &amp; stock</button>':'')+'</div></div>';
+  return ctl+'<p class="muted" style="margin:0 0 8px">Stock for: <b>'+esc(per)+'</b>'+(stStation!=='all'?' · '+esc(stStation):'')+(stItem!=='all'?' · '+esc((item(stItem)||{}).name||''):'')+'</p>'+
+    '<div class="sktiles">'+tile('t-in','trend','Stock in (received)','+'+fmt(tot('rec')),'deliveries &amp; purchases')+tile('t-sold','orders','Sold','−'+fmt(tot('sold')),'sent to customers')+tile('t-oth','alert','Other out','−'+fmt(tot('oth')),'broken, used, given')+tile('t-adj','setup','Corrections',sgn(tot('adj')),'stock counts')+tile('t-rem','bar','Remaining now',fmt(remNow),R.rows.length+' counted item'+(R.rows.length===1?'':'s'))+'</div>'+
+    '<div class="dgrid2 skio">'+dp('trend','What came in','<span class="dtagp">+'+fmt(tot('rec'))+'</span>',skBars(R.rows,'rec',SKC.in,'+'),'skin')+dp('orders','What went out','<span class="dtagp">−'+fmt(tot('out'))+'</span>',skBars(R.rows,'out',SKC.sold,'−'),'skout')+'</div>'+
+    (low.length?'<div class="sklow"><b>'+ic('alert')+' Running low (10 or less):</b> '+low.slice(0,14).map(r=>'<span class="chip click" data-act="stockHist" data-id="'+r.i.id+'">'+esc(r.i.name)+': <b>'+(Number(r.i.stock)||0)+'</b></span>').join(' ')+'</div>':'')+
+    dp('bar','Stock in and out by item','<span class="dtagp">click a line for its history</span>','<div style="overflow-x:auto">'+stockSummaryTable(R)+'</div>','sktbl')+
+    '<div style="height:14px"></div>'+dp('cal','Movements by date','<span class="dtagp">newest first</span>','<div style="overflow-x:auto">'+stockMovesTable(R,false)+'</div>','sktbl');
+}
+{ const _vd=viewDash; viewDash=function(){
+    if(dashTab!=='stock'){ const b=dashBanner(); let h=_vd(); if(h.indexOf(b)===0) h=h.slice(b.length); return b+dashTabsHtml()+h; }
+    return dashBanner()+dashTabsHtml()+dashStockHtml(); }; }
+Object.assign(ACT,{ dashTab:d=>{ dashTab=d.id==='stock'?'stock':'over'; render(); }, dashStockSetup:()=>{ view='setup'; setupTab='menu'; stockTab='Bar'; render(); window.scrollTo(0,0); } });
+['dashTab','stockRange','stockCsv','stockPrint','stockDoPrint','stockHist'].forEach(a=>{ if(!VIEW_OK.includes(a)) VIEW_OK.push(a); });
+['stFrom','stTo','stStation','stItem'].forEach(a=>{ if(!VIEW_SKIP_EV.includes(a)) VIEW_SKIP_EV.push(a); });
+
+/* ---- the printed stock report, in the same colourful layout as the Management Report ---- */
+function stockDocHtml(){
+  const st=S.settings, R=skRows(), tot=k=>R.rows.reduce((a,r)=>a+r[k],0), remNow=R.rows.reduce((a,r)=>a+(Number(r.i.stock)||0),0);
+  const initials=(st.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+  const logo=st.logo?'<img class="logo" src="'+st.logo+'" alt="">':'<span class="logo mono">'+esc(initials)+'</span>';
+  const per=stFrom===stTo?fd(stFrom)+' '+stFrom.slice(0,4):fd(stFrom)+(stFrom.slice(0,4)!==stTo.slice(0,4)?' '+stFrom.slice(0,4):'')+' – '+fd(stTo)+' '+stTo.slice(0,4);
+  const head='<div class="rh1"><div class="rbrand">'+logo+'<div><div class="rname">'+esc(st.name)+'</div>'+(st.tagline?'<div class="rtag">'+esc(st.tagline)+'</div>':'')+'<div class="rcontact">'+[st.tin?'TIN: '+esc(st.tin):'',esc(st.address||''),st.phone?'Tel: '+esc(st.phone):'',esc(st.email||'')].filter(Boolean).join(' · ')+'</div></div></div>'+
+    '<div class="rtitle">'+rptIcon('chart','rgba(255,255,255,.18)')+'<div><div class="rt1">Stock Movement Report</div><div class="rt2">Period: '+per+(stStation!=='all'?' · '+esc(stStation):'')+(stItem!=='all'?' · '+esc((item(stItem)||{}).name||''):'')+'</div></div></div></div><div class="rline"></div>';
+  const k=(l,v,icn,c,bg)=>'<div class="k4" style="background:'+bg+'"><div class="k4h">'+rptIcon(icn,c)+'<b>'+l+'</b></div><div class="k4v" style="color:'+c+'">'+v+'</div><div class="k4u" style="color:'+c+'">units</div></div>';
+  const kpis='<div class="kpis4" style="grid-template-columns:repeat(4,1fr)">'+k('Stock In','+'+fmt(tot('rec')),'coins',SKC.in,'#e4f3e6')+k('Sold','−'+fmt(tot('sold')),'people',SKC.sold,'#fdeedd')+k('Other Out','−'+fmt(tot('oth')),'hand',SKC.oth,'#fbe6e3')+k('Remaining Now',fmt(remNow),'wallet',SKC.rem,'#e4eefc')+'</div>';
+  const sec=(n,t,icn,body)=>'<div class="rsec"><div class="rsh">'+rptIcon(icn,'rgba(255,255,255,.2)')+'<b>'+n+'. '+t+'</b></div><div class="rsb">'+body+'</div></div>';
+  const z=v=>v?fmt(v):'<span class="muted">0</span>';
+  let sum='<table class="rt2t"><thead><tr><th>Item</th><th class="num">Opening</th><th class="num">In</th><th class="num">Sold</th><th class="num">Other out</th><th class="num">Corr.</th><th class="num">Remaining</th></tr></thead><tbody>';
+  ['Bar','Kitchen'].forEach(s=>{ const rs=R.rows.filter(r=>r.st===s); if(!rs.length) return; const t=kk=>rs.reduce((a,r)=>a+r[kk],0);
+    sum+='<tr class="rgrp"><td colspan="7">'+(s==='Bar'?'BAR':'KITCHEN')+'</td></tr>'+rs.map(r=>'<tr><td>'+esc(r.i.name)+'</td><td class="num">'+fmt(r.open)+'</td><td class="num" style="color:'+SKC.in+'">'+(r.rec?'+'+fmt(r.rec):z(0))+'</td><td class="num" style="color:'+SKC.sold+'">'+(r.sold?'−'+fmt(r.sold):z(0))+'</td><td class="num" style="color:'+SKC.oth+'">'+(r.oth?'−'+fmt(r.oth):z(0))+'</td><td class="num">'+(r.adj?sgn(r.adj):z(0))+'</td><td class="num"><b'+(r.close<=10?' style="color:'+PL_RED+'"':'')+'>'+fmt(r.close)+'</b></td></tr>').join('')+
+      '<tr class="rtot"><td>Total '+s+'</td><td class="num">'+fmt(t('open'))+'</td><td class="num">+'+fmt(t('rec'))+'</td><td class="num">−'+fmt(t('sold'))+'</td><td class="num">−'+fmt(t('oth'))+'</td><td class="num">'+sgn(t('adj'))+'</td><td class="num">'+fmt(t('close'))+'</td></tr>'; });
+  sum+='</tbody></table>';
+  const topT=(key,col,sign)=>{ const r=R.rows.filter(x=>x[key]>0).sort((a,b)=>b[key]-a[key]).slice(0,10); return r.length?'<table class="rt2t"><tbody>'+r.map(x=>'<tr><td>'+esc(x.i.name)+'</td><td class="num" style="color:'+col+';font-weight:700">'+sign+fmt(x[key])+'</td></tr>').join('')+'</tbody></table>':'<div class="note">Nothing in this period.</div>'; };
+  const nm=id=>{ const it=item(id); return it?it.name:'(deleted item)'; };
+  const days=[]; R.moves.slice(0,400).forEach(m=>{ let g=days[days.length-1]; if(!g||g.d!==m.d){ g={d:m.d,r:[]}; days.push(g); } g.r.push(m); });
+  const mv=R.moves.length?'<table class="rt2t"><thead><tr><th>Time</th><th>Item</th><th>What happened</th><th class="num">Qty</th><th class="num">Left</th><th>Ref / note</th></tr></thead><tbody>'+days.map(g=>'<tr class="rgrp"><td colspan="6">'+esc(fdl(g.d))+'</td></tr>'+g.r.map(m=>'<tr><td>'+tm(m.at)+'</td><td>'+esc(nm(m.i))+'</td><td>'+esc(STOCK_KINDS[m.k]||m.k)+'</td><td class="num" style="color:'+(m.q>0?SKC.in:SKC.sold)+';font-weight:700">'+sgn(m.q)+'</td><td class="num">'+m.b+'</td><td>'+esc((m.ref||'')+(m.ref&&m.note?' — ':'')+(m.note||''))+'</td></tr>').join('')).join('')+'</tbody></table>'+(R.moves.length>400?'<div class="note">Showing the latest 400 of '+R.moves.length+' movements — choose fewer days to print the rest.</div>':''):'<div class="note">No stock movement in this period.</div>';
+  const foot='<div class="rfoot2"><span>Prepared on: <b>'+fdl(today())+'</b></span><span>Prepared by: <b>'+esc(st.reportBy||'Management')+(st.reportBy&&st.reportRole?', '+esc(st.reportRole):'')+'</b></span><span>Approved by: <u>'+'&nbsp;'.repeat(26)+'</u></span></div>';
+  const wave='<svg class="wave" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 22 C160 4 300 40 470 20 C610 4 720 8 800 0 L800 40 L0 40 Z" fill="#5fae4c" opacity=".55"/><path d="M0 30 C180 14 320 42 500 28 C640 18 740 20 800 12 L800 40 L0 40 Z" fill="'+RPT_GREEN+'"/></svg>';
+  if(!R.rows.length) return '<div class="rptdoc">'+head+'<p class="muted" style="text-align:center;margin:30px 0">No counted items. Tick “Count in units” on an item in Setup → Menu &amp; stock.</p>'+foot+wave+'</div>';
+  return '<div class="rptdoc skdoc">'+head+kpis+'<div class="rrow one">'+sec(1,'Stock In and Out by Item','chart',sum)+'</div><div class="rrow">'+sec(2,'What Came In','coins',topT('rec',SKC.in,'+'))+sec(3,'What Went Out','hand',topT('out',SKC.sold,'−'))+'</div><div class="rrow one">'+sec(4,'Movements by Date','user',mv)+'</div>'+foot+wave+'</div>';
+}
+stockPrintModal=function(){ modal('<div class="no-print"><h2 style="margin-top:0">Stock movement — print / save as PDF</h2></div><div id="rptDoc">'+stockDocHtml()+'</div><div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="stockDoPrint">🖨 Print / Save as PDF</button></div>'); };
+ACT.stockPrint=()=>stockPrintModal();
+ACT.stockDoPrint=()=>{ document.body.classList.remove('print-roll'); document.body.classList.add('print-a4'); let s=document.getElementById('pgStyle'); if(!s){ s=document.createElement('style'); s.id='pgStyle'; document.head.appendChild(s); } s.textContent='@page{size:A4 portrait;margin:8mm}'; window.print(); };
+(function(){ const st=document.createElement('style'); st.textContent=
+'.dtabs{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}.dtabs button{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid #d5dde8;border-radius:12px;padding:9px 18px;font-weight:700;color:#0b2447;font-size:15px;box-shadow:0 1px 4px rgba(11,36,71,.08)}.dtabs button svg{width:19px;height:19px;color:#c9901a}.dtabs button.on{background:linear-gradient(90deg,#0b2447,#17408f);color:#fff;border-color:#0b2447}.dtabs button.on svg{color:#e9c46a}'+
+'.skctl{margin-bottom:12px}'+
+'.sktiles{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px}.sktile{display:flex;gap:12px;align-items:center;border-radius:14px;padding:14px 16px;color:#fff;box-shadow:0 3px 10px rgba(11,36,71,.16)}.sktile .ski{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;flex:none}.sktile .ski svg{width:24px;height:24px}.sktile .l{font-size:13px;font-weight:600;opacity:.95}.sktile .v{font-size:27px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}.sktile .s{font-size:11.5px;opacity:.85}'+
+'.t-in{background:linear-gradient(140deg,#2a9a5a,#14532f)}.t-sold{background:linear-gradient(140deg,#ef9a3c,#b4541a)}.t-oth{background:linear-gradient(140deg,#e2574a,#962a20)}.t-adj{background:linear-gradient(140deg,#8a5cc4,#4e2a80)}.t-rem{background:linear-gradient(140deg,#2f64c4,#0b2447)}'+
+'.skio{grid-template-columns:1fr 1fr}.skin .dph{background:linear-gradient(90deg,#14532f,#1e7a46)}.skout .dph{background:linear-gradient(90deg,#8a3d10,#d9731a)}.skin .dph svg,.skout .dph svg{color:#fff}'+
+'.skbars{display:flex;flex-direction:column;gap:7px}.skb{display:grid;grid-template-columns:minmax(120px,38%) 1fr 70px;gap:10px;align-items:center;cursor:pointer;padding:2px 0}.skb .n{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.skb .n small{color:#889;font-size:11px}.skb .t{background:#eef1f5;border-radius:6px;height:14px;overflow:hidden}.skb .t i{display:block;height:100%;border-radius:6px}.skb b{text-align:right;font-variant-numeric:tabular-nums}.skb:hover .n{text-decoration:underline}'+
+'.sklow{background:#fff4e5;border:1.5px solid #f0b46a;border-radius:12px;padding:10px 14px;margin-bottom:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sklow>b{display:flex;gap:6px;align-items:center;color:#8a3d10}.sklow svg{width:18px;height:18px}.sklow .chip{border-color:#e0743a;color:#8a3d10;background:#fff}'+
+'.sktbl .dpb{padding:0}.sktbl table.gl{margin:0}.sktbl table.gl thead th{background:#e8eef8;color:#0b2447}.sktbl table.gl tr.gld td{background:#0b2447;color:#fff}.sktbl table.gl tr.gld td .muted{color:#cfd8e6}.sktbl table.gl tr.glt td{background:#e4f3e6}.sktbl table.gl td:last-child{white-space:nowrap}'+
+'.rptdoc .rt2t tr.rgrp td{background:#12462f;color:#fff;font-weight:800;font-size:12px;letter-spacing:.03em;padding:4px 9px}.skdoc .rt2t td,.skdoc .rt2t th{font-size:12px}'+
+'@media(max-width:1100px){.sktiles{grid-template-columns:repeat(3,1fr)}}@media(max-width:820px){.sktiles{grid-template-columns:1fr 1fr}.skio{grid-template-columns:1fr}}';
+document.head.appendChild(st); })();
+
 render();
 </script>
 </body>
