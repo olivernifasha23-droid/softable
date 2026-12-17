@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-17.97">
+<meta name="sb-build" content="havigo-2026-12-17.98">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -3309,6 +3309,8 @@ const tkLong=d=>d?new Date(d+'T12:00:00').toLocaleDateString('en-GB',{day:'numer
 const tkTrip=id=>id?TK().tr.find(t=>t.id===id):null;
 const tkTripLabel=t=>t?(t.name+(t.date?' · '+fd(t.date)+' '+tkYear(t.date):'')):'General — not for a trip';
 const tkTripUsed=id=>TK().inc.some(r=>r.trip===id)||TK().exp.some(r=>r.trip===id);
+/* the exact dates, always spelled out: one day, or from … to … */
+function tkDatesLabel(f,t){ return f===t?'Date: '+tkLong(f):'From '+tkLong(f)+' to '+tkLong(t); }
 function tkPeriodLabel(f,t){
   const last=(y,m)=>new Date(y,m,0).getDate(), fy=+f.slice(0,4), fm=+f.slice(5,7), fdn=+f.slice(8), ty=+t.slice(0,4), tm=+t.slice(5,7), tdn=+t.slice(8);
   if(f===t) return 'For the day '+tkLong(f);
@@ -3441,7 +3443,7 @@ function viewTruck(){
   let body='';
   if(tkTab==='stmt'){
     body='<div class="panel row" style="margin-bottom:10px;align-items:flex-end;gap:10px">'+tripSel(tkTripF)+'<div><label>From</label><input type="date" id="tkFrom2" value="'+tkFrom+'"></div><div><label>To</label><input type="date" id="tkTo2" value="'+tkTo+'"></div>'+(tkTripF&&tkTripF!=='__g'?'<button data-act="tkWholeTrip" title="Use the first and last date of this trip">Whole trip</button>':'')+'<button data-act="tkMonth">This month</button><button data-act="tkLast">Last month</button><button data-act="tkThisYear">This year</button><span style="flex:1"></span><button class="primary" data-act="tkReport" style="background:var(--navy);border-color:var(--navy)" title="Preview and print or save this statement as PDF">🖨 Print statement</button><div style="flex-basis:100%" class="muted"><b>'+esc(tkPeriodLabel(tkFrom,tkTo))+'</b> — choose a <b>specific date</b> (same date in From and To) or a <b>range of dates</b>, then press Print statement.</div><div style="flex-basis:100%"><button data-act="tkOpenAll">▾ Show all details</button> <button data-act="tkCloseAll">▸ Hide details</button> <span class="muted">Click a line such as “Mechanical issues” to show or hide its items.</span></div></div>'+
-      '<h3 class="sh">'+(tripName?'Trip statement — '+esc(tripName):'Statement of income &amp; expenses')+' <span style="font-weight:400;font-size:13px;opacity:.85">'+esc(tkPeriodLabel(tkFrom,tkTo))+'</span></h3><div class="panel" style="overflow:auto;max-width:820px">'+tkStmt(x,true)+'</div><p class="muted" style="margin-top:8px">The individual entries are in the Expenses and Income tabs. Use “Show trip” above to see what happened in one trip.</p><h3 class="sh" style="margin-top:14px">Daily income vs expenses'+(tripName?' — '+esc(tripName):'')+'</h3><div class="panel" style="overflow:auto;max-width:820px">'+tkDaily(x)+'</div>';
+      '<h3 class="sh">'+(tripName?'Trip statement — '+esc(tripName):'Statement of income &amp; expenses')+' <span style="font-weight:400;font-size:13px;opacity:.85">'+esc(tkDatesLabel(tkFrom,tkTo))+'</span></h3><div class="panel" style="overflow:auto;max-width:820px">'+tkStmt(x,true)+'</div><p class="muted" style="margin-top:8px">The individual entries are in the Expenses and Income tabs. Use “Show trip” above to see what happened in one trip.</p><h3 class="sh" style="margin-top:14px">Daily income vs expenses'+(tripName?' — '+esc(tripName):'')+' <span style="font-weight:400;font-size:13px;opacity:.85">'+esc(tkDatesLabel(tkFrom,tkTo))+'</span></h3><div class="panel" style="overflow:auto;max-width:820px">'+tkDaily(x)+'</div>';
   } else if(tkTab==='trips'){
     const d=tkTripsData(tkFrom,tkTo,tkQ);
     body='<h3 class="sh">Trips <span style="font-weight:400;font-size:13px;opacity:.85">income, expenses and profit of each trip — '+esc(tkPeriodLabel(tkFrom,tkTo)).replace('For the ','')+'</span></h3><div class="panel" style="overflow:auto"><div class="row" style="margin-bottom:8px;align-items:flex-end"><div style="flex:1;min-width:260px"><label>Search a trip</label><input id="tkSearch" value="'+esc(tkQ)+'" placeholder="Type the trip — e.g. Huye, Kigali, Musanze…" style="width:100%" autocomplete="off"></div><button class="primary" data-act="tkTripAdd">+ New trip</button></div><p class="muted" style="margin:0 0 8px">Add your trips here first (for example “Trip to Bugesera from Huye”), then choose them when you record income and expenses. The figures follow the dates above.</p>'+tkTripsTable(d,true)+'</div>';
@@ -3803,7 +3805,7 @@ function tkReportHtml(){
   const st=S.settings, T=TK(), trip=tkTrip(tkRTrip), gen=tkRTrip==='__g', x=trip?tkSummary(tkFrom,tkTo,{trip:trip.id}):(gen?tkSummary(tkFrom,tkTo,{trip:''}):tkSummary(tkFrom,tkTo)), money=n=>fmt(n);
   const initials=(st.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
   const logo=st.logo?'<img class="logo" src="'+st.logo+'" alt="">':'<span class="logo mono">'+esc(initials)+'</span>';
-  const per=tkPeriodLabel(tkFrom,tkTo);
+  const per=tkDatesLabel(tkFrom,tkTo);
   const head='<div class="rh1"><div class="rbrand">'+logo+'<div><div class="rname">'+esc(st.name)+'</div>'+(st.tagline?'<div class="rtag">'+esc(st.tagline)+'</div>':'')+'<div class="rcontact">'+[st.tin?'TIN: '+esc(st.tin):'',esc(st.address||''),st.phone?'Tel: '+esc(st.phone):'',esc(st.email||'')].filter(Boolean).join(' · ')+'</div></div></div>'+
     '<div class="rtitle">'+rptIcon('chart','rgba(255,255,255,.18)')+'<div><div class="rt1">'+(trip?'Trip Statement — '+esc(trip.name):(gen?'Statement — General (not linked to a trip)':'Truck Income &amp; Expense Statement'))+'</div><div class="rt2">'+esc(tkTitle())+(trip&&trip.date?' · trip of '+fd(trip.date)+' '+tkYear(trip.date):'')+' · '+esc(per)+'</div></div></div></div><div class="rline"></div>';
   const lossy=x.profit<0, pcol=lossy?PL_RED:'#12462f', pbg=lossy?'#fbe6e3':'#e4f3e6';
