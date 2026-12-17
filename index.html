@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-08.63">
+<meta name="sb-build" content="havigo-2026-12-17.97">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -1212,7 +1212,7 @@ document.addEventListener('change',e=>{
   if(el.id==='orderWaiter'){ const o=order(curOrder); if(o&&o.status==='open'){ o.waiterId=el.value; save(); render(); } return; }
   if(el.id==='waiterSel'){ const w=waiter(el.value); if(!w){ S.waiter=''; save(); return; } const wp=w.manager?S.settings.managerPin:w.pin; if(wp){ const p=prompt('PIN for '+w.name); if(p!==wp){ toast('Wrong PIN'); render(); return; } } S.waiter=w.id; save(); return; }
   if(el.id==='periodSel'){ if(el.value!=='custom'){ const r=periodRange(el.value); repFrom=r[0]; repTo=r[1]; render(); } return; }
-  if(el.id==='tkFrom'){ tkFrom=el.value||tkFrom; render(); return; } if(el.id==='tkTo'){ tkTo=el.value||tkTo; render(); return; }
+  if(el.id==='tkFrom'||el.id==='tkFrom2'){ tkFrom=el.value||tkFrom; if(tkFrom>tkTo) tkTo=tkFrom; render(); return; } if(el.id==='tkTo'||el.id==='tkTo2'){ tkTo=el.value||tkTo; if(tkFrom>tkTo) tkFrom=tkTo; render(); return; }
   if(el.id==='deptSpread'){ deptSpread=el.value; render(); return; }
   if(el.id==='glFrom'){ glFrom=el.value||glFrom; if(glFrom>glTo) glTo=glFrom; render(); return; } if(el.id==='glTo'){ glTo=el.value||glTo; if(glTo<glFrom) glFrom=glTo; render(); return; } if(el.id==='glType'){ glType=el.value; render(); return; } if(el.id==='glOrder'){ glOrder=el.value; render(); return; } if(el.id==='glBy'){ glBy=el.value; render(); return; }
   if(el.id==='repFrom'){ repFrom=el.value||repFrom; render(); return; } if(el.id==='repTo'){ repTo=el.value||repTo; render(); return; }
@@ -3311,6 +3311,7 @@ const tkTripLabel=t=>t?(t.name+(t.date?' · '+fd(t.date)+' '+tkYear(t.date):''))
 const tkTripUsed=id=>TK().inc.some(r=>r.trip===id)||TK().exp.some(r=>r.trip===id);
 function tkPeriodLabel(f,t){
   const last=(y,m)=>new Date(y,m,0).getDate(), fy=+f.slice(0,4), fm=+f.slice(5,7), fdn=+f.slice(8), ty=+t.slice(0,4), tm=+t.slice(5,7), tdn=+t.slice(8);
+  if(f===t) return 'For the day '+tkLong(f);
   if(f.slice(0,7)===t.slice(0,7)&&fdn===1&&tdn===last(ty,tm)) return 'For the month ended '+tkLong(t);
   if(fy===ty&&fm===1&&fdn===1&&tm===12&&tdn===31) return 'For the year ended '+tkLong(t);
   return 'For the period '+tkLong(f)+' to '+tkLong(t);
@@ -3434,12 +3435,12 @@ function viewTruck(){
   const T=TK(); if(tkTripF&&tkTripF!=='__g'&&!tkTrip(tkTripF)) tkTripF='';
   const x=tkTripF?tkSummary(tkFrom,tkTo,{trip:tkTripF==='__g'?'':tkTripF}):tkSummary(tkFrom,tkTo), tripName=tkTripF==='__g'?'General — not linked to a trip':(tkTripF?(tkTrip(tkTripF)||{}).name:''), kc=(i,cls,l,v,extra)=>'<div class="kpi ic">'+icoSpan(i,cls)+'<div><div class="l">'+l+'</div><div class="v"'+(extra||'')+'>'+v+'</div></div></div>';
   const crOpen=x.credit.rec.per.filter(p=>p.balance>0).length+x.credit.pay.per.filter(p=>p.balance>0).length;
-  const tabs=[['exp','Expenses',x.exp.length],['inc','Income',x.inc.length],['credit','On credit',crOpen||null],['trips','Trips',null],['loans','Loans',T.loans.length||null],['stmt','Statement',null]];
+  const tabs=[['exp','Expenses',x.exp.length],['inc','Income',x.inc.length],['credit','On credit',crOpen||null],['owe','Loan report',null],['trips','Trips',null],['loans','Loans',T.loans.length||null],['stmt','Statement',null]];
   const tripSel=(val)=>'<div><label>Show trip</label><select id="tkTripF"><option value="">All trips</option><option value="__g"'+(val==='__g'?' selected':'')+'>General (no trip)</option>'+T.tr.slice().sort((a,b)=>a.date<b.date?1:-1).map(t=>'<option value="'+t.id+'"'+(t.id===val?' selected':'')+'>'+esc(tkTripLabel(t))+'</option>').join('')+'</select></div>';
   const tf=r=>!tkTripF||(tkTripF==='__g'?!r.trip:r.trip===tkTripF);
   let body='';
   if(tkTab==='stmt'){
-    body='<div class="panel row" style="margin-bottom:10px;align-items:flex-end">'+tripSel(tkTripF)+'<button data-act="tkOpenAll">▾ Show all details</button><button data-act="tkCloseAll">▸ Hide details</button><span class="muted">Click a line such as “Mechanical issues” to show or hide its items.</span></div>'+
+    body='<div class="panel row" style="margin-bottom:10px;align-items:flex-end;gap:10px">'+tripSel(tkTripF)+'<div><label>From</label><input type="date" id="tkFrom2" value="'+tkFrom+'"></div><div><label>To</label><input type="date" id="tkTo2" value="'+tkTo+'"></div>'+(tkTripF&&tkTripF!=='__g'?'<button data-act="tkWholeTrip" title="Use the first and last date of this trip">Whole trip</button>':'')+'<button data-act="tkMonth">This month</button><button data-act="tkLast">Last month</button><button data-act="tkThisYear">This year</button><span style="flex:1"></span><button class="primary" data-act="tkReport" style="background:var(--navy);border-color:var(--navy)" title="Preview and print or save this statement as PDF">🖨 Print statement</button><div style="flex-basis:100%" class="muted"><b>'+esc(tkPeriodLabel(tkFrom,tkTo))+'</b> — choose a <b>specific date</b> (same date in From and To) or a <b>range of dates</b>, then press Print statement.</div><div style="flex-basis:100%"><button data-act="tkOpenAll">▾ Show all details</button> <button data-act="tkCloseAll">▸ Hide details</button> <span class="muted">Click a line such as “Mechanical issues” to show or hide its items.</span></div></div>'+
       '<h3 class="sh">'+(tripName?'Trip statement — '+esc(tripName):'Statement of income &amp; expenses')+' <span style="font-weight:400;font-size:13px;opacity:.85">'+esc(tkPeriodLabel(tkFrom,tkTo))+'</span></h3><div class="panel" style="overflow:auto;max-width:820px">'+tkStmt(x,true)+'</div><p class="muted" style="margin-top:8px">The individual entries are in the Expenses and Income tabs. Use “Show trip” above to see what happened in one trip.</p><h3 class="sh" style="margin-top:14px">Daily income vs expenses'+(tripName?' — '+esc(tripName):'')+'</h3><div class="panel" style="overflow:auto;max-width:820px">'+tkDaily(x)+'</div>';
   } else if(tkTab==='trips'){
     const d=tkTripsData(tkFrom,tkTo,tkQ);
@@ -3452,6 +3453,8 @@ function viewTruck(){
       '<h3 class="sh" style="margin-top:14px">Repayments in this period</h3><div class="panel" style="overflow:auto"><table><thead><tr><th>Date</th><th>Loan</th><th>Note</th><th class="num">Principal</th><th class="num">Interest</th><th></th></tr></thead><tbody>'+
       (lo.repIn.map(r=>{ const l=T.loans.find(z=>z.id===r.loanId); return '<tr><td style="white-space:nowrap">'+fd(r.date)+'<div class="muted" style="font-size:11px">'+tkYear(r.date)+'</div></td><td>'+esc(l?l.lender:'—')+'</td><td>'+esc(r.desc||'')+'</td><td class="num">'+tkMoney(r.principal,1)+'</td><td class="num">'+tkMoney(r.interest,1)+'</td>'+tkAct('rep',r.id)+'</tr>'; }).join('')||'<tr><td colspan="6" class="empty">No repayment in this period.</td></tr>')+
       (lo.repIn.length?'<tr style="border-top:2px solid var(--navy);background:#eaf2fb"><td colspan="3"><b>Total</b></td><td class="num"><b>'+fmt(lo.principal)+'</b></td><td class="num"><b>'+fmt(lo.interest)+'</b></td><td></td></tr>':'')+'</tbody></table></div>';
+  } else if(tkTab==='owe'){
+    body=tkOweView();
   } else if(tkTab==='credit'){
     body=tkCreditView(x);
   } else if(tkTab==='inc'){
@@ -3467,7 +3470,7 @@ function viewTruck(){
   }
   const lo=x.loan;
   return pageHead('truck',esc(tkTitle()),'Record the income and every expense of the truck, trip by trip — print the statements any time'+(T.driver?' · Driver: '+esc(T.driver):''))+
-    '<div class="panel row" style="margin-bottom:12px"><div><label>From</label><input type="date" id="tkFrom" value="'+tkFrom+'"></div><div><label>To</label><input type="date" id="tkTo" value="'+tkTo+'"></div><button data-act="tkMonth">This month</button><button data-act="tkLast">Last month</button><button data-act="tkThisYear">This year</button><span style="flex:1"></span><button data-act="tkTripAdd" title="Add a trip name before recording its income and expenses">+ New trip</button><button class="primary" data-act="tkEntry" style="background:#17408f;border-color:#17408f" title="One screen: trip + date, income, every expense category, technical issues">＋ Trip entry</button><button class="primary" data-act="tkAdd" data-k="inc">+ Income</button><button class="primary" data-act="tkAdd" data-k="exp" style="background:#d9822b;border-color:#d9822b">+ Expense</button><button data-act="tkCats" title="Add or rename expense categories and their items">⚙ Categories</button><button data-act="tkInfo" title="Truck name, plate number, driver">⚙ Truck details</button><button class="primary" data-act="tkReport" style="background:var(--navy);border-color:var(--navy)">🖨 Print / PDF report</button><div style="flex-basis:100%" class="muted"><b>'+esc(tkPeriodLabel(tkFrom,tkTo))+'</b> — pick “This month”, “This year” or choose your own dates.</div>'+(tripName?'<div style="flex-basis:100%;background:#fff6dc;border:1px solid #ecd48a;border-radius:8px;padding:6px 10px">Showing only: <b>'+esc(tripName)+'</b> — the figures below are for this trip. <button class="sm" data-act="tkAllTrips">Show all trips</button></div>':'')+'</div>'+
+    '<div class="panel row" style="margin-bottom:12px"><div><label>From</label><input type="date" id="tkFrom" value="'+tkFrom+'"></div><div><label>To</label><input type="date" id="tkTo" value="'+tkTo+'"></div><button data-act="tkMonth">This month</button><button data-act="tkLast">Last month</button><button data-act="tkThisYear">This year</button><span style="flex:1"></span><button data-act="tkTripAdd" title="Add a trip name before recording its income and expenses">+ New trip</button><button class="primary" data-act="tkEntry" style="background:#17408f;border-color:#17408f" title="One screen: trip + date, income, every expense category, technical issues">＋ Trip entry</button><button data-act="tkCats" title="Add or rename expense categories and their items">⚙ Categories</button><button data-act="tkInfo" title="Truck name, plate number, driver">⚙ Truck details</button><button class="primary" data-act="tkReport" style="background:var(--navy);border-color:var(--navy)">🖨 Print / PDF report</button><div style="flex-basis:100%" class="muted"><b>'+esc(tkPeriodLabel(tkFrom,tkTo))+'</b> — pick “This month”, “This year” or choose your own dates.</div>'+(tripName?'<div style="flex-basis:100%;background:#fff6dc;border:1px solid #ecd48a;border-radius:8px;padding:6px 10px">Showing only: <b>'+esc(tripName)+'</b> — the figures below are for this trip. <button class="sm" data-act="tkAllTrips">Show all trips</button></div>':'')+'</div>'+
     '<div class="kpis">'+kc('coins','green','Total income',fmt(x.income))+kc('expenses','orange','Total expenses',fmt(x.expense))+kc(x.profit<0?'alert':'trend',x.profit<0?'red':'blue',x.profit<0?'Loss':'Profit',tkMoney(x.profit),' style="color:'+plColor(x.profit)+'"')+kc('debts','navy','Margin',x.income?x.margin.toFixed(1)+'%':'—',' style="color:'+plColor(x.profit)+'"')+(lo&&lo.active?kc('user','gold','Loan balance',fmt(lo.close),' style="color:'+(lo.close>0?PL_RED:PL_GREEN)+'"'):'')+(x.credit.rec.active?kc('debts','blue','To receive (on credit)',fmt(x.credit.rec.close),' style="color:'+(x.credit.rec.close>0?'#17408f':PL_GREEN)+'"'):'')+(x.credit.pay.active?kc('expenses','orange','To pay (on credit)',fmt(x.credit.pay.close),' style="color:'+(x.credit.pay.close>0?PL_RED:PL_GREEN)+'"'):'')+'</div>'+
     '<div class="tabs">'+tabs.map(t=>'<button data-act="tkTab" data-id="'+t[0]+'" class="'+(tkTab===t[0]?'on':'')+'">'+t[1]+(t[2]!=null?'<span class="cnt">'+t[2]+'</span>':'')+'</button>').join('')+'</div>'+body;
 }
@@ -3482,7 +3485,7 @@ function tkCrBadge(r,kind,side){
 function tkCreditPanel(kind,s){
   const inc=kind==='inc', rows=s.per.filter(p=>tkCrAll||p.balance>0), title=inc?'Money to receive — services done on credit':'Money to pay — expenses bought on credit', who=inc?'Customer':'Supplier', btn=inc?'Receive':'Pay', col=inc?'#17408f':'#a34a12';
   const parties=s.parties.length?'<div class="row" style="margin:0 0 10px;gap:8px">'+s.parties.map(p=>'<div class="tkpty" style="border-color:'+col+'"><div class="muted" style="font-size:12px">'+esc(p.name)+(p.n>1?' · '+p.n+' entries':'')+'</div><div style="font-weight:800;font-size:17px;color:'+col+'">'+fmt(p.amt)+'</div></div>').join('')+'</div>':'';
-  return '<h3 class="sh" style="margin-top:14px">'+title+' <span style="font-weight:400;font-size:13px;opacity:.85">as at '+esc(tkLong(tkTo))+'</span></h3><div class="panel" style="overflow:auto"><div class="row" style="margin-bottom:8px;align-items:center"><div style="font-size:15px">Total '+(inc?'to receive':'to pay')+': <b style="font-size:20px;color:'+col+'">'+fmt(s.close)+'</b> RWF</div><span style="flex:1"></span><button class="primary" data-act="tkAdd" data-k="'+kind+'">'+(inc?'+ Income on credit':'+ Expense on credit')+'</button><button data-act="tkPayAdd" data-kind="'+kind+'">'+(inc?'+ Money received':'+ Payment made')+'</button></div>'+parties+
+  return '<h3 class="sh" style="margin-top:14px">'+title+' <span style="font-weight:400;font-size:13px;opacity:.85">as at '+esc(tkLong(tkTo))+'</span></h3><div class="panel" style="overflow:auto"><div class="row" style="margin-bottom:8px;align-items:center"><div style="font-size:15px">Total '+(inc?'to receive':'to pay')+': <b style="font-size:20px;color:'+col+'">'+fmt(s.close)+'</b> RWF</div><span style="flex:1"></span><button class="primary" data-act="tkEntry" title="Record it in the Trip entry screen and choose “On credit”">＋ Trip entry (on credit)</button><button data-act="tkPayAdd" data-kind="'+kind+'">'+(inc?'+ Money received':'+ Payment made')+'</button></div>'+parties+
     '<table><thead><tr><th>Date</th><th>'+who+'</th><th>Trip / description</th><th class="num">Amount</th><th class="num">'+(inc?'Received':'Paid')+'</th><th class="num">Balance</th><th>Due</th><th></th></tr></thead><tbody>'+
     (rows.map(p=>{ const r=p.rec, late=p.balance>0&&r.due&&r.due<today(); return '<tr><td style="white-space:nowrap">'+fd(r.date)+'<div class="muted" style="font-size:11px">'+tkYear(r.date)+'</div></td><td><b>'+esc(r.party||'—')+'</b></td><td style="min-width:180px">'+(inc?tkTripCell(r)+((r.desc||'')?' · ':''):'')+esc((inc?[r.desc]:[r.cat,r.item,r.desc]).filter(Boolean).join(' — '))+'</td><td class="num">'+fmt(r.amount)+'</td><td class="num">'+tkMoney(p.paid,1)+'</td><td class="num" style="font-weight:700;color:'+(p.balance>0?col:PL_GREEN)+'">'+(p.balance>0?fmt(p.balance):'✓ settled')+'</td><td style="white-space:nowrap">'+(r.due?'<span style="color:'+(late?PL_RED:'inherit')+'">'+fd(r.due)+' '+tkYear(r.due)+(late?' · overdue':'')+'</span>':'<span class="muted">—</span>')+'</td><td style="white-space:nowrap">'+(p.balance>0?'<button class="sm primary" data-act="tkPayAdd" data-kind="'+kind+'" data-rec="'+r.id+'">'+btn+'</button> ':'')+'<button class="sm" data-act="tkEdit" data-k="'+kind+'" data-id="'+r.id+'" title="Edit the entry">✎</button></td></tr>'; }).join('')||'<tr><td colspan="8" class="empty">'+(inc?'No money to receive. When you record income, choose “On credit” if the customer will pay later.':'No expense on credit. When you record an expense, choose “On credit” if you will pay later.')+'</td></tr>')+
     (rows.length?'<tr style="border-top:2px solid var(--navy);background:#eaf2fb"><td colspan="3"><b>Total</b></td><td class="num"><b>'+fmt(tkSum(rows.map(p=>p.rec),'amount'))+'</b></td><td class="num"><b>'+fmt(tkSum(rows,'paid'))+'</b></td><td class="num"><b>'+fmt(tkSum(rows,'balance'))+'</b></td><td colspan="2"></td></tr>':'')+'</tbody></table></div>';
@@ -3815,12 +3818,70 @@ function tkReportHtml(){
   const wave='<svg class="wave" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 22 C160 4 300 40 470 20 C610 4 720 8 800 0 L800 40 L0 40 Z" fill="#5fae4c" opacity=".55"/><path d="M0 30 C180 14 320 42 500 28 C640 18 740 20 800 12 L800 40 L0 40 Z" fill="'+RPT_GREEN+'"/></svg>';
   return '<div class="rptdoc tkdoc">'+head+kpiHtml+body+foot+wave+'</div>';
 }
+
+/* ================= LOAN REPORT — who owes us money and who we owe ================= */
+let tkAsAt='', tkOweParty='';
+function tkOweData(asAt){
+  const cr=tkCredit('0000-01-01',asAt), lo=tkLoans('0000-01-01',asAt), trn=r=>{ const t=tkTrip(r.trip); return t?t.name:''; };
+  const A=[], B=[];
+  cr.rec.per.filter(p=>p.balance>0).forEach(p=>A.push({kind:'inc',id:p.rec.id,party:p.rec.party||'—',date:p.rec.date,label:[trn(p.rec),p.rec.desc].filter(Boolean).join(' — ')||'Income on credit',amount:p.rec.amount,paid:p.paid,balance:p.balance,due:p.rec.due||''}));
+  cr.pay.per.filter(p=>p.balance>0).forEach(p=>B.push({kind:'exp',id:p.rec.id,party:p.rec.party||'—',date:p.rec.date,label:[p.rec.cat,p.rec.item,p.rec.desc,trn(p.rec)].filter(Boolean).join(' — ')||'Expense on credit',amount:p.rec.amount,paid:p.paid,balance:p.balance,due:p.rec.due||''}));
+  lo.per.filter(l=>l.balance>0).forEach(l=>B.push({kind:'loan',id:l.loan.id,party:l.loan.lender||'Lender',date:l.loan.date,label:'Loan received'+(l.loan.desc?' — '+l.loan.desc:'')+(l.loan.rate?' · rate '+l.loan.rate:''),amount:l.loan.amount,paid:l.principal,balance:l.balance,due:''}));
+  const group=list=>{ const g={}; list.forEach(e=>{ const nm=(e.party||'—').trim()||'—', k=nm.toLowerCase(); const o=g[k]||(g[k]={key:k,name:nm,entries:[],total:0,overdue:0}); o.entries.push(e); o.total+=e.balance; if(e.due&&e.due<asAt) o.overdue+=e.balance; }); const L=Object.values(g); L.forEach(p=>p.entries.sort((x,y)=>x.date<y.date?-1:1)); return L.sort((x,y)=>y.total-x.total); };
+  const a=group(A), b=group(B), names={}; a.concat(b).forEach(p=>{ names[p.key]=p.name; });
+  return {a:a,b:b,names:names};
+}
+function tkOweTable(parties,owedToUs,act,asAt){
+  const col=owedToUs?'#17408f':PL_RED, tag={inc:'',exp:'<span class="tkcatb" style="background:#fdeedd;color:#8a4b1f">Supplier</span> ',loan:'<span class="tkcatb" style="background:#f3e5f5;color:#6a1b9a">Loan</span> '};
+  const days=d=>Math.round((new Date(asAt+'T00:00:00')-new Date(d+'T00:00:00'))/86400000);
+  const nc=act?8:7;
+  let h='<table class="tkst"><thead><tr><th>Date</th><th>Description</th><th class="num">Amount</th><th class="num">'+(owedToUs?'Received':'Paid')+'</th><th class="num">Balance</th><th>Due date</th>'+(act?'<th class="no-print"></th>':'')+'</tr></thead><tbody>';
+  if(!parties.length) h+='<tr><td colspan="'+(nc-1)+'" style="text-align:center;color:#777;padding:12px">'+(owedToUs?'Nobody owes you money at this date.':'You owe nobody at this date.')+'</td></tr>';
+  parties.forEach(p=>{
+    h+='<tr class="rtot"><td colspan="'+(act?4:4)+'"><b>'+esc(p.name)+'</b> <span class="muted" style="font-weight:400">· '+p.entries.length+' entr'+(p.entries.length===1?'y':'ies')+(p.overdue>0?' · <span style="color:'+PL_RED+';font-weight:700">'+fmt(p.overdue)+' overdue</span>':'')+'</span></td><td class="num" style="color:'+col+'"><b>'+fmt(p.total)+'</b></td><td></td>'+(act?'<td class="no-print"></td>':'')+'</tr>';
+    p.entries.forEach(e=>{ const late=e.due&&e.due<asAt;
+      const btn=act?'<td class="no-print" style="white-space:nowrap;text-align:right">'+(e.kind==='loan'?'<button class="sm primary" data-act="tkAdd" data-k="rep">Repay</button>':'<button class="sm primary" data-act="tkPayAdd" data-kind="'+e.kind+'" data-rec="'+e.id+'">'+(e.kind==='inc'?'Receive':'Pay')+'</button>')+'</td>':'';
+      h+='<tr><td style="white-space:nowrap;padding-left:18px">'+fd(e.date)+' '+tkYear(e.date)+'</td><td>'+tag[e.kind]+esc(e.label)+'</td><td class="num">'+fmt(e.amount)+'</td><td class="num">'+tkMoney(e.paid,1)+'</td><td class="num"><b>'+fmt(e.balance)+'</b></td><td style="white-space:nowrap">'+(e.due?'<span style="color:'+(late?PL_RED:'inherit')+'">'+fd(e.due)+' '+tkYear(e.due)+(late?' · '+days(e.due)+' days overdue':'')+'</span>':'<span class="muted">—</span>')+'</td>'+btn+'</tr>'; });
+  });
+  if(parties.length) h+='<tr class="stH"><td colspan="4">TOTAL '+(owedToUs?'OWED TO US':'WE OWE')+'</td><td class="num">'+fmt(tkSum(parties,'total'))+'</td><td></td>'+(act?'<td class="no-print"></td>':'')+'</tr>';
+  return h+'</tbody></table>';
+}
+function tkOweBoxes(totA,totB){
+  const net=totA-totB, box=(l,v,c,sub)=>'<div class="panel" style="margin:0;padding:10px 14px"><div class="muted" style="font-size:12px;font-weight:700">'+l+'</div><div style="font-size:22px;font-weight:800;color:'+c+'">'+v+'</div>'+(sub?'<div class="muted" style="font-size:11.5px">'+sub+'</div>':'')+'</div>';
+  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0">'+box('THEY OWE US',fmt(totA),'#17408f','money to receive')+box('WE OWE',fmt(totB),PL_RED,'suppliers on credit + loans')+box(net>=0?'NET: OTHERS OWE US MORE':'NET: WE OWE MORE',fmt(Math.abs(net)),net>=0?PL_GREEN:PL_RED,'they owe us − we owe')+'</div>';
+}
+function tkOweView(){
+  const asAt=tkAsAt||today(), d=tkOweData(asAt);
+  if(tkOweParty&&!d.names[tkOweParty]) tkOweParty='';
+  const fa=tkOweParty?d.a.filter(p=>p.key===tkOweParty):d.a, fb=tkOweParty?d.b.filter(p=>p.key===tkOweParty):d.b, totA=tkSum(fa,'total'), totB=tkSum(fb,'total');
+  const names=Object.keys(d.names).sort((x,y)=>d.names[x].localeCompare(d.names[y]));
+  return '<div class="panel row" style="margin-bottom:10px;align-items:flex-end;gap:10px"><div><label>As at</label><input type="date" id="tkAsAt" value="'+asAt+'"></div><div><label>Person / company</label><select id="tkOweParty"><option value="">Everyone</option>'+names.map(k=>'<option value="'+esc(k)+'"'+(k===tkOweParty?' selected':'')+'>'+esc(d.names[k])+'</option>').join('')+'</select></div><button data-act="tkAsAtToday">Today</button><span style="flex:1"></span><button class="primary" data-act="tkOwePrint" style="background:var(--navy);border-color:var(--navy)">🖨 Print report</button><div style="flex-basis:100%" class="muted">Who owes us and who we owe as at <b>'+esc(tkLong(asAt))+'</b>. Pick a person or company to print their own statement. Use <b>Receive</b> / <b>Pay</b> when money comes in or goes out.</div></div>'+
+    tkOweBoxes(totA,totB)+
+    '<h3 class="sh">Who owes us money <span style="font-weight:400;font-size:13px;opacity:.85">customers — services done on credit</span></h3><div class="panel" style="overflow:auto">'+tkOweTable(fa,true,true,asAt)+'</div>'+
+    '<h3 class="sh" style="margin-top:14px">Who we owe money <span style="font-weight:400;font-size:13px;opacity:.85">suppliers on credit and loans received</span></h3><div class="panel" style="overflow:auto">'+tkOweTable(fb,false,true,asAt)+'</div>'+
+    '<p class="muted" style="margin-top:8px">Services and expenses on credit are recorded in <b>＋ Trip entry</b> (choose “On credit”). Loans received are recorded in the <b>Loans</b> tab.</p>';
+}
+function tkOweDocHtml(){
+  const st=S.settings, asAt=tkAsAt||today(), d=tkOweData(asAt);
+  const fa=tkOweParty?d.a.filter(p=>p.key===tkOweParty):d.a, fb=tkOweParty?d.b.filter(p=>p.key===tkOweParty):d.b, totA=tkSum(fa,'total'), totB=tkSum(fb,'total');
+  const initials=(st.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+  const logo=st.logo?'<img class="logo" src="'+st.logo+'" alt="">':'<span class="logo mono">'+esc(initials)+'</span>';
+  const who=tkOweParty?d.names[tkOweParty]:'';
+  const head='<div class="rh1"><div class="rbrand">'+logo+'<div><div class="rname">'+esc(st.name)+'</div>'+(st.tagline?'<div class="rtag">'+esc(st.tagline)+'</div>':'')+'<div class="rcontact">'+[st.tin?'TIN: '+esc(st.tin):'',esc(st.address||''),st.phone?'Tel: '+esc(st.phone):'',esc(st.email||'')].filter(Boolean).join(' · ')+'</div></div></div>'+
+    '<div class="rtitle">'+rptIcon('hand','rgba(255,255,255,.18)')+'<div><div class="rt1">'+(who?'Statement of account — '+esc(who):'Loan report — who owes us and who we owe')+'</div><div class="rt2">'+esc(tkTitle())+' · as at '+esc(tkLong(asAt))+'</div></div></div></div><div class="rline"></div>';
+  const sec=(t,ic,b)=>'<div class="rsec" style="margin-top:12px"><div class="rsh">'+rptIcon(ic,'rgba(255,255,255,.2)')+'<b>'+t+'</b></div><div class="rsb">'+b+'</div></div>';
+  const foot='<div class="rfoot2"><span>Prepared on: <b>'+fdl(today())+'</b></span><span>Prepared by: <b>'+esc(st.reportBy||'Management')+(st.reportBy&&st.reportRole?', '+esc(st.reportRole):'')+'</b></span><span>Approved by: <u>&nbsp;'+'&nbsp;'.repeat(26)+'</u></span></div>';
+  return '<div class="rptdoc tkdoc">'+head+tkOweBoxes(totA,totB)+sec('Who owes us money','coins',tkOweTable(fa,true,false,asAt))+sec('Who we owe money','wallet',tkOweTable(fb,false,false,asAt))+foot+'</div>';
+}
+function tkOweModal(){
+  modal('<div class="no-print"><h2 style="margin-top:0">Loan report — print or save as PDF</h2><p class="muted" style="margin:0 0 8px">As at <b>'+esc(tkLong(tkAsAt||today()))+'</b>'+(tkOweParty?' · only <b>'+esc(tkOweData(tkAsAt||today()).names[tkOweParty]||'')+'</b>':' · everyone')+'. Change the date or the person on the Loan report tab.</p></div><div id="tkOweDoc">'+tkOweDocHtml()+'</div><div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="tkPrintP">🖨 Print / Save as PDF</button></div>');
+}
 function tkReportModal(){
   const st=S.settings, f=(id,l,v,ph,w)=>'<div><label>'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" placeholder="'+ph+'" style="width:'+w+'"></div>', trip=tkTrip(tkRTrip);
   const cb=(id,l,on)=>'<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'> '+l+'</label>';
-  modal('<div class="no-print"><h2 style="margin-top:0">'+(trip?'Trip statement — '+esc(trip.name):(tkRTrip==='__g'?'General expenses':'Truck report'))+' — print or save as PDF</h2><div class="row">'+f('tkRBy','Prepared by (name)',st.reportBy,'Your name','200px')+f('tkRRole','Title',st.reportRole,'e.g. Manager','180px')+'</div><div class="row" style="margin-top:8px;gap:18px">'+cb('tkRItems','Show the items (e.g. Battery, Brakes) under each category',tkRI)+cb('tkRDaily','Show daily income vs expenses',tkRD)+(trip||tkRTrip==='__g'?'':cb('tkRTrips','Show profit or loss per trip',tkRT))+'</div><p class="muted" style="margin:6px 0 10px"><b>'+esc(tkPeriodLabel(tkFrom,tkTo))+'</b> — change the dates on the Truck page. The page prints sideways (landscape).</p></div><div id="tkDoc">'+tkReportHtml()+'</div><div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="tkPrint">🖨 Print / Save as PDF</button></div>');
+  modal('<div class="no-print"><h2 style="margin-top:0">'+(trip?'Trip statement — '+esc(trip.name):(tkRTrip==='__g'?'General expenses':'Truck report'))+' — print or save as PDF</h2><div class="row">'+f('tkRBy','Prepared by (name)',st.reportBy,'Your name','200px')+f('tkRRole','Title',st.reportRole,'e.g. Manager','180px')+'</div><div class="row" style="margin-top:8px;gap:18px">'+cb('tkRItems','Show the items (e.g. Battery, Brakes) under each category',tkRI)+cb('tkRDaily','Show daily income vs expenses',tkRD)+(trip||tkRTrip==='__g'?'':cb('tkRTrips','Show profit or loss per trip',tkRT))+'</div><p class="muted" style="margin:6px 0 10px"><b>'+esc(tkPeriodLabel(tkFrom,tkTo))+'</b> — change the dates on the Truck page or in the Statement tab. The page prints sideways (landscape).</p></div><div id="tkDoc">'+tkReportHtml()+'</div><div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="tkPrint">🖨 Print / Save as PDF</button></div>');
 }
-function tkPrint(){ document.body.classList.remove('print-a4','print-roll'); document.body.classList.add('print-a4'); let s=document.getElementById('pgStyle'); if(!s){ s=document.createElement('style'); s.id='pgStyle'; document.head.appendChild(s); } s.textContent='@page{size:A4 landscape;margin:8mm}'; window.print(); }
+function tkPrint(portrait){ document.body.classList.remove('print-a4','print-roll'); document.body.classList.add('print-a4'); let s=document.getElementById('pgStyle'); if(!s){ s=document.createElement('style'); s.id='pgStyle'; document.head.appendChild(s); } s.textContent=portrait===true?'@page{size:A4 portrait;margin:10mm}':'@page{size:A4 landscape;margin:8mm}'; window.print(); }
 document.addEventListener('input',e=>{ const el=e.target;
   if(el.classList&&el.classList.contains('tknc')) tkLineSync(el.closest('.tkline'),false);
   if(el.classList&&el.classList.contains('tkia')) tkTotals();
@@ -3829,7 +3890,7 @@ document.addEventListener('input',e=>{ const el=e.target;
   const m={tkRBy:'reportBy',tkRRole:'reportRole'}[el.id]; if(!m) return; S.settings[m]=el.value; save(); const d=document.getElementById('tkDoc'); if(d) d.innerHTML=tkReportHtml(); });
 document.addEventListener('change',e=>{ const el=e.target;
   if(el.dataset&&el.dataset.tebox){ const b=document.getElementById(el.dataset.tebox); if(b){ b.style.display=el.value==='credit'?'':'none'; if(el.value==='credit'){ const p=b.querySelector('input'); if(p) p.focus(); } } return; }
-  if(el.id==='tkCatF'){ tkCatF=el.value; render(); return; } if(el.id==='tkTripF'){ tkTripF=el.value; render(); return; }
+  if(el.id==='tkAsAt'){ tkAsAt=el.value||''; render(); return; } if(el.id==='tkOweParty'){ tkOweParty=el.value; render(); return; } if(el.id==='tkCatF'){ tkCatF=el.value; render(); return; } if(el.id==='tkTripF'){ tkTripF=el.value; render(); return; }
   if(el.id==='tkCrAll'){ tkCrAll=el.checked; render(); return; }
   if(el.id==='tkPayHow'){ const b=document.getElementById('tkCrBox'); if(b){ b.style.display=el.value==='credit'?'':'none'; if(el.value==='credit'){ const p=document.getElementById('tkParty'); if(p) p.focus(); } } return; }
   if(el.id==='tkPRec'){ const o=el.options[el.selectedIndex], a=document.getElementById('tkPAmt'); if(o&&a) a.value=o.dataset.bal||''; return; }
@@ -3854,6 +3915,8 @@ Object.assign(ACT,{
   tkTripOpen:d=>tkEntryModal(d.id),
   teEditRec:d=>{ tkReturnTrip=d.trip||''; tkModal(d.k,d.id); },
   teDelRec:d=>{ tkReturnTrip=d.trip||''; tkDel(d.k,d.id); },
+  tkAsAtToday:()=>{ tkAsAt=''; render(); }, tkOwePrint:()=>tkOweModal(), tkPrintP:()=>tkPrint(true),
+  tkWholeTrip:()=>{ const T=TK(), tr=tkTrip(tkTripF); if(!tr) return; const ds=[tr.date].concat(T.inc.filter(r=>r.trip===tr.id).map(r=>r.date),T.exp.filter(r=>r.trip===tr.id).map(r=>r.date)).filter(Boolean).sort(); if(!ds.length) return; tkFrom=ds[0]; tkTo=ds[ds.length-1]; render(); },
   tkTripStmt:d=>{ tkTripF=d.id; tkTab='stmt'; render(); window.scrollTo(0,0); },
   tkToggle:d=>{ if(tkOpen.has(d.id)) tkOpen.delete(d.id); else tkOpen.add(d.id); render(); },
   tkOpenAll:()=>{ tkOpen=new Set(TK().cats.concat(['Loan interest'])); render(); }, tkCloseAll:()=>{ tkOpen=new Set(); render(); }, tkAllTrips:()=>{ tkTripF=''; render(); },
@@ -3888,8 +3951,8 @@ function applyRoleGuards(){
   ['openTable','newTake'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ const r=f(d); const u=curUser(); if(signedIn()&&u&&!u.manager&&curOrder){ const o=order(curOrder); if(o&&!o.waiterId){ o.waiterId=u.id; save(); render(); } } return r; }; g.__guard=true; ACT[n]=g; });
 }
 /* ---------- the app owner: view only ---------- */
-const VIEW_OK=['posCat','posCash','posChg','posShow',  'tkMonth','tkLast','tkReport','tkPrint','tkTab','tkThisYear','tkTripStmt','tkToggle','tkOpenAll','tkCloseAll','tkAllTrips','nav','back','backFront','frontTab','kst','kTab','expTab','expMonth','catTab','roomTab','debtTab','debtFilter','debtSearchSet','resFilter','calMove','calToday','repMonth','repToday','repLastMonth','reportModal','rdrill','printReport','repCsv','rpFull','drill','receipt','expReceipt','loanReceipt','repayReceipt','custPayReceipt','drillReceipt','drillLoanReceipt','drillRepayReceipt','drillExpReceipt','drillOpenStay','openStay','openOrder','printIt','printLetter','resLetter','folioPrint','closeModal','acct','signOut','syncNowBtn','setupTab','dailyToReports','checkUpdate','updateNow','updateLater','installApp','recallFind','recallModal','recallOpen','lockBack','dtToday','loanOpen','glOpen','glRange','glCsv','glPrint','glDoPrint','glBox','glShowType'];
-const VIEW_SKIP_EV=['tkFrom','tkTo','tkCatF','tkTripF','tkSearch','tkRDaily','tkRTrips','tkRItems','deptSpread','search','debtSearch','resSearch','repFrom','repTo','dtDate','importFile','glFrom','glTo','glType','glBy','glQ'];
+const VIEW_OK=['tkAsAtToday','tkOwePrint','tkPrintP','tkWholeTrip','posCat','posCash','posChg','posShow',  'tkMonth','tkLast','tkReport','tkPrint','tkTab','tkThisYear','tkTripStmt','tkToggle','tkOpenAll','tkCloseAll','tkAllTrips','nav','back','backFront','frontTab','kst','kTab','expTab','expMonth','catTab','roomTab','debtTab','debtFilter','debtSearchSet','resFilter','calMove','calToday','repMonth','repToday','repLastMonth','reportModal','rdrill','printReport','repCsv','rpFull','drill','receipt','expReceipt','loanReceipt','repayReceipt','custPayReceipt','drillReceipt','drillLoanReceipt','drillRepayReceipt','drillExpReceipt','drillOpenStay','openStay','openOrder','printIt','printLetter','resLetter','folioPrint','closeModal','acct','signOut','syncNowBtn','setupTab','dailyToReports','checkUpdate','updateNow','updateLater','installApp','recallFind','recallModal','recallOpen','lockBack','dtToday','loanOpen','glOpen','glRange','glCsv','glPrint','glDoPrint','glBox','glShowType'];
+const VIEW_SKIP_EV=['tkAsAt','tkOweParty','tkFrom','tkTo','tkFrom2','tkTo2','tkCatF','tkTripF','tkSearch','tkRDaily','tkRTrips','tkRItems','deptSpread','search','debtSearch','resSearch','repFrom','repTo','dtDate','importFile','glFrom','glTo','glType','glBy','glQ'];
 function viewerGuards(){
   if(window.__vg) return; window.__vg=1;
   /* 1) every button that is not a "look" button is stopped before it runs */
