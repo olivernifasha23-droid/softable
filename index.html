@@ -3467,7 +3467,7 @@ function viewTruck(){
   }
   const lo=x.loan;
   return pageHead('truck',esc(tkTitle()),'Record the income and every expense of the truck, trip by trip — print the statements any time'+(T.driver?' · Driver: '+esc(T.driver):''))+
-    '<div class="panel row" style="margin-bottom:12px"><div><label>From</label><input type="date" id="tkFrom" value="'+tkFrom+'"></div><div><label>To</label><input type="date" id="tkTo" value="'+tkTo+'"></div><button data-act="tkMonth">This month</button><button data-act="tkLast">Last month</button><button data-act="tkThisYear">This year</button><span style="flex:1"></span><button data-act="tkTripAdd" title="Add a trip name before recording its income and expenses">+ New trip</button><button class="primary" data-act="tkAdd" data-k="inc">+ Income</button><button class="primary" data-act="tkAdd" data-k="exp" style="background:#d9822b;border-color:#d9822b">+ Expense</button><button data-act="tkCats" title="Add or rename expense categories and their items">⚙ Categories</button><button data-act="tkInfo" title="Truck name, plate number, driver">⚙ Truck details</button><button class="primary" data-act="tkReport" style="background:var(--navy);border-color:var(--navy)">🖨 Print / PDF report</button><div style="flex-basis:100%" class="muted"><b>'+esc(tkPeriodLabel(tkFrom,tkTo))+'</b> — pick “This month”, “This year” or choose your own dates.</div>'+(tripName?'<div style="flex-basis:100%;background:#fff6dc;border:1px solid #ecd48a;border-radius:8px;padding:6px 10px">Showing only: <b>'+esc(tripName)+'</b> — the figures below are for this trip. <button class="sm" data-act="tkAllTrips">Show all trips</button></div>':'')+'</div>'+
+    '<div class="panel row" style="margin-bottom:12px"><div><label>From</label><input type="date" id="tkFrom" value="'+tkFrom+'"></div><div><label>To</label><input type="date" id="tkTo" value="'+tkTo+'"></div><button data-act="tkMonth">This month</button><button data-act="tkLast">Last month</button><button data-act="tkThisYear">This year</button><span style="flex:1"></span><button data-act="tkTripAdd" title="Add a trip name before recording its income and expenses">+ New trip</button><button class="primary" data-act="tkEntry" style="background:#17408f;border-color:#17408f" title="One screen: trip + date, income, every expense category, technical issues">＋ Trip entry</button><button class="primary" data-act="tkAdd" data-k="inc">+ Income</button><button class="primary" data-act="tkAdd" data-k="exp" style="background:#d9822b;border-color:#d9822b">+ Expense</button><button data-act="tkCats" title="Add or rename expense categories and their items">⚙ Categories</button><button data-act="tkInfo" title="Truck name, plate number, driver">⚙ Truck details</button><button class="primary" data-act="tkReport" style="background:var(--navy);border-color:var(--navy)">🖨 Print / PDF report</button><div style="flex-basis:100%" class="muted"><b>'+esc(tkPeriodLabel(tkFrom,tkTo))+'</b> — pick “This month”, “This year” or choose your own dates.</div>'+(tripName?'<div style="flex-basis:100%;background:#fff6dc;border:1px solid #ecd48a;border-radius:8px;padding:6px 10px">Showing only: <b>'+esc(tripName)+'</b> — the figures below are for this trip. <button class="sm" data-act="tkAllTrips">Show all trips</button></div>':'')+'</div>'+
     '<div class="kpis">'+kc('coins','green','Total income',fmt(x.income))+kc('expenses','orange','Total expenses',fmt(x.expense))+kc(x.profit<0?'alert':'trend',x.profit<0?'red':'blue',x.profit<0?'Loss':'Profit',tkMoney(x.profit),' style="color:'+plColor(x.profit)+'"')+kc('debts','navy','Margin',x.income?x.margin.toFixed(1)+'%':'—',' style="color:'+plColor(x.profit)+'"')+(lo&&lo.active?kc('user','gold','Loan balance',fmt(lo.close),' style="color:'+(lo.close>0?PL_RED:PL_GREEN)+'"'):'')+(x.credit.rec.active?kc('debts','blue','To receive (on credit)',fmt(x.credit.rec.close),' style="color:'+(x.credit.rec.close>0?'#17408f':PL_GREEN)+'"'):'')+(x.credit.pay.active?kc('expenses','orange','To pay (on credit)',fmt(x.credit.pay.close),' style="color:'+(x.credit.pay.close>0?PL_RED:PL_GREEN)+'"'):'')+'</div>'+
     '<div class="tabs">'+tabs.map(t=>'<button data-act="tkTab" data-id="'+t[0]+'" class="'+(tkTab===t[0]?'on':'')+'">'+t[1]+(t[2]!=null?'<span class="cnt">'+t[2]+'</span>':'')+'</button>').join('')+'</div>'+body;
 }
@@ -3576,6 +3576,113 @@ function tkModal(k,id,date){
   }
   modal(h+tkByField(r)+'<div class="acts"><button data-act="closeModal">Cancel</button>'+((r||k==='loan'||k==='rep')?'':'<button data-act="tkSave" data-k="'+k+'" data-id="" data-more="1">Save &amp; add another</button>')+'<button class="primary" data-act="tkSave" data-k="'+k+'" data-id="'+(id||'')+'">Save</button></div>');
   tkTotals();
+}
+/* ================= TRIP ENTRY — one screen: trip + date, income (paid / on credit), expenses of every category, total, technical issues, Save all ================= */
+const TK_TECH='Mechanical issues';   /* technical issues are saved as expenses of this category */
+let teCtx=null;   /* {tripId, issues:[{id,item,amount}]} for the entry screen that is open */
+const teN=i=>Math.round(Number(gv(i))||0);
+function teCredit(idHow,idParty,idDue,inc){
+  const h=gv(idHow)==='credit';
+  return '<div class="row" style="align-items:flex-end;margin-top:6px"><div><label>How is it paid?</label><select id="'+idHow+'" data-tebox="'+idHow+'Box"><option value="paid">Paid now</option><option value="credit">On credit — '+(inc?'the customer will pay later':'I will pay later')+'</option></select></div>'+
+    '<div id="'+idHow+'Box" style="display:'+(h?'':'none')+';flex:1;min-width:280px"><div class="row" style="align-items:flex-end"><div style="flex:1;min-width:180px"><label>'+(inc?'Customer who will pay':'Supplier / garage to pay')+' <span style="color:var(--red)">*</span></label><input id="'+idParty+'" list="'+idParty+'DL" style="width:100%" placeholder="Name" autocomplete="off"><datalist id="'+idParty+'DL">'+tkPartyList(inc?'inc':'exp')+'</datalist></div><div><label>Expected payment date</label><input id="'+idDue+'" type="date"></div></div></div></div>';
+}
+function tkEntryModal(){
+  const T=TK(); teCtx={tripId:'',issues:[]};
+  const names=[], seen={}; T.tr.slice().sort(tkSort).reverse().forEach(t=>{ const k=t.name.toLowerCase(); if(!seen[k]){ seen[k]=1; names.push(t.name); } });
+  const cats=T.cats.filter(c=>c!==TK_TECH);
+  const sec=(t,c)=>'<div style="margin-top:14px;padding:10px 12px;border:1.5px solid '+c+';border-radius:10px"><div style="font-weight:800;margin-bottom:6px;color:#1c2b3a">'+t+'</div>';
+  const grid=cats.map((c,i)=>{ const need=TK_NEEDITEM.indexOf(c)>=0||TK_NEEDDESC.indexOf(c)>=0;
+    return '<div class="tecat" data-cat="'+esc(c)+'" style="border:1px solid #e0d6c4;border-radius:8px;padding:7px 8px;background:#fffdf8"><div style="font-weight:700;font-size:13px">'+esc(c)+'</div><div class="row" style="gap:6px;margin-top:3px"><input class="teA" type="number" min="0" placeholder="Amount" style="flex:1;min-width:90px">'+(TK_FUEL(c)?'<input class="teL" type="number" min="0" step="any" placeholder="Litres" style="width:78px">':'')+'</div><input class="teD" placeholder="'+(need?'What was it for? *':'Details (optional)')+'" style="width:100%;margin-top:4px;font-size:12.5px" autocomplete="off"></div>'; }).join('');
+  const h='<h2>Trip entry</h2><p class="muted" style="margin:0 0 6px">Fill the trip and date, the income and the expenses, then press <b>Save all</b> at the bottom. Technical issues are saved one by one with their own button.</p><div id="teBox">'+
+    '<div class="row"><div style="flex:1;min-width:240px"><label>Trip <span style="color:var(--red)">*</span></label><input id="teTrip" list="teTrips" style="width:100%" placeholder="e.g. Kigali to Huye" autocomplete="off"><datalist id="teTrips">'+names.map(n=>'<option value="'+esc(n)+'"></option>').join('')+'</datalist></div><div><label>Date <span style="color:var(--red)">*</span></label><input id="teDate" type="date" value="'+today()+'"></div></div><div id="teLock" class="muted" style="display:none;margin-top:4px;font-size:12.5px">🔒 Trip and date are locked because technical issues were already saved for them.</div>'+
+    sec('💰 Income','#2e7d32')+'<div class="row"><div><label>Amount earned (RWF)</label><input id="teInc" type="number" min="0" placeholder="0" style="width:170px"></div><div style="flex:1;min-width:220px"><label>Description (optional)</label><input id="teIncD" style="width:100%" placeholder="Customer, load… e.g. Sand for Mr X"></div></div>'+teCredit('tePayHow','tePartyI','teDueI',true)+'</div>'+
+    sec('🧾 Expenses of this trip','#d9822b')+'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px">'+grid+'</div>'+teCredit('tePayHowE','tePartyE','teDueE',false)+'</div>'+
+    '<div id="teTot" style="margin-top:12px"></div>'+
+    sec('🔧 Technical issues','#c62828')+'<p class="muted" style="margin:0 0 6px;font-size:12.5px">Type the issue and its amount, then press <b>Add issue</b>. It is <b>saved at once</b> to the expense list ('+esc(TK_TECH)+') for the trip and date above, and the box empties for the next issue.</p><div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><label>Issue</label><input id="teIssue" list="teIssueDL" style="width:100%" placeholder="e.g. Brake pads replaced" autocomplete="off"><datalist id="teIssueDL">'+tkItemList(TK_TECH)+'</datalist></div><div><label>Amount (RWF)</label><input id="teIssueAmt" type="number" min="0" placeholder="0" style="width:150px"></div><button class="primary" data-act="teIssueAdd" style="background:#c62828;border-color:#c62828">＋ Add issue</button></div>'+teCredit('teIssueHow','teIssueParty','teIssueDue',false)+'<div id="teIssues" style="margin-top:8px"></div></div>'+
+    '</div>'+tkByField(null);
+  modal(h+'<div class="acts"><button data-act="closeModal">Cancel</button><button class="primary" data-act="teSave">💾 Save all</button></div>');
+  const m=document.querySelector('#modalRoot .modal'); if(m) m.style.maxWidth='920px';
+  teTotals(); teIssuesDraw();
+  const t=document.getElementById('teTrip'); if(t) t.focus();
+}
+function teTotals(){
+  const box=document.getElementById('teTot'); if(!box) return;
+  const inc=teN('teInc'); let ex=0; document.querySelectorAll('#teBox .teA').forEach(a=>{ ex+=Math.round(Number(a.value)||0); });
+  const is=(teCtx?teCtx.issues:[]).reduce((s,x)=>s+x.amount,0), tot=ex+is, res=inc-tot;
+  box.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px"><div class="panel" style="margin:0;padding:8px 12px"><div class="muted" style="font-size:12px">TOTAL INCOME</div><div style="font-size:20px;font-weight:800;color:#2e7d32">'+fmt(inc)+'</div></div>'+
+    '<div class="panel" style="margin:0;padding:8px 12px"><div class="muted" style="font-size:12px">TOTAL EXPENSES</div><div style="font-size:20px;font-weight:800;color:#d9822b">'+fmt(tot)+'</div><div class="muted" style="font-size:11.5px">'+fmt(ex)+' categories'+(is?' + '+fmt(is)+' technical issues':'')+'</div></div>'+
+    '<div class="panel" style="margin:0;padding:8px 12px"><div class="muted" style="font-size:12px">'+(res<0?'LOSS':'PROFIT')+' OF THIS ENTRY</div><div style="font-size:20px;font-weight:800;color:'+(res<0?'#c62828':'#17408f')+'">'+tkMoney(res)+'</div></div></div>';
+}
+function teIssuesDraw(){
+  const b=document.getElementById('teIssues'); if(!b) return; const L=teCtx?teCtx.issues:[];
+  b.innerHTML=L.length?'<div style="font-weight:700;font-size:13px;margin-bottom:3px">✅ Technical issues saved ('+L.length+') — total '+fmt(L.reduce((s,x)=>s+x.amount,0))+'</div><table style="width:100%;border-collapse:collapse;font-size:13.5px">'+L.map((x,i)=>'<tr style="border-top:1px solid #eee"><td style="padding:3px 4px;width:26px">'+(i+1)+'.</td><td style="padding:3px 4px">'+esc(x.item)+(x.party?' <span class="muted">· on credit — '+esc(x.party)+'</span>':'')+'</td><td style="padding:3px 4px;text-align:right;font-weight:700">'+fmt(x.amount)+'</td></tr>').join('')+'</table>':'';
+}
+/* resolve the trip typed in the entry screen (create it if it is new); remembered in teCtx so every save of this screen uses the same trip */
+function teResolveTrip(name,date){
+  const T=TK(); if(teCtx&&teCtx.tripId&&tkTrip(teCtx.tripId)) return teCtx.tripId;
+  let tr=T.tr.find(t=>t.name.toLowerCase()===name.toLowerCase()&&t.date===date);
+  if(!tr){ tr={id:uid(),no:++T.n,name:name,date:date}; T.tr.push(tr); }
+  if(teCtx) teCtx.tripId=tr.id; tkLastTrip=tr.id; return tr.id;
+}
+function teHead(){
+  const name=gv('teTrip').trim(), date=gv('teDate'), by=(curUser()?curUser().name:gv('tkBy')).trim();
+  if(!name){ toast('Type the trip first'); const i=document.getElementById('teTrip'); if(i) i.focus(); return null; }
+  if(!date){ toast('Choose the date'); return null; }
+  if(!by){ toast('Type your name in “Done by” first'); const i=document.getElementById('tkBy'); if(i) i.focus(); return null; }
+  return {name:name,date:date,by:by};
+}
+function teCr(idHow,idParty,idDue,date,inc){
+  if(gv(idHow)!=='credit') return {};
+  const party=gv(idParty).trim(), due=gv(idDue);
+  if(!party){ toast(inc?'Who will pay later? Type the customer’s name':'Who will you pay later? Type the supplier’s name'); const i=document.getElementById(idParty); if(i) i.focus(); return null; }
+  if(due&&due<date){ toast('The expected payment date cannot be before the date of the entry'); return null; }
+  return {credit:true,party:party,due:due||''};
+}
+function teIssueAdd(){
+  const T=TK(), h=teHead(); if(!h) return;
+  const issue=gv('teIssue').trim(), amt=teN('teIssueAmt');
+  if(!issue){ toast('Type the technical issue'); const i=document.getElementById('teIssue'); if(i) i.focus(); return; }
+  if(amt<=0){ toast('Enter the amount of the issue'); const i=document.getElementById('teIssueAmt'); if(i) i.focus(); return; }
+  const cr=teCr('teIssueHow','teIssueParty','teIssueDue',h.date,false); if(!cr) return;
+  const tripId=teResolveTrip(h.name,h.date);
+  const r={id:uid(),no:++T.n,by:h.by,cat:TK_TECH,item:issue,desc:'',amount:amt,date:h.date,trip:tripId}; Object.assign(r,cr);
+  T.exp.push(r); (T.items[TK_TECH]=T.items[TK_TECH]||[]); if(!T.items[TK_TECH].some(z=>z.toLowerCase()===issue.toLowerCase())) T.items[TK_TECH].push(issue);
+  if(T.cats.indexOf(TK_TECH)<0) T.cats.push(TK_TECH);
+  teCtx.issues.push({id:r.id,item:issue,amount:amt,party:cr.party||''});
+  if(!curUser()) LS.set('havigo.tkby',h.by);
+  save(); render();   /* the list behind the screen shows it at once */
+  ['teIssue','teIssueAmt','teIssueParty','teIssueDue'].forEach(i=>{ const e=document.getElementById(i); if(e) e.value=''; });
+  const hw=document.getElementById('teIssueHow'); if(hw){ hw.value='paid'; const b=document.getElementById('teIssueHowBox'); if(b) b.style.display='none'; }
+  ['teTrip','teDate'].forEach(i=>{ const e=document.getElementById(i); if(e) e.readOnly=true; }); const lk=document.getElementById('teLock'); if(lk) lk.style.display='';
+  teIssuesDraw(); teTotals(); toast('Technical issue saved'); const i=document.getElementById('teIssue'); if(i) i.focus();
+}
+function teSave(){
+  const T=TK(), h=teHead(); if(!h) return;
+  const incAmt=teN('teInc'), rows=[];
+  for(const bl of [...document.querySelectorAll('#teBox .tecat')]){
+    const cat=bl.dataset.cat, a=Math.round(Number(bl.querySelector('.teA').value)||0), d=bl.querySelector('.teD').value.trim(), lEl=bl.querySelector('.teL'), l=lEl?Number(lEl.value)||0:0;
+    if(a<=0){ if(d) { toast('Enter the amount of “'+cat+'”'); return; } continue; }
+    if((TK_NEEDITEM.indexOf(cat)>=0||TK_NEEDDESC.indexOf(cat)>=0)&&!d){ toast('Write what “'+cat+'” was for'); const i=bl.querySelector('.teD'); if(i) i.focus(); return; }
+    rows.push({cat:cat,item:d,desc:'',amount:a,liters:TK_FUEL(cat)?l:0});
+  }
+  const issuesDone=teCtx?teCtx.issues.length:0;
+  if(incAmt<=0&&!rows.length){
+    if(issuesDone){ closeModal(); render(); toast(issuesDone+' technical issue'+(issuesDone===1?'':'s')+' saved'); return; }
+    toast('Enter the income or at least one expense'); return;
+  }
+  let crI={}, crE={};
+  if(incAmt>0){ crI=teCr('tePayHow','tePartyI','teDueI',h.date,true); if(!crI) return; }
+  if(rows.length){ crE=teCr('tePayHowE','tePartyE','teDueE',h.date,false); if(!crE) return; }
+  const tripId=teResolveTrip(h.name,h.date);
+  let n=0;
+  if(incAmt>0){ const r={id:uid(),no:++T.n,by:h.by,amount:incAmt,desc:gv('teIncD').trim(),date:h.date,trip:tripId}; Object.assign(r,crI); T.inc.push(r); n++; }
+  rows.forEach(x=>{
+    const r={id:uid(),no:++T.n,by:h.by,cat:x.cat,item:x.item,desc:'',amount:x.amount,date:h.date,trip:tripId}; if(x.liters>0) r.liters=x.liters; Object.assign(r,crE); T.exp.push(r); n++;
+    if(x.item&&!(T.items[x.cat]||[]).some(z=>z.toLowerCase()===x.item.toLowerCase())){ (T.items[x.cat]=T.items[x.cat]||[]).push(x.item); }
+  });
+  if(!curUser()) LS.set('havigo.tkby',h.by);
+  save(); closeModal(); render();
+  toast(n+' record'+(n===1?'':'s')+' saved'+(issuesDone?' + '+issuesDone+' technical issue'+(issuesDone===1?'':'s'):''));
 }
 function tkSave(k,id,more){
   const T=TK(), n=i=>Math.round(Number(gv(i))||0), date=gv('tkDate'), by=(curUser()?curUser().name:gv('tkBy')).trim();
@@ -3700,9 +3807,11 @@ function tkPrint(){ document.body.classList.remove('print-a4','print-roll'); doc
 document.addEventListener('input',e=>{ const el=e.target;
   if(el.classList&&el.classList.contains('tknc')) tkLineSync(el.closest('.tkline'),false);
   if(el.classList&&el.classList.contains('tkia')) tkTotals();
+  if(el.closest&&el.closest('#teBox')) teTotals();
   if(el.id==='tkSearch'){ tkQ=el.value; const p=el.selectionStart; render(); const s=document.getElementById('tkSearch'); if(s){ s.focus(); s.setSelectionRange(p,p); } return; }
   const m={tkRBy:'reportBy',tkRRole:'reportRole'}[el.id]; if(!m) return; S.settings[m]=el.value; save(); const d=document.getElementById('tkDoc'); if(d) d.innerHTML=tkReportHtml(); });
 document.addEventListener('change',e=>{ const el=e.target;
+  if(el.dataset&&el.dataset.tebox){ const b=document.getElementById(el.dataset.tebox); if(b){ b.style.display=el.value==='credit'?'':'none'; if(el.value==='credit'){ const p=b.querySelector('input'); if(p) p.focus(); } } return; }
   if(el.id==='tkCatF'){ tkCatF=el.value; render(); return; } if(el.id==='tkTripF'){ tkTripF=el.value; render(); return; }
   if(el.id==='tkCrAll'){ tkCrAll=el.checked; render(); return; }
   if(el.id==='tkPayHow'){ const b=document.getElementById('tkCrBox'); if(b){ b.style.display=el.value==='credit'?'':'none'; if(el.value==='credit'){ const p=document.getElementById('tkParty'); if(p) p.focus(); } } return; }
@@ -3718,6 +3827,7 @@ document.addEventListener('change',e=>{ const el=e.target;
  '.tkcatb{display:inline-block;background:#e9f1fb;color:#17408f;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}'+
  '@media print{.rptdoc.tkdoc{min-height:0;padding-bottom:30px}.tkdoc .rsb{overflow:visible}.tkdoc .tkst tr.tkres td{font-size:14px;padding:5px 8px}.tkdoc .rsec .tkst td{padding:1px 8px;font-size:11px}.tkdoc .rsec .tkst tr.tkit td{font-size:10.5px}.tkdoc .rsec .tkst tr.tkres td{padding:4px 8px}.tkdoc .rfoot2{margin-top:4px}.tkdoc .k4{padding:6px 10px}.tkdoc .kpis4 .k4v{font-size:17px;margin-top:2px}.tkdoc .k4u{font-size:12px}.tkdoc .rrow{margin-bottom:6px}.tkdoc .rline{margin:6px 0}}'; document.head.appendChild(st); })();
 Object.assign(ACT,{
+  tkEntry:()=>tkEntryModal(), teIssueAdd, teSave,
   tkAdd:d=>{ if(d.k==='loan'||d.k==='rep') needMgr(()=>tkModal(d.k,'')); else tkModal(d.k,''); }, tkEdit:d=>tkModal(d.k,d.id), tkSave:d=>tkSave(d.k,d.id,d.more==='1'), tkDel:d=>tkDel(d.k,d.id), tkInfo:()=>tkInfoModal(),
   tkLine:()=>{ const b=document.getElementById('tkLinesBox'); if(!b) return; b.insertAdjacentHTML('beforeend',tkLineHtml(tkLines++,null)); const s=b.querySelectorAll('.tkcat'); s[s.length-1].focus(); tkTotals(); },
   tkItemAdd:d=>{ const bl=document.querySelector('#tkLinesBox .tkline[data-i="'+d.i+'"]'); if(!bl) return; const s=bl.querySelector('.tkcat'), n=bl.querySelector('.tknc'); const cat=s.value==='__new'?n.value.trim():s.value; bl.querySelector('.tkitems').insertAdjacentHTML('beforeend',tkItemRow(cat,null)); const r=bl.querySelectorAll('.tkid'); r[r.length-1].focus(); },
