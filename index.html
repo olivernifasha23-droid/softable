@@ -367,7 +367,7 @@ let repFrom=dkey(Date.now()), repTo=dkey(Date.now());
 
 /* ================= modal ================= */
 function modal(html, onclose){ const r=document.getElementById('modalRoot'); r.innerHTML='<div class="ov"><div class="modal">'+html+'</div></div>'; r.firstChild.addEventListener('mousedown',e=>{ if(e.target===r.firstChild) closeModal(); }); modal.onclose=onclose||null; }
-function closeModal(){ document.getElementById('modalRoot').innerHTML=''; if(modal.onclose){ const f=modal.onclose; modal.onclose=null; f(); } }
+function closeModal(){ if(typeof tkReturnTrip!=='undefined') tkReturnTrip=''; document.getElementById('modalRoot').innerHTML=''; if(modal.onclose){ const f=modal.onclose; modal.onclose=null; f(); } }
 const modalOpen = ()=> !!document.getElementById('modalRoot').firstChild;
 
 /* ================= order actions ================= */
@@ -3424,7 +3424,7 @@ function tkTripsTable(d,act){
   const pc=v=>'<td class="num" style="font-weight:700;color:'+plColor(v)+'">'+tkMoney(v)+'</td>', nc=act?4:3;
   const line=(label,r,btn)=>'<tr><td>'+label+'</td><td class="num">'+tkMoney(r.income,1)+'</td><td class="num">'+tkMoney(r.expense,1)+'</td>'+pc(r.profit)+(act?'<td style="white-space:nowrap">'+(btn||'')+'</td>':'')+'</tr>';
   return '<table class="tkst"><thead><tr><th>Trip</th><th class="num">Income</th><th class="num">Expenses</th><th class="num">Profit / loss</th>'+(act?'<th></th>':'')+'</tr></thead><tbody>'+
-    d.rows.map(r=>line('<b>'+esc(r.trip.name)+'</b>'+(r.trip.date?'<div class="muted" style="font-size:11px">'+fd(r.trip.date)+' '+tkYear(r.trip.date)+'</div>':''),r,'<button class="sm" data-act="tkTripStmt" data-id="'+r.trip.id+'">📄 Statement</button> <button class="sm" data-act="tkTripEdit" data-id="'+r.trip.id+'" title="Rename">✎</button> <button class="sm danger" data-act="tkTripDel" data-id="'+r.trip.id+'">✕</button>')).join('')+
+    d.rows.map(r=>line('<b>'+esc(r.trip.name)+'</b>'+(r.trip.date?'<div class="muted" style="font-size:11px">'+fd(r.trip.date)+' '+tkYear(r.trip.date)+'</div>':''),r,'<button class="sm" data-act="tkTripStmt" data-id="'+r.trip.id+'">📄 Statement</button> <button class="sm" data-act="tkTripOpen" data-id="'+r.trip.id+'" title="Add or change the income and expenses of this trip">📝 Edit trip</button> <button class="sm" data-act="tkTripEdit" data-id="'+r.trip.id+'" title="Rename">✎</button> <button class="sm danger" data-act="tkTripDel" data-id="'+r.trip.id+'">✕</button>')).join('')+
     (d.gen?line('General — not linked to a trip',d.gen):'')+(d.loan?line('Loan interest',d.loan):'')+
     (d.rows.length||d.gen||d.loan?'<tr class="rtot"><td>TOTAL</td><td class="num">'+fmt(d.income)+'</td><td class="num">'+fmt(d.expense)+'</td><td class="num" style="color:'+plColor(d.profit)+'">'+tkMoney(d.profit)+'</td>'+(act?'<td></td>':'')+'</tr>':'<tr><td colspan="'+(nc+1)+'" style="text-align:center;color:#777;padding:14px">No trip yet — press “+ New trip” to add your first trip.</td></tr>')+'</tbody></table>';
 }
@@ -3579,22 +3579,37 @@ function tkModal(k,id,date){
 }
 /* ================= TRIP ENTRY — one screen: trip + date, income (paid / on credit), expenses of every category, total, technical issues, Save all ================= */
 const TK_TECH='Mechanical issues';   /* technical issues are saved as expenses of this category */
-let teCtx=null;   /* {tripId, issues:[{id,item,amount}]} for the entry screen that is open */
+let teCtx=null;   /* {tripId, issues:[{id,item,amount}], edit} for the entry screen that is open */
+let tkReturnTrip='';   /* when a line is edited/deleted from the “Edit trip” screen, come back to that trip afterwards */
+function teExistingHtml(tripId){
+  const T=TK(), tr=tkTrip(tripId); if(!tr) return '';
+  const I=T.inc.filter(r=>r.trip===tripId).sort(tkSort), E=T.exp.filter(r=>r.trip===tripId).sort(tkSort);
+  const ti=tkSum(I,'amount'), tx=tkSum(E,'amount'), res=ti-tx, side={per:[]};
+  const btn=(k,r)=>'<td style="white-space:nowrap;text-align:right"><button class="sm" data-act="teEditRec" data-k="'+k+'" data-id="'+r.id+'" data-trip="'+tripId+'">✎</button> <button class="sm danger" data-act="teDelRec" data-k="'+k+'" data-id="'+r.id+'" data-trip="'+tripId+'">✕</button></td>';
+  const row=(k,r,label)=>'<tr style="border-top:1px solid #e3e8ee"><td style="padding:4px 6px;white-space:nowrap">'+fd(r.date)+'</td><td style="padding:4px 6px">'+label+tkCrBadge(r,k,side)+'</td><td style="padding:4px 6px;text-align:right;font-weight:700;white-space:nowrap">'+fmt(r.amount)+'</td>'+btn(k,r)+'</tr>';
+  const incRows=I.length?I.map(r=>row('inc',r,esc(r.desc||'Income'))).join(''):'<tr><td colspan="4" class="muted" style="padding:6px">No income recorded yet for this trip — add it with the Income box below (choose “On credit” if they will pay later).</td></tr>';
+  const expRows=E.length?E.map(r=>row('exp',r,'<b>'+esc(r.cat||'Expense')+'</b>'+(r.item?' — '+esc(r.item):''))).join(''):'<tr><td colspan="4" class="muted" style="padding:6px">No expense recorded yet.</td></tr>';
+  return '<div class="panel" style="margin:10px 0 0;padding:10px 12px;border:1.5px solid #17408f;background:#f6f9ff"><div style="font-weight:800;color:#17408f;margin-bottom:4px">📋 Already saved on this trip</div>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:6px"><div><span class="muted" style="font-size:12px">INCOME</span><div style="font-weight:800;color:#2e7d32;font-size:17px">'+fmt(ti)+'</div></div><div><span class="muted" style="font-size:12px">EXPENSES</span><div style="font-weight:800;color:#d9822b;font-size:17px">'+fmt(tx)+'</div></div><div><span class="muted" style="font-size:12px">'+(res<0?'LOSS':'PROFIT')+' SO FAR</span><div style="font-weight:800;color:'+(res<0?'#c62828':'#17408f')+';font-size:17px">'+tkMoney(res)+'</div></div></div>'+
+    '<div style="font-weight:700;font-size:13px;margin-top:4px">💰 Income</div><table style="width:100%;border-collapse:collapse;font-size:13.5px">'+incRows+'</table>'+
+    '<div style="font-weight:700;font-size:13px;margin-top:8px">🧾 Expenses (including technical issues)</div><table style="width:100%;border-collapse:collapse;font-size:13.5px">'+expRows+'</table>'+
+    '<p class="muted" style="margin:6px 0 0;font-size:12px">Press ✎ to change a line — for example to switch an income to <b>On credit</b>. The boxes below <b>add</b> more records to this trip.</p></div>';
+}
 const teN=i=>Math.round(Number(gv(i))||0);
 function teCredit(idHow,idParty,idDue,inc){
   const h=gv(idHow)==='credit';
   return '<div class="row" style="align-items:flex-end;margin-top:6px"><div><label>How is it paid?</label><select id="'+idHow+'" data-tebox="'+idHow+'Box"><option value="paid">Paid now</option><option value="credit">On credit — '+(inc?'the customer will pay later':'I will pay later')+'</option></select></div>'+
     '<div id="'+idHow+'Box" style="display:'+(h?'':'none')+';flex:1;min-width:280px"><div class="row" style="align-items:flex-end"><div style="flex:1;min-width:180px"><label>'+(inc?'Customer who will pay':'Supplier / garage to pay')+' <span style="color:var(--red)">*</span></label><input id="'+idParty+'" list="'+idParty+'DL" style="width:100%" placeholder="Name" autocomplete="off"><datalist id="'+idParty+'DL">'+tkPartyList(inc?'inc':'exp')+'</datalist></div><div><label>Expected payment date</label><input id="'+idDue+'" type="date"></div></div></div></div>';
 }
-function tkEntryModal(){
-  const T=TK(); teCtx={tripId:'',issues:[]};
+function tkEntryModal(editId){
+  const T=TK(), et=editId?tkTrip(editId):null; teCtx={tripId:et?et.id:'',issues:[],edit:!!et};
   const names=[], seen={}; T.tr.slice().sort(tkSort).reverse().forEach(t=>{ const k=t.name.toLowerCase(); if(!seen[k]){ seen[k]=1; names.push(t.name); } });
   const cats=T.cats.filter(c=>c!==TK_TECH);
   const sec=(t,c)=>'<div style="margin-top:14px;padding:10px 12px;border:1.5px solid '+c+';border-radius:10px"><div style="font-weight:800;margin-bottom:6px;color:#1c2b3a">'+t+'</div>';
   const grid=cats.map((c,i)=>{ const need=TK_NEEDITEM.indexOf(c)>=0||TK_NEEDDESC.indexOf(c)>=0;
     return '<div class="tecat" data-cat="'+esc(c)+'" style="border:1px solid #e0d6c4;border-radius:8px;padding:7px 8px;background:#fffdf8"><div style="font-weight:700;font-size:13px">'+esc(c)+'</div><div class="row" style="gap:6px;margin-top:3px"><input class="teA" type="number" min="0" placeholder="Amount" style="flex:1;min-width:90px">'+(TK_FUEL(c)?'<input class="teL" type="number" min="0" step="any" placeholder="Litres" style="width:78px">':'')+'</div><input class="teD" placeholder="'+(need?'What was it for? *':'Details (optional)')+'" style="width:100%;margin-top:4px;font-size:12.5px" autocomplete="off"></div>'; }).join('');
-  const h='<h2>Trip entry</h2><p class="muted" style="margin:0 0 6px">Fill the trip and date, the income and the expenses, then press <b>Save all</b> at the bottom. Technical issues are saved one by one with their own button.</p><div id="teBox">'+
-    '<div class="row"><div style="flex:1;min-width:240px"><label>Trip <span style="color:var(--red)">*</span></label><input id="teTrip" list="teTrips" style="width:100%" placeholder="e.g. Kigali to Huye" autocomplete="off"><datalist id="teTrips">'+names.map(n=>'<option value="'+esc(n)+'"></option>').join('')+'</datalist></div><div><label>Date <span style="color:var(--red)">*</span></label><input id="teDate" type="date" value="'+today()+'"></div></div><div id="teLock" class="muted" style="display:none;margin-top:4px;font-size:12.5px">🔒 Trip and date are locked because technical issues were already saved for them.</div>'+
+  const h='<h2>'+(et?'Edit trip — '+esc(et.name):'Trip entry')+'</h2><p class="muted" style="margin:0 0 6px">'+(et?'The trip is already saved. Add what is missing — for example the <b>income on credit</b> — then press <b>Save all</b>. Technical issues are saved one by one with their own button.':'Fill the trip and date, the income and the expenses, then press <b>Save all</b> at the bottom. Technical issues are saved one by one with their own button.')+'</p>'+(et?teExistingHtml(et.id):'')+'<div id="teBox">'+
+    '<div class="row"><div style="flex:1;min-width:240px"><label>Trip <span style="color:var(--red)">*</span></label><input id="teTrip" list="teTrips" style="width:100%" placeholder="e.g. Kigali to Huye" autocomplete="off"'+(et?' value="'+esc(et.name)+'" readonly':'')+'><datalist id="teTrips">'+names.map(n=>'<option value="'+esc(n)+'"></option>').join('')+'</datalist></div><div><label>Date <span style="color:var(--red)">*</span></label><input id="teDate" type="date" value="'+((et&&et.date)||today())+'"></div></div><div id="teLock" class="muted" style="display:none;margin-top:4px;font-size:12.5px">🔒 Trip and date are locked because technical issues were already saved for them.</div>'+
     sec('💰 Income','#2e7d32')+'<div class="row"><div><label>Amount earned (RWF)</label><input id="teInc" type="number" min="0" placeholder="0" style="width:170px"></div><div style="flex:1;min-width:220px"><label>Description (optional)</label><input id="teIncD" style="width:100%" placeholder="Customer, load… e.g. Sand for Mr X"></div></div>'+teCredit('tePayHow','tePartyI','teDueI',true)+'</div>'+
     sec('🧾 Expenses of this trip','#d9822b')+'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px">'+grid+'<div id="teTech" style="grid-column:1/-1;border:1.5px solid #c62828;border-radius:8px;padding:7px 10px;background:#fff5f5"></div></div>'+teCredit('tePayHowE','tePartyE','teDueE',false)+'</div>'+
     '<div id="teTot" style="margin-top:12px"></div>'+
@@ -3686,7 +3701,7 @@ function teSave(){
   toast(n+' record'+(n===1?'':'s')+' saved'+(issuesDone?' + '+issuesDone+' technical issue'+(issuesDone===1?'':'s'):''));
 }
 function tkSave(k,id,more){
-  const T=TK(), n=i=>Math.round(Number(gv(i))||0), date=gv('tkDate'), by=(curUser()?curUser().name:gv('tkBy')).trim();
+  const rt0=tkReturnTrip, T=TK(), n=i=>Math.round(Number(gv(i))||0), date=gv('tkDate'), by=(curUser()?curUser().name:gv('tkBy')).trim();
   if(!date){ toast('Choose the date'); return; }
   if(!by){ toast('Type your name in “Done by” first'); const i=document.getElementById('tkBy'); if(i) i.focus(); return; }
   let tripId='', newTrip='';
@@ -3753,13 +3768,14 @@ function tkSave(k,id,more){
   if(!curUser()) LS.set('havigo.tkby',by);
   save(); closeModal(); render(); toast(recs.length>1?recs.length+' expenses saved':'Saved');
   if(more) tkModal(k,'',date);
+  else if(rt0) tkEntryModal(rt0);
 }
 function tkDel(k,id){
   const T=TK(), list={inc:T.inc,exp:T.exp,loan:T.loans,rep:T.rep}[k], r=list.find(x=>x.id===id); if(!r) return;
   if(k==='loan'&&T.rep.some(z=>z.loanId===id)){ toast('This loan has repayments — delete the repayments first'); return; }
   if((k==='inc'||k==='exp')&&tkPaidOf(id)>0){ toast('This entry has payments — delete them first in the “On credit” tab'); return; }
   const what=k==='inc'?'income of '+fmt(r.amount):k==='exp'?(r.cat||'expense')+' of '+fmt(r.amount)+' on '+fd(r.date):k==='loan'?'loan from '+r.lender+' ('+fmt(r.amount)+')':'repayment of '+fmt((r.principal||0)+(r.interest||0))+' on '+fd(r.date);
-  needMgr(()=>{ if(!confirm('Delete this '+what+'? This cannot be undone.')) return; list.splice(list.indexOf(r),1); save(); render(); toast('Deleted'); });
+  needMgr(()=>{ if(!confirm('Delete this '+what+'? This cannot be undone.')) return; list.splice(list.indexOf(r),1); save(); render(); toast('Deleted'); if(tkReturnTrip){ const rt=tkReturnTrip; tkReturnTrip=''; tkEntryModal(rt); } });
 }
 function tkInfoModal(){
   const T=TK(); const f=(i,l,v,ph,w)=>'<div style="flex:1;min-width:'+w+'"><label>'+l+'</label><input id="'+i+'" value="'+esc(v||'')+'" placeholder="'+ph+'" style="width:100%"></div>';
@@ -3835,6 +3851,9 @@ Object.assign(ACT,{
   tkItemDel:d=>{ const row=document.getElementById(d.id); if(!row) return; const box=row.parentElement; if(box.children.length<=1){ row.querySelectorAll('input').forEach(i=>{ i.value=''; }); } else row.remove(); tkTotals(); },
   tkTab:d=>{ tkTab=d.id; render(); },
   tkPayAdd:d=>tkPayModal(d.kind,d.rec||''), tkPayEdit:d=>tkPayModal('',  '',d.id), tkPaySave:d=>tkPaySave(d.kind,d.id), tkPayDel:d=>tkPayDel(d.id),
+  tkTripOpen:d=>tkEntryModal(d.id),
+  teEditRec:d=>{ tkReturnTrip=d.trip||''; tkModal(d.k,d.id); },
+  teDelRec:d=>{ tkReturnTrip=d.trip||''; tkDel(d.k,d.id); },
   tkTripStmt:d=>{ tkTripF=d.id; tkTab='stmt'; render(); window.scrollTo(0,0); },
   tkToggle:d=>{ if(tkOpen.has(d.id)) tkOpen.delete(d.id); else tkOpen.add(d.id); render(); },
   tkOpenAll:()=>{ tkOpen=new Set(TK().cats.concat(['Loan interest'])); render(); }, tkCloseAll:()=>{ tkOpen=new Set(); render(); }, tkAllTrips:()=>{ tkTripF=''; render(); },
@@ -3857,7 +3876,7 @@ Object.assign(ACT,{
   tkMonth:()=>{ const r=tkRange('month'); tkFrom=r[0]; tkTo=r[1]; render(); }, tkLast:()=>{ const r=tkRange('last'); tkFrom=r[0]; tkTo=r[1]; render(); }, tkThisYear:()=>{ const r=tkRange('year'); tkFrom=r[0]; tkTo=r[1]; render(); },
   tkReport:()=>{ tkRTrip=tkTripF; tkRD=!!tkTripF; tkReportModal(); }, tkPrint
 });
-const MGR_ONLY=['tkEdit','tkDel','tkPayEdit','tkPayDel','tkInfo','tkInfoSave','tkCats','tkCatAdd','tkCatRen','tkCatDel','tkTripEdit','tkTripDel','reopenOrder','removeOrder','drillDo','voidCharge','editCharge','saveCharge','editPay','savePay','delPay','editGuest','saveGuest','deleteStay','restoreStay','undoCheckOut','cancelStay','loanVoid','repayDel','loanEdit','loanEditSave','loanDelete','repayEdit','repayEditSave','drillRepayEdit','delExp','editExp','delCompany','addCompany','resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','addLoan','saveLoan','repayModal','saveRepay','extend','doExtend','roomChange','doRoomChange',
+const MGR_ONLY=['tkTripOpen','teEditRec','teDelRec','tkEdit','tkDel','tkPayEdit','tkPayDel','tkInfo','tkInfoSave','tkCats','tkCatAdd','tkCatRen','tkCatDel','tkTripEdit','tkTripDel','reopenOrder','removeOrder','drillDo','voidCharge','editCharge','saveCharge','editPay','savePay','delPay','editGuest','saveGuest','deleteStay','restoreStay','undoCheckOut','cancelStay','loanVoid','repayDel','loanEdit','loanEditSave','loanDelete','repayEdit','repayEditSave','drillRepayEdit','delExp','editExp','delCompany','addCompany','resetDemo','clearSales','pinModal','pinSave','pinRemove','waiterPin','waiterPinSave','waiterPinRemove','waiterPinGen','exportJson','setupTab','goBiz','addLoan','saveLoan','repayModal','saveRepay','extend','doExtend','roomChange','doRoomChange',
   'trainModal','trainStart','menuImport','menuImportGo','addCat','delCat','addGuestRoom','addGuestRooms','pmAdd','pmDel','delGuestRoom','addItemRow','addItemSt','stockOut','stockSave','delItem','addRoom','delRoom','addTable','addTables','delTable','addWaiter','delWaiter','wTabToggle','curAdd','curDel','custPay','cpSave','cpAll','recvStock','drillEditDaily','drillEditExp','dailyDel','dailyEdit','rptLogoDel','roomBackInService','roomDeleteGo','importJson','downloadApp'];
 function applyRoleGuards(){
   MGR_ONLY.forEach(n=>{ if(!ACT[n]||ACT[n].__guard) return; const f=ACT[n]; const g=function(d){ if(!(isMgr() || (!SETUP_ONLY.includes(n) && canEditTab()))){ toast('Only the manager can do this'); return; } return f(d); }; g.__guard=true; ACT[n]=g; });
