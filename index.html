@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-18.116">
+<meta name="sb-build" content="havigo-2026-12-18.117">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -3676,7 +3676,7 @@ function viewTruck(){
       '<h3 class="sh">'+(tripName?'Trip statement — '+esc(tripName):'Statement of income &amp; expenses')+' <span style="font-weight:400;font-size:13px;opacity:.85">'+esc(tkDatesLabel(tkFrom,tkTo))+'</span></h3><div class="panel" style="overflow:auto;max-width:820px">'+tkStmt(x,true)+'</div><p class="muted" style="margin-top:8px">The individual entries are in the Expenses and Income tabs. Use “Show trip” above to see what happened in one trip.</p><h3 class="sh" style="margin-top:14px">Daily income vs expenses'+(tripName?' — '+esc(tripName):'')+' <span style="font-weight:400;font-size:13px;opacity:.85">'+esc(tkDatesLabel(tkFrom,tkTo))+'</span></h3><div class="panel" style="overflow:auto;max-width:820px">'+tkDaily(x)+'</div>';
   } else if(tkTab==='trips'){
     const d=tkTripsData(tkFrom,tkTo,tkQ);
-    body='<h3 class="sh">Trips <span style="font-weight:400;font-size:13px;opacity:.85">income, expenses and profit of each trip — '+esc(tkPeriodLabel(tkFrom,tkTo)).replace('For the ','')+'</span></h3><div class="panel" style="overflow:auto"><div class="row" style="margin-bottom:8px;align-items:flex-end"><div style="flex:1;min-width:260px"><label>Search a trip</label><input id="tkSearch" value="'+esc(tkQ)+'" placeholder="Type the trip — e.g. Huye, Kigali, Musanze…" style="width:100%" autocomplete="off"></div><button data-act="tkTripsPrint" title="Print or save as PDF every trip with all its income and expenses">🖨 Print trips statement</button><button class="primary" data-act="tkTripAdd">+ New trip</button></div><p class="muted" style="margin:0 0 8px">Add your trips here first (for example “Trip to Bugesera from Huye”), then choose them when you record income and expenses. The figures follow the dates above.</p>'+tkTripsTable(d,true)+'</div>';
+    body='<h3 class="sh">Trips <span style="font-weight:400;font-size:13px;opacity:.85">income, expenses and profit of each trip — '+esc(tkPeriodLabel(tkFrom,tkTo)).replace('For the ','')+'</span></h3><div class="panel" style="overflow:auto"><div class="row" style="margin-bottom:8px;align-items:flex-end"><div style="flex:1;min-width:260px"><label>Search a trip</label><input id="tkSearch" value="'+esc(tkQ)+'" placeholder="Type the trip — e.g. Huye, Kigali, Musanze…" style="width:100%" autocomplete="off"></div><button data-act="tkTripsPrint" title="Print or save as PDF the profit or loss of every trip">🖨 Print trips statement</button><button data-act="tkTripsDetPrint" title="Print or save as PDF all the income and expenses of every trip, trip by trip">🖨 Print trips details</button><button class="primary" data-act="tkTripAdd">+ New trip</button></div><p class="muted" style="margin:0 0 8px">Add your trips here first (for example “Trip to Bugesera from Huye”), then choose them when you record income and expenses. The figures follow the dates above.</p>'+tkTripsTable(d,true)+'</div>';
   } else if(tkTab==='loans'){
     const lo=tkLoans(tkFrom,tkTo);
     body='<h3 class="sh">Truck loans <span style="font-weight:400;font-size:13px;opacity:.85">balance as at '+esc(tkLong(tkTo))+'</span></h3><div class="panel" style="overflow:auto"><div class="row" style="margin-bottom:8px"><button class="primary" data-act="tkAdd" data-k="loan">+ Loan received</button><button data-act="tkAdd" data-k="rep">+ Loan repayment</button><span class="muted" style="align-self:center">Interest paid counts as a truck expense; the principal only reduces the loan balance.</span></div><table><thead><tr><th>Date</th><th>Lender / source</th><th>Purpose</th><th class="num">Received</th><th class="num">Principal repaid</th><th class="num">Interest paid</th><th class="num">Balance</th><th></th></tr></thead><tbody>'+
@@ -4124,12 +4124,13 @@ function tkManagerName(){
 }
 const tkTripsBy   = ()=> S.settings.tripBy   || tkManagerName() || 'Manager';
 const tkTripsRole = ()=> S.settings.tripRole || 'Manager';
-function tkTripsDocHtml(){
-  const st=S.settings, T=TK(), d=tkTripsData(tkFrom,tkTo,tkQ), per=tkDatesLabel(tkFrom,tkTo), money=n=>fmt(n);
+let tkTripsMode='sum';   // 'sum' = the Trips statement (summary) · 'det' = Trips details (every income and expense of each trip) — two separate printouts
+function tkTripsDocHtml(mode){
+  mode=mode||tkTripsMode; const st=S.settings, T=TK(), d=tkTripsData(tkFrom,tkTo,tkQ), per=tkDatesLabel(tkFrom,tkTo), money=n=>fmt(n);
   const initials=(st.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
   const logo=st.logo?'<img class="logo" src="'+st.logo+'" alt="">':'<span class="logo mono">'+esc(initials)+'</span>';
   const head='<div class="rh1">'+tkBrandBlock()+''+
-    '<div class="rtitle">'+rptIcon('chart','rgba(255,255,255,.18)')+'<div><div class="rt1">Trips Statement — income &amp; expenses of each trip</div><div class="rt2">'+esc(tkTitle())+' · '+esc(per)+(tkQ.trim()?' · trips matching “'+esc(tkQ.trim())+'”':'')+'</div></div></div></div><div class="rline"></div>';
+    '<div class="rtitle">'+rptIcon('chart','rgba(255,255,255,.18)')+'<div><div class="rt1">'+(mode==='det'?'Trips Details — income &amp; expenses of each trip':'Trips Statement — profit or loss per trip')+'</div><div class="rt2">'+esc(tkTitle())+' · '+esc(per)+(tkQ.trim()?' · trips matching “'+esc(tkQ.trim())+'”':'')+'</div></div></div></div><div class="rline"></div>';
   const lossy=d.profit<0, pcol=lossy?PL_RED:'#12462f', pbg=lossy?'#fbe6e3':'#e4f3e6', margin=d.income?d.profit/d.income*100:0;
   const kp=[['Total Income',money(d.income),'RWF','coins','#1e7a46','#e4f3e6','#12462f'],['Total Expenses',money(d.expense),'RWF','wallet','#8a4b1f','#fdeedd','#7a3f12'],[lossy?'Loss':'Profit',(lossy?'− ':'')+money(Math.abs(d.profit)),'RWF','chart',pcol,pbg,pcol],['Number of trips',String(d.rows.length),'in this period','hand','#17408f','#e4eefc','#17408f']];
   const kpiHtml='<div class="kpis4" style="grid-template-columns:repeat(4,1fr)">'+kp.map(k=>'<div class="k4" style="background:'+k[5]+'"><div class="k4h">'+rptIcon(k[3],k[4])+'<b>'+k[0]+'</b></div><div class="k4v" style="color:'+k[6]+'">'+k[1]+'</div><div class="k4u" style="color:'+k[6]+'">'+k[2]+'</div></div>').join('')+'</div>';
@@ -4145,8 +4146,8 @@ function tkTripsDocHtml(){
       '<tr class="rtot"><td colspan="2">TOTAL</td><td class="num">'+fmt(inc)+'</td><td class="num">'+fmt(exp)+'</td></tr>'+
       '<tr class="tkres"><td colspan="3">'+(pf<0?'LOSS':'PROFIT')+'</td><td class="num" style="color:'+plColor(pf)+'">'+tkMoney(pf)+'</td></tr></tbody></table>';
   };
-  let body=sec('Summary — profit or loss per trip','coins',tkTripsTable(d,false),true), tn=0;
-  d.rows.forEach(r=>{ tn++;
+  let body=mode==='det'?'':sec('Profit or loss per trip','coins',tkTripsTable(d,false),true), tn=0;
+  d.rows.forEach(r=>{ tn++; if(mode!=='det') return;
     const x=tkSummary(tkFrom,tkTo,{trip:r.trip.id}); if(!x.inc.length&&!x.exp.length) return;
     const tt=r.trip.name+(r.trip.date?' · '+fd(r.trip.date)+' '+tkYear(r.trip.date):'')+(T._all&&T.own[r.trip.id]?' · '+tkPlate(T.own[r.trip.id]):'');
     body+=sec('Trip '+tn+' — '+esc(tt),'chart',lines(x),false);
@@ -4156,9 +4157,10 @@ function tkTripsDocHtml(){
   const wave='<svg class="wave" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 22 C160 4 300 40 470 20 C610 4 720 8 800 0 L800 40 L0 40 Z" fill="#5fae4c" opacity=".55"/><path d="M0 30 C180 14 320 42 500 28 C640 18 740 20 800 12 L800 40 L0 40 Z" fill="'+RPT_GREEN+'"/></svg>';
   return '<div class="rptdoc tkdoc">'+head+kpiHtml+body+tkPartiesHtml()+foot+wave+'</div>';
 }
-function tkTripsModal(){
+function tkTripsModal(mode){
+  tkTripsMode=mode==='det'?'det':'sum';
   const f=(id,l,v,ph,w)=>'<div><label>'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" placeholder="'+ph+'" style="width:'+w+'"></div>';
-  modal('<div class="no-print"><h2 style="margin-top:0">Trips statement — print or save as PDF</h2><div class="row">'+f('tkTBy','Prepared by (the manager)',tkTripsBy(),'Manager name','220px')+f('tkTRole','Title',tkTripsRole(),'Manager','160px')+'</div><p class="muted" style="margin:6px 0 10px"><b>'+esc(tkPeriodLabel(tkFrom,tkTo))+'</b> — every trip with all its income and expenses. Change the dates on the Truck page. Share the PDF with the Boss.</p></div><div id="tkTDoc">'+tkTripsDocHtml()+'</div><div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="tkPrintP">🖨 Print / Save as PDF</button></div>');
+  modal('<div class="no-print"><h2 style="margin-top:0">'+(tkTripsMode==='det'?'Trips details':'Trips statement')+' — print or save as PDF</h2><div class="row">'+f('tkTBy','Prepared by (the manager)',tkTripsBy(),'Manager name','220px')+f('tkTRole','Title',tkTripsRole(),'Manager','160px')+'</div><p class="muted" style="margin:6px 0 10px"><b>'+esc(tkPeriodLabel(tkFrom,tkTo))+'</b> — '+(tkTripsMode==='det'?'all the income and expenses of every trip, trip by trip':'profit or loss of every trip')+'. Change the dates on the Truck page. Share the PDF with the Boss.</p></div><div id="tkTDoc">'+tkTripsDocHtml(tkTripsMode)+'</div><div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="tkPrintP">🖨 Print / Save as PDF</button></div>');
 }
 function tkReportModal(){
   const st=S.settings, f=(id,l,v,ph,w)=>'<div><label>'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" placeholder="'+ph+'" style="width:'+w+'"></div>', trip=tkTrip(tkRTrip);
@@ -4171,7 +4173,7 @@ document.addEventListener('input',e=>{ const el=e.target;
   if(el.classList&&el.classList.contains('tkia')) tkTotals();
   if(el.closest&&el.closest('#teBox')) teTotals();
   if(el.id==='tkSearch'){ tkQ=el.value; const p=el.selectionStart; render(); const s=document.getElementById('tkSearch'); if(s){ s.focus(); s.setSelectionRange(p,p); } return; }
-  const m={tkRBy:'reportBy',tkRRole:'reportRole',tkTBy:'tripBy',tkTRole:'tripRole'}[el.id]; if(!m) return; S.settings[m]=el.value; save(); const d=document.getElementById(el.id.indexOf('tkT')===0?'tkTDoc':'tkDoc'); if(d) d.innerHTML=(el.id.indexOf('tkT')===0?tkTripsDocHtml():tkReportHtml()); });
+  const m={tkRBy:'reportBy',tkRRole:'reportRole',tkTBy:'tripBy',tkTRole:'tripRole'}[el.id]; if(!m) return; S.settings[m]=el.value; save(); const d=document.getElementById(el.id.indexOf('tkT')===0?'tkTDoc':'tkDoc'); if(d) d.innerHTML=(el.id.indexOf('tkT')===0?tkTripsDocHtml(tkTripsMode):tkReportHtml()); });
 document.addEventListener('change',e=>{ const el=e.target;
   if(el.dataset&&el.dataset.tebox){ const b=document.getElementById(el.dataset.tebox); if(b){ b.style.display=el.value==='credit'?'':'none'; if(el.value==='credit'){ const p=b.querySelector('input'); if(p) p.focus(); } } return; }
   if(el.id==='tkTruckSel'){ tkSelTruck=el.value; tkMerged=null; render(); return; } if(el.id==='tkStatusSel'){ tkStatusF=el.value; tkMerged=null; render(); return; }
@@ -4202,7 +4204,7 @@ Object.assign(ACT,{
   tkTripOpen:d=>tkEntryModal(d.id),
   teEditRec:d=>{ tkReturnTrip=d.trip||''; tkModal(d.k,d.id); },
   teDelRec:d=>{ tkReturnTrip=d.trip||''; tkDel(d.k,d.id); },
-  tkAsAtToday:()=>{ tkAsAt=''; render(); }, tkOwePrint:()=>tkOweModal(), tkTripsPrint:()=>tkTripsModal(), tkPrintP:()=>tkPrint(true),
+  tkAsAtToday:()=>{ tkAsAt=''; render(); }, tkOwePrint:()=>tkOweModal(), tkTripsPrint:()=>tkTripsModal('sum'), tkTripsDetPrint:()=>tkTripsModal('det'), tkPrintP:()=>tkPrint(true),
   tkWholeTrip:()=>{ const T=TK(), tr=tkTrip(tkTripF); if(!tr) return; const ds=[tr.date].concat(T.inc.filter(r=>r.trip===tr.id).map(r=>r.date),T.exp.filter(r=>r.trip===tr.id).map(r=>r.date)).filter(Boolean).sort(); if(!ds.length) return; tkFrom=ds[0]; tkTo=ds[ds.length-1]; render(); },
   tkTripStmt:d=>{ tkTripF=d.id; tkTab='stmt'; render(); window.scrollTo(0,0); },
   tkToggle:d=>{ if(tkOpen.has(d.id)) tkOpen.delete(d.id); else tkOpen.add(d.id); render(); },
@@ -4259,7 +4261,7 @@ function applyRoleGuards(){
   ['openTable','newTake'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ const r=f(d); const u=curUser(); if(signedIn()&&u&&!u.manager&&curOrder){ const o=order(curOrder); if(o&&!o.waiterId){ o.waiterId=u.id; save(); render(); } } return r; }; g.__guard=true; ACT[n]=g; });
 }
 /* ---------- the app owner: view only ---------- */
-const VIEW_OK=['tkTripsPrint','tkToday','tkAllDates','tkQuarter','tkTruckView','tkFuelPrint','tkOvPrint','tkAsAtToday','tkOwePrint','tkPrintP','tkWholeTrip','posCat','posCash','posChg','posShow',  'tkMonth','tkLast','tkReport','tkPrint','tkTab','tkThisYear','tkTripStmt','tkToggle','tkOpenAll','tkCloseAll','tkAllTrips','nav','back','backFront','frontTab','kst','kTab','expTab','expMonth','catTab','roomTab','debtTab','debtFilter','debtSearchSet','resFilter','calMove','calToday','repMonth','repToday','repLastMonth','reportModal','rdrill','printReport','repCsv','rpFull','drill','receipt','expReceipt','loanReceipt','repayReceipt','custPayReceipt','drillReceipt','drillLoanReceipt','drillRepayReceipt','drillExpReceipt','drillOpenStay','openStay','openOrder','printIt','printLetter','resLetter','folioPrint','closeModal','acct','signOut','syncNowBtn','setupTab','dailyToReports','checkUpdate','updateNow','updateLater','installApp','recallFind','recallModal','recallOpen','lockBack','dtToday','loanOpen','glOpen','glRange','glCsv','glPrint','glDoPrint','glBox','glShowType'];
+const VIEW_OK=['tkTripsPrint','tkTripsDetPrint','tkToday','tkAllDates','tkQuarter','tkTruckView','tkFuelPrint','tkOvPrint','tkAsAtToday','tkOwePrint','tkPrintP','tkWholeTrip','posCat','posCash','posChg','posShow',  'tkMonth','tkLast','tkReport','tkPrint','tkTab','tkThisYear','tkTripStmt','tkToggle','tkOpenAll','tkCloseAll','tkAllTrips','nav','back','backFront','frontTab','kst','kTab','expTab','expMonth','catTab','roomTab','debtTab','debtFilter','debtSearchSet','resFilter','calMove','calToday','repMonth','repToday','repLastMonth','reportModal','rdrill','printReport','repCsv','rpFull','drill','receipt','expReceipt','loanReceipt','repayReceipt','custPayReceipt','drillReceipt','drillLoanReceipt','drillRepayReceipt','drillExpReceipt','drillOpenStay','openStay','openOrder','printIt','printLetter','resLetter','folioPrint','closeModal','acct','signOut','syncNowBtn','setupTab','dailyToReports','checkUpdate','updateNow','updateLater','installApp','recallFind','recallModal','recallOpen','lockBack','dtToday','loanOpen','glOpen','glRange','glCsv','glPrint','glDoPrint','glBox','glShowType'];
 const VIEW_SKIP_EV=['tkOneDay','tkTruckSel','tkStatusSel','tkAsAt','tkOweParty','tkFrom','tkTo','tkFrom2','tkTo2','tkCatF','tkTripF','tkSearch','tkRDaily','tkRTrips','tkRItems','deptSpread','search','debtSearch','resSearch','repFrom','repTo','dtDate','importFile','glFrom','glTo','glType','glBy','glQ'];
 function viewerGuards(){
   if(window.__vg) return; window.__vg=1;
