@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-18.104">
+<meta name="sb-build" content="havigo-2026-12-18.105">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -4371,14 +4371,24 @@ render();
 </script>
 <!-- Festive season: Christmas & New Year decorations, shown 1 December – 31 January only -->
 <style>
-.fest-bar{position:relative;z-index:100003;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:7px 40px 7px 14px;background:linear-gradient(90deg,#8b1a1a,#c62828 35%,#1b5e20 65%,#0f4d1a);color:#fff;font:600 14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;border-bottom:2px solid #d4a72c;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.fest-bar{position:fixed;top:0;left:0;right:0;z-index:100003;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:7px 40px 7px 14px;background:linear-gradient(90deg,#8b1a1a,#c62828 35%,#1b5e20 65%,#0f4d1a);color:#fff;font:600 14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;border-bottom:2px solid #d4a72c;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .fest-bar .fs{font-size:17px;line-height:1}
 .fest-bar .ft{letter-spacing:.2px}
 .fest-bar .fx{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.18);border:0;color:#fff;width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:15px;line-height:24px;padding:0}
 .fest-bar .fx:hover{background:rgba(255,255,255,.32)}
 .fest-snow{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:100002}
+/* the greeting stays fixed at the top: make room for it, and move the apps' own top bars below it */
+html.fest-on{padding-top:var(--fh,0px)}
+html.fest-on #top{top:var(--fh,0px)!important}
+html.fest-on #bar{top:var(--fh,0px)!important}
+html.fest-on #trainBar,html.fest-on #updBar{top:var(--fh,0px)!important}
+html.fest-on [style*="position:sticky;top:70px"]{top:calc(70px + var(--fh,0px))!important}
+html.fest-on .sidebar{top:var(--fh,0px)!important;height:calc(100vh - var(--fh,0px))!important}
+html.fest-on .app-shell{min-height:calc(100vh - var(--fh,0px))!important}
+html.fest-on #sbRecoverBar,html.fest-on #sbUpdateBar,html.fest-on #voBanner{top:var(--fh,0px)!important}
+html.fest-on .bk-side{top:calc(10px + var(--fh,0px))!important}
 @media (max-width:560px){.fest-bar{font-size:12.5px;padding:6px 36px 6px 10px}.fest-bar .fs{font-size:15px}}
-@media print{.fest-bar,.fest-snow{display:none!important}}
+@media print{.fest-bar,.fest-snow{display:none!important}html.fest-on{padding-top:0!important}}
 </style>
 <script>
 (function(){
@@ -4392,7 +4402,8 @@ render();
   function closed(){ try{ return sessionStorage.getItem('festClosed')===String(now().getFullYear()+'-'+now().getMonth()); }catch(e){ return false; } }
   function setClosed(){ try{ sessionStorage.setItem('festClosed',String(now().getFullYear()+'-'+now().getMonth())); }catch(e){} }
   function still(){ return window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
-  function remove(){ if(bar&&bar.parentNode) bar.parentNode.removeChild(bar); if(cv&&cv.parentNode) cv.parentNode.removeChild(cv); bar=null; cv=null; if(raf) cancelAnimationFrame(raf); raf=0; }
+  function fit(){ if(!bar) return; document.documentElement.style.setProperty('--fh',bar.offsetHeight+'px'); }
+  function remove(){ document.documentElement.classList.remove('fest-on'); document.documentElement.style.removeProperty('--fh'); if(bar&&bar.parentNode) bar.parentNode.removeChild(bar); if(cv&&cv.parentNode) cv.parentNode.removeChild(cv); bar=null; cv=null; if(raf) cancelAnimationFrame(raf); raf=0; }
   function size(){ if(!cv) return; W=cv.width=window.innerWidth; H=cv.height=window.innerHeight; }
   function makeFlakes(){ flakes=[]; var n=Math.max(18,Math.min(46,Math.round(W/34))); for(var i=0;i<n;i++) flakes.push({x:Math.random()*W,y:Math.random()*H,r:1.2+Math.random()*2.6,s:.35+Math.random()*.9,d:Math.random()*Math.PI*2}); }
   function draw(){
@@ -4406,14 +4417,14 @@ render();
       bar=document.createElement('div'); bar.className='fest-bar'; bar.setAttribute('role','note');
       bar.innerHTML='<span class="fs" aria-hidden="true">🎄</span><span class="fs" aria-hidden="true">⭐</span><span class="ft"></span><span class="fs" aria-hidden="true">🎁</span><span class="fs" aria-hidden="true">🎆</span><button class="fx" type="button" aria-label="Hide festive greeting" title="Hide">×</button>';
       bar.querySelector('.fx').onclick=function(){ setClosed(); remove(); };
-      document.body.insertBefore(bar,document.body.firstChild);
+      document.body.insertBefore(bar,document.body.firstChild); document.documentElement.classList.add('fest-on'); if(window.ResizeObserver){ try{ new ResizeObserver(fit).observe(bar); }catch(e){} }
     }
-    bar.querySelector('.ft').textContent=msg()+' — wishing you and your company a joyful festive season';
+    bar.querySelector('.ft').textContent=msg()+' — wishing you and your company a joyful festive season'; fit();
     if(!cv&&!still()){
       cv=document.createElement('canvas'); cv.className='fest-snow'; cv.setAttribute('aria-hidden','true'); document.body.appendChild(cv); size(); makeFlakes(); draw();
     }
   }
-  window.addEventListener('resize',function(){ if(cv){ size(); makeFlakes(); } });
+  window.addEventListener('resize',function(){ fit(); if(cv){ size(); makeFlakes(); } });
   document.addEventListener('visibilitychange',function(){ if(!cv) return; if(document.hidden){ cancelAnimationFrame(raf); raf=0; } else if(!raf) draw(); });
   show(); setInterval(show,600000);
 })();
