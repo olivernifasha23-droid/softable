@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-18.117">
+<meta name="sb-build" content="havigo-2026-12-18.118">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -4308,13 +4308,19 @@ function billCover(a,m){
   let mo=l.getUTCMonth()+(due<=l.getUTCDate()?1:0)+Math.max(m,1)-1; const e=new Date(Date.UTC(l.getUTCFullYear(),mo,due));
   return e.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][e.getUTCMonth()]+' '+e.getUTCFullYear();
 }
+/* who pays: the hotel / restaurant subscription is paid by the business (e.g. Ikoro House Ltd); the Truck subscription is paid by the company that owns the truck (e.g. RoadLink Transport Ltd) */
+function billPayer(a){
+  const st=S.settings;
+  if(a===BILL_TRUCK){ const o=tkOwnerInfo(); if(o.own) return {name:o.name,tin:o.tin||'',own:true}; }
+  return {name:st.name||CL.name||'',tin:st.tin||'',own:false};
+}
 const billEligible = ()=> !TRAINING&&signedIn()&&!isViewer()&&!isOwner();
 const billSig = ()=>JSON.stringify([BILL_APP,BILL_TRUCK].map(a=>{ const s=billState(a); return [s.on,s.locked,s.daysLeft]; }));
 async function billRefreshOne(a,force){
   if(billBusy[a]||(!force&&Date.now()-(billWaitT[a]||0)<120000)) return;
   billBusy[a]=true; billWaitT[a]=Date.now();
   try{
-    const j=await rpc('app_bill_status',{p_app:a,p_biz:String(CL.biz),p_name:CL.name||''});
+    const j=await rpc('app_bill_status',{p_app:a,p_biz:String(CL.biz),p_name:billPayer(a).name||CL.name||''});
     BILLS[a]={biz:CL.biz,at:Date.now(),off:(j&&j.now)?(new Date(j.now).getTime()-Date.now()):0,info:j||{billing_on:false}}; LS.set('havigo.bills',BILLS);
   }catch(e){
     const m=String(e&&e.message||e), r=bRec(a);
@@ -4373,7 +4379,7 @@ function billModal(keep){
   const html='<div id="billBox"><h2 style="margin-top:0">'+ic+' Subscription — '+esc(i.label||'HaviGo')+'</h2>'+
     '<div style="padding:10px 12px;border-radius:10px;background:'+(s.locked?'#fdecea':'#e8f5e9')+';color:'+(s.locked?'#8c1d18':'#1b5e20')+';font-weight:600">'+
     (s.revoked?'Access is paused for this business.':s.locked?'Ended on '+billD(s.until)+'. View and print only until you pay.':(s.trial?'Free trial until ':'Paid until ')+billD(s.until)+' — '+s.daysLeft+' day'+(s.daysLeft===1?'':'s')+' left.')+'</div>'+
-    '<p class="muted" style="margin:10px 0 6px">Price: <b>'+fmt(price)+' '+esc(cur)+'</b> per month.'+(parseInt(i.due_day)>0?' Payment day: the <b>'+billOrd(parseInt(i.due_day))+'</b> of every month.':'')+' Choose how many months you are paying for:</p>'+
+    (BA===BILL_TRUCK?'<p class="muted" style="margin:8px 0 0">Payer: <b>'+esc(billPayer(BA).name)+'</b>'+(billPayer(BA).own?' (the company that owns the truck)':' — enter the owner company in the truck <b>Details</b> so the payment and receipt are in its name')+'.</p>':'')+'<p class="muted" style="margin:10px 0 6px">Price: <b>'+fmt(price)+' '+esc(cur)+'</b> per month.'+(parseInt(i.due_day)>0?' Payment day: the <b>'+billOrd(parseInt(i.due_day))+'</b> of every month.':'')+' Choose how many months you are paying for:</p>'+
     '<div class="row" style="gap:6px;margin-bottom:8px">'+[1,2,3,6,12].map(m=>'<button data-act="billM" data-m="'+m+'" class="'+(billM===m?'primary':'')+'">'+m+(m===1?' month':' months')+'</button>').join('')+'<span style="margin-left:8px;font-weight:700">Total: '+fmt(total)+' '+esc(cur)+'</span></div>'+(billCover(BA,billM)?'<div class="muted" style="margin:-2px 0 8px">Paying '+billM+' month'+(billM>1?'s':'')+' now keeps you open until <b>'+billCover(BA,billM)+'</b>.</div>':'')+
     '<div class="row" style="align-items:flex-end;gap:8px"><div><label>Your MoMo phone number (optional)</label><input id="billPhone" value="'+esc(billPhone)+'" placeholder="07…" style="width:200px"></div><button class="primary" data-act="billGet" '+(price<=0?'disabled':'')+'>'+(pend?'Update my code':'Get my payment code')+'</button></div>'+
     (billErr?'<div style="color:#b3261e;margin-top:6px">'+esc(billErr)+'</div>':'')+(billMsg?'<div style="color:#1b5e20;margin-top:6px">'+esc(billMsg)+'</div>':'')+
@@ -4384,13 +4390,13 @@ function billModal(keep){
 function billReceiptModal(id){
   const r=bRec(BA); const p=((r&&r.info&&r.info.payments)||[]).find(x=>String(x.id)===String(id)); if(!p) return; const st=S.settings, i=r.info;
   modal('<div class="no-print"><h2>Subscription receipt</h2></div><div class="receipt"><div class="big-title">PAYMENT RECEIPT</div><div class="c"><b>'+esc(i.momo_name||'Softbook Accounting Ltd')+'</b><br>'+esc(i.label||'HaviGo')+' software subscription</div><hr>'+
-    rrow('Receipt no.',esc(p.code))+rrow('Date',billD(p.resolved_at||p.requested_at))+'<hr><div class="c"><b>PAID BY</b><br>'+esc(st.name||CL.name||'')+(st.tin?'<br>TIN: '+esc(st.tin):'')+'</div><hr>'+
+    rrow('Receipt no.',esc(p.code))+rrow('Date',billD(p.resolved_at||p.requested_at))+'<hr><div class="c"><b>PAID BY</b><br>'+esc(billPayer(BA).name)+(billPayer(BA).tin?'<br>TIN: '+esc(billPayer(BA).tin):'')+'</div><hr>'+
     rrow('Description',esc(i.label||'HaviGo')+' — '+p.months+' month'+(p.months>1?'s':''))+rrow('AMOUNT ('+esc(billCur(BA))+')',fmt(p.amount))+'<hr><div class="c" style="font-size:11px">Thank you</div></div>'+
     '<div class="acts no-print">'+printSizeSel()+'<button data-act="closeModal">Close</button><button class="primary" data-act="printIt">🖨 Print</button></div>');
 }
 async function billGet(){
   billErr=''; billMsg=''; const ph=document.getElementById('billPhone'); if(ph) billPhone=ph.value.trim();
-  try{ const r=await rpc('app_bill_request',{p_app:BA,p_biz:String(CL.biz),p_name:CL.name||'',p_months:billM,p_phone:billPhone});
+  try{ const r=await rpc('app_bill_request',{p_app:BA,p_biz:String(CL.biz),p_name:billPayer(BA).name||CL.name||'',p_months:billM,p_phone:billPhone});
     billMsg='Your code is '+r.code+'. Pay '+fmt(r.amount)+' '+billCur(BA)+' by MoMo and quote the code.'; await billRefresh(true,BA);
   }catch(e){ billErr=friendlyErr(e); billModal(true); }
 }
