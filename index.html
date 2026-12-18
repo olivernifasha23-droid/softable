@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-18.115">
+<meta name="sb-build" content="havigo-2026-12-18.116">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -3460,15 +3460,15 @@ function tkTripsData(f,t,q){
   return {rows:rows,gen:gen,loan:loan,income:tkSum(all,'income'),expense:tkSum(all,'expense'),profit:tkSum(all,'profit')};
 }
 function tkTripsTable(d,act){
-  const T=TK(), pc=v=>'<td class="num" style="font-weight:700;color:'+plColor(v)+'">'+tkMoney(v)+'</td>', nc=act?7:5;
-  const kmc=r=>!act?'':'<td class="num">'+(r.trip&&Number(r.trip.km)>0?tkKm(r.trip.km):'<span class="muted">—</span>')+'</td>';
+  const T=TK(), pc=v=>'<td class="num" style="font-weight:700;color:'+plColor(v)+'">'+tkMoney(v)+'</td>', nc=act?6:5;
+  const kmc=r=>'';
   let seq=0;
   const line=(label,r,btn)=>'<tr><td style="width:34px;text-align:center;color:#555">'+(r.trip?(++seq):'')+'</td><td>'+label+'</td>'+kmc(r)+'<td class="num">'+tkMoney(r.income,1)+'</td><td class="num">'+tkMoney(r.expense,1)+'</td>'+pc(r.profit)+(act?'<td style="white-space:nowrap">'+(btn||'')+'</td>':'')+'</tr>';
   const tn=r=>'<b>'+esc(r.trip.name)+'</b>'+(r.trip.date?'<div class="muted" style="font-size:11px">'+fd(r.trip.date)+' '+tkYear(r.trip.date)+'</div>':'')+(T._all&&T.own[r.trip.id]?'<div class="muted" style="font-size:11px">'+esc(tkPlate(T.own[r.trip.id]))+'</div>':'');
-  return '<table class="tkst"><thead><tr><th style="width:34px;text-align:center">No.</th><th>Trip</th>'+(act?'<th class="num">Distance (km)</th>':'')+'<th class="num">Income</th><th class="num">Expenses</th><th class="num">Profit / loss</th>'+(act?'<th></th>':'')+'</tr></thead><tbody>'+
+  return '<table class="tkst"><thead><tr><th style="width:34px;text-align:center">No.</th><th>Trip</th><th class="num">Income</th><th class="num">Expenses</th><th class="num">Profit / loss</th>'+(act?'<th></th>':'')+'</tr></thead><tbody>'+
     d.rows.map(r=>line(tn(r),r,'<button class="sm" data-act="tkTripStmt" data-id="'+r.trip.id+'">📄 Statement</button> <button class="sm" data-act="tkTripOpen" data-id="'+r.trip.id+'" title="Add or change the income and expenses of this trip">📝 Edit trip</button> <button class="sm" data-act="tkTripEdit" data-id="'+r.trip.id+'" title="Rename">✎</button> <button class="sm danger" data-act="tkTripDel" data-id="'+r.trip.id+'">✕</button>')).join('')+
     (d.loan?line('Loan interest',d.loan):'')+
-    (d.rows.length||d.gen||d.loan?'<tr class="rtot"><td></td><td>TOTAL</td>'+(act?'<td></td>':'')+'<td class="num">'+fmt(d.income)+'</td><td class="num">'+fmt(d.expense)+'</td><td class="num" style="color:'+plColor(d.profit)+'">'+tkMoney(d.profit)+'</td>'+(act?'<td></td>':'')+'</tr>'+(d.gen?'<tr><td colspan="'+nc+'" class="muted" style="font-size:12px;padding:6px 10px;font-style:italic">The total includes general '+(d.gen.income?'income of '+fmt(d.gen.income)+' and ':'')+'expenses of '+fmt(d.gen.expense)+' that are not linked to a trip (they are not listed as a trip).</td></tr>':''):'<tr><td colspan="'+(nc+0)+'" style="text-align:center;color:#777;padding:14px">No trip yet — press “＋ Trip entry” to record your first trip.</td></tr>')+'</tbody></table>';
+    (d.rows.length||d.gen||d.loan?'<tr class="rtot"><td></td><td>TOTAL</td><td class="num">'+fmt(d.income)+'</td><td class="num">'+fmt(d.expense)+'</td><td class="num" style="color:'+plColor(d.profit)+'">'+tkMoney(d.profit)+'</td>'+(act?'<td></td>':'')+'</tr>'+(d.gen?'<tr><td colspan="'+nc+'" class="muted" style="font-size:12px;padding:6px 10px;font-style:italic">The total includes general '+(d.gen.income?'income of '+fmt(d.gen.income)+' and ':'')+'expenses of '+fmt(d.gen.expense)+' that are not linked to a trip (they are not listed as a trip).</td></tr>':''):'<tr><td colspan="'+(nc+0)+'" style="text-align:center;color:#777;padding:14px">No trip yet — press “＋ Trip entry” to record your first trip.</td></tr>')+'</tbody></table>';
 }
 const tkAct=(k,id)=>'<td style="white-space:nowrap"><button class="sm" data-act="tkEdit" data-k="'+k+'" data-id="'+id+'">✎</button> <button class="sm danger" data-act="tkDel" data-k="'+k+'" data-id="'+id+'">✕</button></td>';
 const tkTripCell=r=>{ const t=tkTrip(r.trip), T=TK(); let h=t?esc(t.name):'<span class="muted">General</span>'; if(T._all&&T.own[r.id]) h+='<div class="muted" style="font-size:11px">'+esc(tkPlate(T.own[r.id]))+'</div>'; return h; };
