@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-19.120">
+<meta name="sb-build" content="havigo-2026-12-19.121">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -1673,6 +1673,7 @@ function custRegHtml(){
     '<div class="crw">'+custRegTable(rows,false)+'</div></div>';
 }
 function custRegDocHtml(rows){
+  rows=rows.map((c,i)=>Object.assign({},c,{n:i+1}));   /* a printed category starts again at 1 */
   const st=S.settings, initials=(st.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
   const logo=st.logo?'<img class="logo" src="'+st.logo+'" alt="">':'<span class="logo mono">'+esc(initials)+'</span>';
   const T=a=>rows.reduce((s,c)=>s+c[a],0), nc=Math.max(0,...rows.map(c=>c.pays.length)), fs=Math.max(6.2,10.5-nc*0.35);
@@ -1688,7 +1689,7 @@ function regPrintModal(){
   modal('<div class="no-print"><h2 style="margin-top:0">Customer register — print or save as PDF</h2><p class="muted" style="margin:4px 0 10px">Prints the customers shown ('+rows.length+'). A4 landscape; every payment keeps its own column.</p></div><div style="overflow:auto">'+custRegDocHtml(rows)+'</div><div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="regPrintL">🖨 Print / Save as PDF</button></div>');
 }
 function regCsv(){
-  const rows=custRegShown(custReg()), nc=Math.max(0,...rows.map(c=>c.pays.length));
+  const rows=custRegShown(custReg()).map((c,i)=>Object.assign({},c,{n:i+1})), nc=Math.max(0,...rows.map(c=>c.pays.length));
   const head=['No','Customer','Phone','Total debt','Total paid','Balance','Status']; for(let i=1;i<=nc;i++){ head.push('Payment '+i+' date','Payment '+i+' amount'); }
   const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   const out=[head].concat(rows.map(c=>{ const r=[c.n,c.name,c.phone,c.debt,c.paid,c.bal,REG_ST[c.st][0]]; for(let i=0;i<nc;i++){ const p=c.pays[i]; r.push(p?p.date:'',p?p.amount:''); } return r; }));
