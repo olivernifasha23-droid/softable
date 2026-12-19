@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-18.118">
+<meta name="sb-build" content="havigo-2026-12-19.119">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -1610,17 +1610,124 @@ function viewDebts(){
   const owedToUs=mine.filter(l=>l.dir==='lent').reduce((s,l)=>s+loanBal(l),0), weOwe=mine.filter(l=>l.dir==='borrowed').reduce((s,l)=>s+loanBal(l),0);
   const addLbl={customer:'+ Customer debt',loan:'+ Loan',inter:'+ Inter-company transfer'}[debtTab];
   let h=pageHead('debts','Debts &amp; Loans','Who owes us and whom we owe')+'<div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="tabs" style="margin:0">'+Object.keys(KIND_LABEL).map(k=>'<button data-act="debtTab" data-id="'+k+'" class="'+(debtTab===k?'on':'')+'">'+KIND_LABEL[k]+'<span class="cnt">'+all.filter(l=>l.kind===k&&loanBal(l)>0.5).length+'</span></button>').join('')+'</div><button class="primary" data-act="addLoan" data-k="'+debtTab+'">'+addLbl+'</button></div>'+
-    '<div class="kpis"><div class="kpi"><div class="l">'+(debtTab==='customer'?'Customers owe us':'Owed to us')+'</div><div class="v">'+fmt(owedToUs)+'</div></div>'+(debtTab==='customer'?'':'<div class="kpi"><div class="l">We owe</div><div class="v">'+fmt(weOwe)+'</div></div>')+'<div class="kpi"><div class="l">Open items</div><div class="v">'+mine.filter(l=>loanBal(l)>0.5).length+'</div></div></div>';
+    (debtTab==='customer'?'':'<div class="kpis"><div class="kpi"><div class="l">'+(debtTab==='customer'?'Customers owe us':'Owed to us')+'</div><div class="v">'+fmt(owedToUs)+'</div></div>'+(debtTab==='customer'?'':'<div class="kpi"><div class="l">We owe</div><div class="v">'+fmt(weOwe)+'</div></div>')+'<div class="kpi"><div class="l">Open items</div><div class="v">'+mine.filter(l=>loanBal(l)>0.5).length+'</div></div></div>');
   if(debtTab==='customer'){
-    const by={}; mine.forEach(l=>{ const k=l.to; (by[k]=by[k]||{amt:0,paid:0,n:0}); by[k].amt+=l.amount; by[k].paid+=loanPaid(l); by[k].n++; });
-    const rows=Object.entries(by).filter(([k,v])=>v.amt-v.paid>0.5).sort((a,b)=>(b[1].amt-b[1].paid)-(a[1].amt-a[1].paid));
-    h+='<div class="panel" style="margin-bottom:14px"><h3 style="margin-top:0">Balance per customer</h3><table><thead><tr><th>Customer</th><th class="num">Debts</th><th class="num">Repaid</th><th class="num">Still owes</th><th></th></tr></thead><tbody>'+(rows.map(([k,v])=>'<tr><td><a href="#" data-act="debtSearchSet" data-q="'+esc(k)+'">'+esc(k)+'</a></td><td class="num">'+v.n+'</td><td class="num">'+fmt(v.paid)+'</td><td class="num"><b>'+fmt(v.amt-v.paid)+'</b></td><td style="white-space:nowrap"><button class="sm primary" data-act="custPay" data-name="'+esc(k)+'">+ Payment</button> <button class="sm danger" data-act="custDel" data-name="'+esc(k)+'" title="Delete debts of this customer">✕ Delete</button></td></tr>').join('')||'<tr><td colspan="5" class="muted">No customer owes anything.</td></tr>')+'</tbody></table></div>';
+    h+=custRegHtml()+'<h3 style="margin:4px 0 8px">Individual debts</h3>';
   }
   h+='<div class="row" style="margin-bottom:8px"><div class="tabs" style="margin:0"><button data-act="debtFilter" data-id="open" class="'+(debtFilter==='open'?'on':'')+'">Not fully repaid</button><button data-act="debtFilter" data-id="all" class="'+(debtFilter==='all'?'on':'')+'">All</button></div><input id="debtSearch" placeholder="Search name, purpose, no…" value="'+esc(debtSearch)+'" style="min-width:240px"></div>'+
     '<div class="panel"><table><thead><tr><th>No.</th><th>Date</th><th>From → To</th><th>For</th><th class="num">Amount</th><th class="num">Repaid</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead><tbody>'+
     (list.map(l=>'<tr><td>'+loanNo(l)+'</td><td>'+fd(l.date)+(l.due?'<br><span class="muted" style="font-size:12px">due '+fd(l.due)+(loanBal(l)>0.5&&l.due<today()?' <b style="color:var(--red)">overdue</b>':'')+'</span>':'')+'</td><td>'+esc(l.from)+' → <b>'+esc(l.to)+'</b></td><td>'+esc(l.purpose)+'</td><td class="num">'+fmt(l.amount)+'</td><td class="num">'+fmt(loanPaid(l))+'</td><td class="num"><b>'+fmt(loanBal(l))+'</b></td><td>'+loanStatus(l)+'</td><td style="white-space:nowrap"><button class="sm" data-act="loanOpen" data-id="'+l.id+'">Open</button> <button class="sm" data-act="loanReceipt" data-id="'+l.id+'">Receipt</button>'+(loanBal(l)>0.5?' <button class="sm primary" data-act="repayModal" data-id="'+l.id+'">+ Repayment</button>':'')+' <button class="sm" data-act="loanEdit" data-id="'+l.id+'">Edit</button> <button class="sm danger" data-act="loanDelete" data-id="'+l.id+'">Delete</button></td></tr>').join('')||'<tr><td colspan="9" class="empty">Nothing here yet. Use the green button to add one.</td></tr>')+'</tbody></table></div>';
   return h;
 }
+/* ================= Customer register: one row per customer, a new Payment column for every repayment ================= */
+let regSearch='', regStat='';
+const fdn = k=> k? k.split('-').reverse().join('/') : '';
+const REG_ST = {paid:['Fully paid','paid'], od:['Overdue','od'], part:['Part-paid','part'], open:['Not paid yet','open']};
+function custReg(){
+  const map={}, t=today();
+  S.loans.forEach(l=>{ if(l.void||l.kind!=='customer'||l.dir!=='lent') return; const k=String(l.to).trim().toLowerCase(); (map[k]=map[k]||{key:k,name:String(l.to).trim(),loans:[]}).loans.push(l); });
+  const rows=Object.values(map).map(c=>{
+    c.first=Math.min(...c.loans.map(l=>l.createdAt||0));
+    c.debt=c.loans.reduce((a,l)=>a+l.amount,0);
+    c.pays=[]; c.loans.forEach(l=>l.repayments.forEach(r=>c.pays.push({date:r.date||'',amount:r.amount,method:r.method,no:r.no||0,l:l,r:r})));
+    c.pays.sort((a,b)=>a.date.localeCompare(b.date)||a.no-b.no);
+    c.paid=c.pays.reduce((a,p)=>a+p.amount,0);
+    c.bal=c.loans.reduce((a,l)=>a+loanBal(l),0);
+    const od=c.loans.filter(l=>loanBal(l)>0.5&&l.due&&l.due<t).map(l=>l.due).sort();
+    c.since=od[0]||'';
+    c.st=c.bal<=0.5?'paid':(od.length?'od':(c.paid>0?'part':'open'));
+    const cu=custByName(c.name); c.phone=(cu&&cu.phone)||'';
+    return c;
+  });
+  rows.sort((a,b)=>a.first-b.first||a.name.localeCompare(b.name));
+  rows.forEach((c,i)=>c.n=i+1);
+  return rows;
+}
+function custRegShown(all){ const q=regSearch.trim().toLowerCase(); return all.filter(c=>(!regStat||c.st===regStat)&&(!q||c.name.toLowerCase().includes(q)||c.phone.toLowerCase().includes(q))); }
+const regBadge = c=>'<span class="crb '+REG_ST[c.st][1]+'">'+REG_ST[c.st][0]+'</span>'+(c.st==='od'&&c.since?'<div class="crs">since '+fdn(c.since)+'</div>':'');
+/* the register table. doc=true → the printed version (no buttons, no sticky columns) */
+function custRegTable(rows,doc){
+  const maxP=Math.max(0,...rows.map(c=>c.pays.length));
+  const ph=[], ph2=[]; for(let i=1;i<=maxP;i++){ ph.push('<th class="pg" colspan="2">Payment '+i+'</th>'); ph2.push('<th class="pg2">Date</th><th class="pg2 num">Amount</th>'); }
+  const head='<thead><tr><th class="s1" rowspan="2">No.</th><th class="s2" rowspan="2">Customer</th><th class="num" rowspan="2">Total debt (RWF)</th><th class="num" rowspan="2">Total paid (RWF)</th><th class="num" rowspan="2">Balance (RWF)</th><th rowspan="2">Status</th>'+(doc?'':'<th rowspan="2">Actions</th>')+ph.join('')+'</tr><tr>'+ph2.join('')+'</tr></thead>';
+  const body=rows.map(c=>{
+    let cells=''; for(let i=0;i<maxP;i++){ const p=c.pays[i]; cells+=p?'<td class="pd">'+fdn(p.date)+'</td><td class="num pa">'+fmt(p.amount)+'</td>':'<td class="pd mt">—</td><td class="num mt">—</td>'; }
+    return '<tr><td class="s1">'+c.n+'</td><td class="s2">'+(doc?'<b>'+esc(c.name)+'</b>':'<a href="#" class="crn" data-act="custStmt" data-name="'+esc(c.name)+'" title="Open the full statement">'+esc(c.name)+'</a>')+(c.phone?'<div class="crs">'+esc(c.phone)+'</div>':'')+'</td>'+
+      '<td class="num">'+fmt(c.debt)+'</td><td class="num">'+fmt(c.paid)+'</td><td class="num"><b>'+fmt(c.bal)+'</b></td><td>'+regBadge(c)+'</td>'+
+      (doc?'':'<td class="acn"><button class="sm" data-act="custStmt" data-name="'+esc(c.name)+'" title="Full statement">📄</button> '+(c.bal>0.5?'<button class="sm primary" data-act="custPay" data-name="'+esc(c.name)+'">+ Payment</button> ':'')+'<button class="sm danger" data-act="custDel" data-name="'+esc(c.name)+'" title="Delete debts of this customer">✕</button></td>')+cells+'</tr>';
+  }).join('');
+  const T=a=>rows.reduce((s,c)=>s+c[a],0);
+  const tot='<tr class="crt-tot"><td class="s1"></td><td class="s2">TOTAL ('+rows.length+' customer'+(rows.length===1?'':'s')+')</td><td class="num">'+fmt(T('debt'))+'</td><td class="num">'+fmt(T('paid'))+'</td><td class="num">'+fmt(T('bal'))+'</td><td></td>'+(doc?'':'<td></td>')+'<td colspan="'+(maxP*2)+'"></td></tr>';
+  return '<table class="crt">'+head+'<tbody>'+(body||'<tr><td colspan="'+(7+maxP*2)+'" class="empty">No customer matches.</td></tr>')+tot+'</tbody></table>';
+}
+function custRegHtml(){
+  const all=custReg(), rows=custRegShown(all), cnt=k=>all.filter(c=>c.st===k).length;
+  const D=all.reduce((a,c)=>a+c.debt,0), P=all.reduce((a,c)=>a+c.paid,0), B=all.reduce((a,c)=>a+c.bal,0);
+  const kp=(cls,ic,l,v,sub)=>'<div class="crk '+cls+'"><div class="cri">'+ic+'</div><div><div class="crl">'+l+'</div><div class="crv">'+v+'</div>'+(sub?'<div class="crsub">'+sub+'</div>':'')+'</div></div>';
+  const tabs=[['','All',all.length],['od','Overdue',cnt('od')],['part','Part-paid',cnt('part')],['open','Not paid yet',cnt('open')],['paid','Fully paid',cnt('paid')]];
+  return '<div class="crks">'+kp('k1','🪙','Total debts (receivable)','RWF '+fmt(D))+kp('k2','✔','Total payments received','RWF '+fmt(P))+kp('k3','⚖','Outstanding balance','RWF '+fmt(B))+kp('k4','👥','Total customers',String(all.length),cnt('paid')+' fully paid · '+cnt('od')+' overdue')+'</div>'+
+    '<div class="panel" style="margin-bottom:14px"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><div><h3 style="margin:0">Customer register</h3><div class="muted" style="font-size:12.5px">One line per customer. Every new repayment adds a Payment column (date + amount). Click a name for the full statement. Scroll sideways to see all payments.</div></div>'+
+    '<div class="row" style="gap:6px"><button data-act="regPrint">🖨 Print register</button><button data-act="regCsv">⬇ Excel (CSV)</button></div></div>'+
+    '<div class="row" style="margin-bottom:8px"><div class="tabs" style="margin:0">'+tabs.map(t=>'<button data-act="regFilter" data-id="'+t[0]+'" class="'+(regStat===t[0]?'on':'')+'">'+t[1]+'<span class="cnt">'+t[2]+'</span></button>').join('')+'</div><input id="regSearch" placeholder="Search customer…" value="'+esc(regSearch)+'" style="min-width:220px"></div>'+
+    '<div class="crw">'+custRegTable(rows,false)+'</div></div>';
+}
+function custRegDocHtml(rows){
+  const st=S.settings, initials=(st.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+  const logo=st.logo?'<img class="logo" src="'+st.logo+'" alt="">':'<span class="logo mono">'+esc(initials)+'</span>';
+  const T=a=>rows.reduce((s,c)=>s+c[a],0), nc=Math.max(0,...rows.map(c=>c.pays.length)), fs=Math.max(6.2,10.5-nc*0.35);
+  const brand='<div class="rbrand">'+logo+'<div><div class="rname">'+esc(st.name||'')+'</div><div class="rcontact">'+[st.tin?'TIN: '+esc(st.tin):'',esc(st.address||''),st.phone?'Tel: '+esc(st.phone):'',esc(st.email||'')].filter(Boolean).join(' · ')+'</div></div></div>';
+  const kp=[['Total Debts',fmt(T('debt')),'RWF','#17408f','#e4eefc'],['Total Paid',fmt(T('paid')),'RWF','#12462f','#e4f3e6'],['Outstanding',fmt(T('bal')),'RWF','#8a4b1f','#fdeedd'],['Customers',String(rows.length),'in this register','#17408f','#e4eefc']];
+  return '<div class="rptdoc tkdoc crdoc"><div class="rh1">'+brand+'<div class="rtitle"><div><div class="rt1">Customer Debt Register</div><div class="rt2">'+esc(fdl(today()))+(regStat?' · '+REG_ST[regStat][0]+' only':'')+(regSearch.trim()?' · “'+esc(regSearch.trim())+'”':'')+'</div></div></div></div><div class="rline"></div>'+
+    '<div class="kpis4" style="grid-template-columns:repeat(4,1fr)">'+kp.map(k=>'<div class="k4" style="background:'+k[4]+'"><div class="k4h"><b>'+k[0]+'</b></div><div class="k4v" style="color:'+k[3]+'">'+k[1]+'</div><div class="k4u" style="color:'+k[3]+'">'+k[2]+'</div></div>').join('')+'</div>'+
+    '<div class="crdw" style="font-size:'+fs+'px">'+custRegTable(rows,true)+'</div>'+
+    '<div class="rfoot2"><span>Prepared on: <b>'+fdl(today())+'</b></span><span>Prepared by: <b>'+esc(cashierDefault()||'')+'</b></span><span>Approved by: <u>&nbsp;'+'&nbsp;'.repeat(26)+'</u></span></div></div>';
+}
+function regPrintModal(){
+  const rows=custRegShown(custReg());
+  modal('<div class="no-print"><h2 style="margin-top:0">Customer register — print or save as PDF</h2><p class="muted" style="margin:4px 0 10px">Prints the customers shown ('+rows.length+'). A4 landscape; every payment keeps its own column.</p></div><div style="overflow:auto">'+custRegDocHtml(rows)+'</div><div class="acts no-print"><button data-act="closeModal">Close</button><button class="primary" data-act="regPrintL">🖨 Print / Save as PDF</button></div>');
+}
+function regCsv(){
+  const rows=custRegShown(custReg()), nc=Math.max(0,...rows.map(c=>c.pays.length));
+  const head=['No','Customer','Phone','Total debt','Total paid','Balance','Status']; for(let i=1;i<=nc;i++){ head.push('Payment '+i+' date','Payment '+i+' amount'); }
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const out=[head].concat(rows.map(c=>{ const r=[c.n,c.name,c.phone,c.debt,c.paid,c.bal,REG_ST[c.st][0]]; for(let i=0;i<nc;i++){ const p=c.pays[i]; r.push(p?p.date:'',p?p.amount:''); } return r; }));
+  download('customer-register-'+today()+'.csv','\ufeff'+out.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv');
+}
+/* ---- one customer's complete statement: every debt and every payment, with a running balance ---- */
+function custStmtDoc(name){
+  const c=custReg().find(x=>x.key===String(name).trim().toLowerCase()); if(!c) return '<p class="muted">Customer not found.</p>';
+  const st=S.settings, initials=(st.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+  const logo=st.logo?'<img class="logo" src="'+st.logo+'" alt="">':'<span class="logo mono">'+esc(initials)+'</span>';
+  const brand='<div class="rbrand">'+logo+'<div><div class="rname">'+esc(st.name||'')+'</div><div class="rcontact">'+[st.tin?'TIN: '+esc(st.tin):'',esc(st.address||''),st.phone?'Tel: '+esc(st.phone):'',esc(st.email||'')].filter(Boolean).join(' · ')+'</div></div></div>';
+  const ev=[]; c.loans.forEach(l=>{ const o=l.orderId&&order(l.orderId); ev.push({date:l.date||'',ord:l.createdAt||0,k:0,ref:loanNo(l),desc:(o?'Order #'+o.no+' — '+orderLabel(o):(l.purpose||'Debt'))+(l.due?' (due '+fdn(l.due)+')':''),debit:l.amount,credit:0}); l.repayments.forEach(r=>ev.push({date:r.date||'',ord:r.at||0,k:1,ref:repNo(r),desc:'Payment — '+(PM[r.method]||r.method||'')+(r.note&&r.note!=='Payment applied oldest debt first'?' — '+r.note:'')+' (on '+loanNo(l)+')',debit:0,credit:r.amount})); });
+  ev.sort((a,b)=>a.date.localeCompare(b.date)||a.k-b.k||a.ord-b.ord);
+  let run=0; const lines=ev.map(e=>{ run+=e.debit-e.credit; return '<tr><td style="white-space:nowrap">'+fdn(e.date)+'</td><td>'+e.ref+'</td><td>'+esc(e.desc)+'</td><td class="num">'+(e.debit?fmt(e.debit):'')+'</td><td class="num">'+(e.credit?'<span style="color:#1e8e4e">'+fmt(e.credit)+'</span>':'')+'</td><td class="num"><b>'+fmt(Math.max(0,run))+'</b></td></tr>'; }).join('');
+  const kp=[['Total Debt',fmt(c.debt),'RWF','#17408f','#e4eefc'],['Total Paid',fmt(c.paid),'RWF','#12462f','#e4f3e6'],[c.bal>0.5?'Balance to pay':'Balance',fmt(c.bal),'RWF',c.bal>0.5?'#8a4b1f':'#12462f',c.bal>0.5?'#fdeedd':'#e4f3e6'],['Status',REG_ST[c.st][0],c.st==='od'&&c.since?'since '+fdn(c.since):'',c.st==='od'?'#b3261e':c.st==='paid'?'#12462f':'#a45a00',c.st==='od'?'#fde3e0':c.st==='paid'?'#e4f3e6':'#fff1d6']];
+  return '<div class="rptdoc tkdoc crdoc"><div class="rh1">'+brand+'<div class="rtitle"><div><div class="rt1">Statement of Account — '+esc(c.name)+'</div><div class="rt2">'+(c.phone?'Tel: '+esc(c.phone)+' · ':'')+'as at '+esc(fdl(today()))+'</div></div></div></div><div class="rline"></div>'+
+    '<div class="kpis4" style="grid-template-columns:repeat(4,1fr)">'+kp.map(k=>'<div class="k4" style="background:'+k[4]+'"><div class="k4h"><b>'+k[0]+'</b></div><div class="k4v" style="color:'+k[3]+';'+(k[0]==='Status'?'font-size:19px':'')+'">'+k[1]+'</div><div class="k4u" style="color:'+k[3]+'">'+k[2]+'</div></div>').join('')+'</div>'+
+    '<table class="crt crst"><thead><tr><th>Date</th><th>Ref.</th><th>Description</th><th class="num">Debt (RWF)</th><th class="num">Paid (RWF)</th><th class="num">Balance (RWF)</th></tr></thead><tbody>'+lines+
+    '<tr class="crt-tot"><td colspan="3">TOTAL</td><td class="num">'+fmt(c.debt)+'</td><td class="num">'+fmt(c.paid)+'</td><td class="num">'+fmt(c.bal)+'</td></tr></tbody></table>'+
+    '<div class="rfoot2" style="margin-top:14px"><span>Prepared on: <b>'+fdl(today())+'</b></span><span>Prepared by: <b>'+esc(cashierDefault()||'')+'</b></span><span>Customer signature: <u>&nbsp;'+'&nbsp;'.repeat(24)+'</u></span></div></div>';
+}
+function custStmtModal(name){
+  const c=custReg().find(x=>x.key===String(name).trim().toLowerCase()); if(!c) return;
+  modal('<div class="no-print"><h2 style="margin-top:0">Statement — '+esc(c.name)+'</h2></div><div style="overflow:auto">'+custStmtDoc(name)+'</div><div class="acts no-print"><button data-act="closeModal">Close</button>'+(c.bal>0.5?'<button data-act="custPay" data-name="'+esc(c.name)+'">+ Payment</button>':'')+'<button class="primary" data-act="tkPrintP">🖨 Print / Save as PDF</button></div>');
+}
+Object.assign(ACT,{ custStmt:d=>custStmtModal(d.name), regPrint:()=>regPrintModal(), regPrintL:()=>tkPrint(false), regCsv:()=>regCsv(), regFilter:d=>{ regStat=d.id||''; render(); } });
+document.addEventListener('input',e=>{ if(e.target.id==='regSearch'){ regSearch=e.target.value; const p=e.target.selectionStart; render(); const s=document.getElementById('regSearch'); if(s){ s.focus(); s.setSelectionRange(p,p); } } });
+(function(){ const st=document.createElement('style'); st.textContent=
+'.crks{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:14px}.crk{display:flex;gap:12px;align-items:center;border-radius:14px;padding:14px 16px;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.12)}.crk .cri{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}.crk .crl{font-size:13px;opacity:.95}.crk .crv{font-size:23px;font-weight:800;font-variant-numeric:tabular-nums}.crk .crsub{font-size:12px;opacity:.92}'+
+'.crk.k1{background:linear-gradient(135deg,#0b3b66,#1f6fb5)}.crk.k2{background:linear-gradient(135deg,#127a43,#2bb36a)}.crk.k3{background:linear-gradient(135deg,#d97a06,#f5a623)}.crk.k4{background:linear-gradient(135deg,#3f7fc4,#79b2e8)}'+
+'.crw{overflow:auto;border:1px solid var(--rule);border-radius:12px;background:#fff;max-width:100%}.crt{border-collapse:separate;border-spacing:0;font-size:13.5px;min-width:100%;width:max-content}.crt th{background:#0b3b66;color:#fff;padding:8px 11px;white-space:nowrap;text-align:left;font-weight:700;border-right:1px solid rgba(255,255,255,.14)}.crt th.num,.crt td.num{text-align:right;font-variant-numeric:tabular-nums}'+
+'.crt th.pg{background:#1f6fb5;text-align:center}.crt th.pg2{background:#3f8ad0;font-size:12px;font-weight:600;padding:5px 10px}.crt td{padding:7px 11px;border-bottom:1px solid var(--rule);white-space:nowrap;background:#fff;vertical-align:middle}.crt tbody tr:nth-child(even) td{background:#f5f9fe}'+
+'.crt td.pd{color:#4b5f73;font-size:12.5px;border-left:1px solid var(--rule)}.crt td.pa{font-weight:700}.crt td.mt{color:#b8c4d0}.crt .crs{font-size:11.5px;color:var(--soft);font-weight:400}.crt a.crn{font-weight:700;color:#0b3b66;text-decoration:none;border-bottom:1px dotted #0b3b66}.crt a.crn:hover{color:#1f6fb5}'+
+'.crw .crt .s1,.crw .crt .s2{position:sticky;z-index:2}.crw .crt .s1{left:0;min-width:46px;width:46px}.crw .crt .s2{left:46px;min-width:150px;box-shadow:2px 0 0 var(--rule)}.crw .crt thead .s1,.crw .crt thead .s2{z-index:3}.crt td.acn{padding:5px 8px}'+
+'.crt tr.crt-tot td{background:#dcebfa!important;font-weight:800;border-top:2px solid #0b3b66}'+
+'.crb{display:inline-block;padding:3px 11px;border-radius:999px;font-weight:700;font-size:12px}.crb.paid{background:#dff3e5;color:#176b3a}.crb.od{background:#fde3e0;color:#b3261e}.crb.part{background:#ffe7c7;color:#a45a00}.crb.open{background:#fff3b8;color:#7a5a00}'+
+'.crdoc .crt{width:100%;min-width:0;font-size:inherit}.crdoc .crt th{padding:4px 6px;font-size:.95em;white-space:normal}.crdoc .crt td{padding:3px 6px;white-space:normal}.crdoc .crt th.pg2{padding:3px 5px}.crdoc .crdw{overflow:visible}.crdoc .crst{font-size:12px}.crdoc .crst td{padding:4px 8px}'+
+'.crdoc .crt td.pd{font-size:inherit;border-left:1px solid #ddd}.crdoc .crb{font-size:.95em;padding:2px 8px;white-space:nowrap}.crdoc .crt .crs{font-size:.9em;white-space:nowrap}.crdoc .crt td{font-size:inherit}'+
+'@media print{.crdoc .crt{font-size:inherit}.crdoc .crt tr{break-inside:avoid}.crdoc .crt thead{display:table-header-group}.crdoc .crt th,.crdoc .crt tr.crt-tot td{-webkit-print-color-adjust:exact;print-color-adjust:exact}.crdoc .crb{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
+document.head.appendChild(st); })();
 function loanFormModal(kind){
   const parties=[...new Set([].concat(S.customers.map(c=>c.name),S.loans.map(l=>l.dir==='lent'?l.to:l.from)))].filter(Boolean);
   const dl='<datalist id="partyList">'+(kind==='customer'?parties:S.companies.map(c=>c.name)).map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>';
@@ -4261,8 +4368,8 @@ function applyRoleGuards(){
   ['openTable','newTake'].forEach(n=>{ const f=ACT[n]; if(!f||f.__guard) return; const g=function(d){ const r=f(d); const u=curUser(); if(signedIn()&&u&&!u.manager&&curOrder){ const o=order(curOrder); if(o&&!o.waiterId){ o.waiterId=u.id; save(); render(); } } return r; }; g.__guard=true; ACT[n]=g; });
 }
 /* ---------- the app owner: view only ---------- */
-const VIEW_OK=['tkTripsPrint','tkTripsDetPrint','tkToday','tkAllDates','tkQuarter','tkTruckView','tkFuelPrint','tkOvPrint','tkAsAtToday','tkOwePrint','tkPrintP','tkWholeTrip','posCat','posCash','posChg','posShow',  'tkMonth','tkLast','tkReport','tkPrint','tkTab','tkThisYear','tkTripStmt','tkToggle','tkOpenAll','tkCloseAll','tkAllTrips','nav','back','backFront','frontTab','kst','kTab','expTab','expMonth','catTab','roomTab','debtTab','debtFilter','debtSearchSet','resFilter','calMove','calToday','repMonth','repToday','repLastMonth','reportModal','rdrill','printReport','repCsv','rpFull','drill','receipt','expReceipt','loanReceipt','repayReceipt','custPayReceipt','drillReceipt','drillLoanReceipt','drillRepayReceipt','drillExpReceipt','drillOpenStay','openStay','openOrder','printIt','printLetter','resLetter','folioPrint','closeModal','acct','signOut','syncNowBtn','setupTab','dailyToReports','checkUpdate','updateNow','updateLater','installApp','recallFind','recallModal','recallOpen','lockBack','dtToday','loanOpen','glOpen','glRange','glCsv','glPrint','glDoPrint','glBox','glShowType'];
-const VIEW_SKIP_EV=['tkOneDay','tkTruckSel','tkStatusSel','tkAsAt','tkOweParty','tkFrom','tkTo','tkFrom2','tkTo2','tkCatF','tkTripF','tkSearch','tkRDaily','tkRTrips','tkRItems','deptSpread','search','debtSearch','resSearch','repFrom','repTo','dtDate','importFile','glFrom','glTo','glType','glBy','glQ'];
+const VIEW_OK=['tkTripsPrint','tkTripsDetPrint','tkToday','tkAllDates','tkQuarter','tkTruckView','tkFuelPrint','tkOvPrint','tkAsAtToday','tkOwePrint','tkPrintP','tkWholeTrip','posCat','posCash','posChg','posShow',  'tkMonth','tkLast','tkReport','tkPrint','tkTab','tkThisYear','tkTripStmt','tkToggle','tkOpenAll','tkCloseAll','tkAllTrips','nav','back','backFront','frontTab','kst','kTab','expTab','expMonth','catTab','roomTab','debtTab','debtFilter','debtSearchSet','resFilter','calMove','calToday','repMonth','repToday','repLastMonth','reportModal','rdrill','printReport','repCsv','rpFull','drill','receipt','expReceipt','loanReceipt','repayReceipt','custPayReceipt','drillReceipt','drillLoanReceipt','drillRepayReceipt','drillExpReceipt','drillOpenStay','openStay','openOrder','printIt','printLetter','resLetter','folioPrint','closeModal','acct','signOut','syncNowBtn','setupTab','dailyToReports','checkUpdate','updateNow','updateLater','installApp','recallFind','recallModal','recallOpen','lockBack','dtToday','loanOpen','glOpen','glRange','glCsv','glPrint','glDoPrint','glBox','glShowType','custStmt','regPrint','regPrintL','regCsv','regFilter'];
+const VIEW_SKIP_EV=['tkOneDay','tkTruckSel','tkStatusSel','tkAsAt','tkOweParty','tkFrom','tkTo','tkFrom2','tkTo2','tkCatF','tkTripF','tkSearch','tkRDaily','tkRTrips','tkRItems','deptSpread','search','debtSearch','resSearch','repFrom','repTo','dtDate','importFile','glFrom','glTo','glType','glBy','glQ','regSearch'];
 function viewerGuards(){
   if(window.__vg) return; window.__vg=1;
   /* 1) every button that is not a "look" button is stopped before it runs */
