@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sb-build" content="havigo-2026-12-21.124">
+<meta name="sb-build" content="havigo-2026-12-24.126">
 <title>HaviGo — Eat. Stay. Explore.</title>
 <meta name="description" content="HaviGo — Your destination for food and accommodation. Guest rooms, restaurant and bar in one app.">
 <meta name="theme-color" content="#0b3b66">
@@ -3968,7 +3968,7 @@ function tkEntryModal(editId,truckId){
   const grid=cats.map((c,i)=>{ const need=TK_NEEDITEM.indexOf(c)>=0||TK_NEEDDESC.indexOf(c)>=0;
     return '<div class="tecat" data-cat="'+esc(c)+'" style="border:1px solid #e0d6c4;border-radius:8px;padding:7px 8px;background:#fffdf8"><div style="font-weight:700;font-size:13px">'+esc(c)+'</div><div class="row" style="gap:6px;margin-top:3px"><input class="teA" type="number" min="0" placeholder="Amount" style="flex:1;min-width:90px">'+(TK_FUEL(c)?'<input class="teL" type="number" min="0" step="any" placeholder="Litres" style="width:78px">':'')+'</div><input class="teD" placeholder="'+(need?'What was it for? *':'Details (optional)')+'" style="width:100%;margin-top:4px;font-size:12.5px" autocomplete="off"></div>'; }).join('');
   const h='<h2>'+(et?'Edit trip — '+esc(et.name):'Trip entry')+'</h2><p class="muted" style="margin:0 0 6px">'+(et?'The trip is already saved. Add what is missing — for example the <b>income on credit</b> — then press <b>Save all</b>. Technical issues are saved one by one with their own button.':'Fill the trip and date, the income and the expenses, then press <b>Save all</b> at the bottom. Technical issues are saved one by one with their own button.')+'</p>'+(et?teExistingHtml(et.id):'')+'<div id="teBox">'+
-    '<div class="row">'+truckSel+'<div style="flex:1;min-width:240px"><label>Trip <span style="color:var(--red)">*</span></label><input id="teTrip" list="teTrips" style="width:100%" placeholder="e.g. Kigali to Huye" autocomplete="off"'+(et?' value="'+esc(et.name)+'" readonly':'')+'><datalist id="teTrips">'+names.map(n=>'<option value="'+esc(n)+'"></option>').join('')+'</datalist></div><div><label>Date <span style="color:var(--red)">*</span></label><input id="teDate" type="date" value="'+((et&&et.date)||today())+'"></div><div><label>Distance (km)</label><input id="teKm" type="number" min="0" placeholder="0" style="width:120px" value="'+((et&&et.km)||'')+'" title="Kilometres driven on this trip"></div></div><div id="teLock" class="muted" style="display:none;margin-top:4px;font-size:12.5px">🔒 Trip and date are locked because technical issues were already saved for them.</div>'+
+    '<div class="row">'+truckSel+'<div style="flex:1;min-width:240px"><label>Trip <span style="color:var(--red)">*</span></label><input id="teTrip" list="teTrips" style="width:100%" placeholder="e.g. Kigali to Huye" autocomplete="off"'+(et?' value="'+esc(et.name)+'" readonly':'')+'><datalist id="teTrips">'+names.map(n=>'<option value="'+esc(n)+'"></option>').join('')+'</datalist></div><div><label>Date <span style="color:var(--red)">*</span></label><input id="teDate" type="date" value="'+((et&&et.date)||today())+'"></div><div><label>Distance (km)</label><input id="teKm" type="number" min="0" placeholder="0" style="width:120px" value="'+((et&&et.km)||'')+'" title="Kilometres driven on this trip"></div></div><div id="teLock" class="muted" style="display:none;margin-top:4px;font-size:12.5px">🔒 The trip name is locked because technical issues were already saved for it. You can still change the date.</div>'+
     sec('💰 Income','#2e7d32')+'<div class="row"><div><label>Amount earned (RWF)</label><input id="teInc" type="number" min="0" placeholder="0" style="width:170px"></div><div style="flex:1;min-width:220px"><label>Description (optional)</label><input id="teIncD" style="width:100%" placeholder="Customer, load… e.g. Sand for Mr X"></div></div>'+teCredit('tePayHow','tePartyI','teDueI',true)+'</div>'+
     sec('🧾 Expenses of this trip','#d9822b')+'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px">'+grid+'<div id="teTech" style="grid-column:1/-1;border:1.5px solid #c62828;border-radius:8px;padding:7px 10px;background:#fff5f5"></div></div>'+teCredit('tePayHowE','tePartyE','teDueE',false)+'</div>'+
     '<div id="teTot" style="margin-top:12px"></div>'+
@@ -3999,6 +3999,10 @@ function teResolveTrip(name,date){
   if(!tr){ tr={id:uid(),no:++T.n,name:name,date:date}; T.tr.push(tr); }
   if(teCtx) teCtx.tripId=tr.id; tkLastTrip=tr.id; return tr.id;
 }
+function teFixDate(h){ /* the date was wrong: move the trip and the records that carried the old date */
+  if(!(teCtx&&teCtx.tripId)) return; const T=teT(), t=T.tr.find(x=>x.id===teCtx.tripId); if(!t||!h||!h.date||t.date===h.date) return;
+  const old=t.date; T.inc.concat(T.exp).forEach(r=>{ if(r.trip===t.id&&r.date===old) r.date=h.date; }); t.date=h.date;
+}
 function teHead(){
   const name=gv('teTrip').trim(), date=gv('teDate'), by=(curUser()?curUser().name:gv('tkBy')).trim();
   if(!name){ toast('Type the trip first'); const i=document.getElementById('teTrip'); if(i) i.focus(); return null; }
@@ -4019,7 +4023,7 @@ function teIssueAdd(){
   if(!issue){ toast('Type the technical issue'); const i=document.getElementById('teIssue'); if(i) i.focus(); return; }
   if(amt<=0){ toast('Enter the amount of the issue'); const i=document.getElementById('teIssueAmt'); if(i) i.focus(); return; }
   const cr=teCr('teIssueHow','teIssueParty','teIssueDue',h.date,false); if(!cr) return;
-  const tripId=teResolveTrip(h.name,h.date);
+  teFixDate(h); const tripId=teResolveTrip(h.name,h.date);
   const r={id:uid(),no:++T.n,by:h.by,cat:TK_TECH,item:issue,desc:'',amount:amt,date:h.date,trip:tripId}; Object.assign(r,cr);
   T.exp.push(r); (T.items[TK_TECH]=T.items[TK_TECH]||[]); if(!T.items[TK_TECH].some(z=>z.toLowerCase()===issue.toLowerCase())) T.items[TK_TECH].push(issue);
   if(T.cats.indexOf(TK_TECH)<0) T.cats.push(TK_TECH);
@@ -4028,7 +4032,7 @@ function teIssueAdd(){
   tkShowDate(h.date); save(); render();   /* the list behind the screen shows it at once */
   ['teIssue','teIssueAmt','teIssueParty','teIssueDue'].forEach(i=>{ const e=document.getElementById(i); if(e) e.value=''; });
   const hw=document.getElementById('teIssueHow'); if(hw){ hw.value='paid'; const b=document.getElementById('teIssueHowBox'); if(b) b.style.display='none'; }
-  ['teTrip','teDate'].forEach(i=>{ const e=document.getElementById(i); if(e) e.readOnly=true; }); const lk=document.getElementById('teLock'); if(lk) lk.style.display='';
+  ['teTrip'].forEach(i=>{ const e=document.getElementById(i); if(e) e.readOnly=true; }); const lk=document.getElementById('teLock'); if(lk) lk.style.display='';
   teIssuesDraw(); teTotals(); toast('Technical issue saved'); const i=document.getElementById('teIssue'); if(i) i.focus();
 }
 function teSave(){
@@ -4042,13 +4046,13 @@ function teSave(){
   }
   const issuesDone=teCtx?teCtx.issues.length:0, km=Math.round(Number(gv('teKm'))||0);
   if(incAmt<=0&&!rows.length){
-    if(issuesDone||km>0){ if(km>0){ const tid0=teResolveTrip(h.name,h.date), t0=T.tr.find(z=>z.id===tid0); if(t0) t0.km=km; tkLastTruck=T.id; if(tkSelTruck&&tkSelTruck!==T.id) tkSelTruck=T.id; tkShowDate(h.date); save(); } closeModal(); render(); toast(issuesDone?issuesDone+' technical issue'+(issuesDone===1?'':'s')+' saved':'Distance saved'); return; }
-    toast('Enter the income or at least one expense'); return;
+    if(issuesDone||km>0){ teFixDate(h); if(km>0){ const tid0=teResolveTrip(h.name,h.date), t0=T.tr.find(z=>z.id===tid0); if(t0) t0.km=km; tkLastTruck=T.id; if(tkSelTruck&&tkSelTruck!==T.id) tkSelTruck=T.id; tkShowDate(h.date); save(); } closeModal(); render(); toast(issuesDone?issuesDone+' technical issue'+(issuesDone===1?'':'s')+' saved':'Distance saved'); return; }
+    teFixDate(h); teResolveTrip(h.name,h.date); tkLastTruck=T.id; if(tkSelTruck&&tkSelTruck!==T.id) tkSelTruck=T.id; tkShowDate(h.date); if(!curUser()) LS.set('havigo.tkby',h.by); save(); closeModal(); render(); toast('Trip “'+h.name+'” saved — nothing to record yet'); return;
   }
   let crI={}, crE={};
   if(incAmt>0){ crI=teCr('tePayHow','tePartyI','teDueI',h.date,true); if(!crI) return; }
   if(rows.length){ crE=teCr('tePayHowE','tePartyE','teDueE',h.date,false); if(!crE) return; }
-  const tripId=teResolveTrip(h.name,h.date);
+  teFixDate(h); const tripId=teResolveTrip(h.name,h.date);
   if(km>0){ const t1=T.tr.find(z=>z.id===tripId); if(t1) t1.km=km; }
   let n=0;
   if(incAmt>0){ const r={id:uid(),no:++T.n,by:h.by,amount:incAmt,desc:gv('teIncD').trim(),date:h.date,trip:tripId}; Object.assign(r,crI); T.inc.push(r); n++; }
